@@ -4,7 +4,7 @@ Los cambios notables de cada versión. El formato sigue [Keep a Changelog](https
 
 ## [Unreleased]
 
-Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](docs/auditoria-tecnica/README.md): estabilizar antes de agregar funciones.
+Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.com/JasRockr/Scavengr/blob/main/docs/auditoria-tecnica/README.md): estabilizar antes de agregar funciones.
 
 ### Added
 
@@ -13,6 +13,8 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](docs/auditoria-te
 - CI en GitHub Actions (`ci.yml`): `lint` (ruff), `security` (bandit y pip-audit), pruebas en Python 3.11–3.14 sobre Ubuntu y en 3.14 sobre Windows, y pruebas del laboratorio en 3.11 y 3.14.
 - Dependabot semanal para pip, GitHub Actions y npm del laboratorio.
 - La auditoría técnica, en `docs/auditoria-tecnica/`.
+- Workflow `docs.yml`: arma la documentación con `mkdocs build --strict` en cada PR y publica el sitio en GitHub Pages al fusionar en `main` (la página de inicio en `/` y MkDocs en `/docs/`).
+- Extra `docs` con las dependencias de la documentación: `pip install -e ".[docs]"`.
 
 ### Changed
 
@@ -20,12 +22,15 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](docs/auditoria-te
 - Las dependencias pasan de versiones exactas a rangos (`>=x,<y`). Mínimos que suben por seguridad: `python-dotenv>=1.2.2` (PYSEC-2026-2270) y, en el build, `setuptools>=78.1.1` (CVE-2025-47273).
 - `safety` sale de las dependencias de desarrollo; la auditoría de dependencias la hace `pip-audit`.
 - README y `docs/` reescritos para describir lo que el código hace hoy, con las limitaciones conocidas.
+- La documentación se publica desde GitHub Actions; `/docs/` mostraba el Markdown sin procesar porque Pages lo servía con Jekyll. `DEPLOYMENT.md` describe el flujo real.
+- La página del CHANGELOG en la documentación muestra el CHANGELOG completo, no solo un enlace.
 
 ### Fixed
 
 - `connector.py` fallaba al importarse si faltaba el driver de un motor.
 - La caché de metadatos no vencía exactamente al cumplir su TTL.
 - Pruebas que dependían del entorno: escribir en `C:\Windows\System32` y tener pyodbc instalado.
+- El docstring de `ValidationError` documentaba un parámetro que la clase no declara, y eso rompía el build de la documentación.
 
 ## [0.0.4.post1] - 2025-11-20
 

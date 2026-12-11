@@ -50,9 +50,12 @@ Las pruebas nuevas van en `tests/unit/` o `tests/integration/`. Las que necesita
 ## Documentación
 
 ```bash
-pip install mkdocs-material "mkdocstrings[python]"
-mkdocs serve        # http://127.0.0.1:8000
+pip install -e ".[docs]"
+mkdocs serve             # http://127.0.0.1:8000
+mkdocs build --strict    # el mismo chequeo que el CI
 ```
+
+La referencia de la API sale de los docstrings (estilo Google). Si un docstring documenta un parámetro que la firma no tiene, `--strict` falla. El sitio se publica solo al fusionar en `main`; el detalle está en [DEPLOYMENT.md](https://github.com/JasRockr/Scavengr/blob/main/DEPLOYMENT.md).
 
 ## Reportar un error
 

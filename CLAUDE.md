@@ -35,6 +35,7 @@ node tests/lab/dbmlcheck.js <archivo.dbml> # parser oficial de DBML
 ruff check scavengr tests                  # bloquea en CI (errores reales)
 bandit -r scavengr -ll                     # bloquea en CI (severidad media o alta)
 mypy scavengr                              # informativo hasta la Fase 1
+mkdocs build --strict                      # documentación (extra docs); bloquea en el job docs
 ```
 
 Comandos y rutas deben funcionar en Windows (PowerShell) y en Linux.

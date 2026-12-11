@@ -43,7 +43,7 @@ dependencies = [
 Homepage = "https://github.com/JasRockr/Scavengr"
 Repository = "https://github.com/JasRockr/Scavengr.git"
 Issues = "https://github.com/JasRockr/Scavengr/issues"
-Documentation = "https://github.com/JasRockr/Scavengr#readme"
+Documentation = "https://scavengr.jsonrivera.dev/docs/"
 
 [project.optional-dependencies]
 postgres = ["psycopg2-binary>=2.9,<3"]
@@ -61,6 +61,12 @@ dev = [
     "pre-commit>=4.0,<5",
     "bandit>=1.9,<2",
     "pip-audit>=2.10,<3"
+]
+docs = [
+    "mkdocs>=1.6,<2",
+    "mkdocs-material>=9.7,<10",
+    "mkdocstrings>=1.0,<2",
+    "mkdocstrings-python>=2.0,<3"
 ]
 
 [project.scripts]
