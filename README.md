@@ -9,6 +9,8 @@
 
 Scavengr es una herramienta de línea de comandos que lee los metadatos de una base de datos (PostgreSQL, MySQL/MariaDB o SQL Server) y genera un archivo DBML, un diccionario de datos con la sensibilidad de cada columna y un informe de calidad del esquema.
 
+Documentación completa, con la referencia de la API: [scavengr.jsonrivera.dev/docs](https://scavengr.jsonrivera.dev/docs/).
+
 ## Estado del proyecto
 
 Scavengr está en alfa. En octubre de 2026 hice una [auditoría técnica](docs/auditoria-tecnica/README.md) con un laboratorio de bases reales y encontré fallos que dan resultados incorrectos sin avisar. Los estoy corrigiendo en la versión 0.0.5. Hasta entonces, ten en cuenta estas limitaciones:
@@ -136,8 +138,9 @@ pre-commit install
 | `ruff check scavengr tests` | Errores reales de código. Bloquea en CI |
 | `bandit -r scavengr -ll` | Problemas de seguridad de severidad media o alta. Bloquea en CI |
 | `mypy scavengr` | Tipos. Informativo hasta la Fase 1 |
+| `mkdocs build --strict` | Arma la documentación y falla ante cualquier aviso. Requiere el extra `docs` |
 
-El CI (`.github/workflows/ci.yml`) corre las pruebas rápidas en Python 3.11 a 3.14 sobre Ubuntu y en 3.14 sobre Windows, y las del laboratorio en 3.11 y 3.14. Los checks `test`, `lint` y `security` son obligatorios para fusionar en `main`.
+El CI (`.github/workflows/ci.yml`) corre las pruebas rápidas en Python 3.11 a 3.14 sobre Ubuntu y en 3.14 sobre Windows, y las del laboratorio en 3.11 y 3.14. Los checks `test`, `lint` y `security` son obligatorios para fusionar en `main`. Otro workflow (`docs.yml`) arma la documentación en cada PR y publica el sitio al fusionar en `main`; los detalles están en [DEPLOYMENT.md](DEPLOYMENT.md).
 
 La estructura sigue capas:
 
