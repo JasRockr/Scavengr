@@ -84,8 +84,7 @@ class ProcessingError(ScavengrError):
 class ValidationError(ScavengrError):
     """Excepción para errores de validación de archivos y permisos.
 
-    Args:
-        message: Mensaje descriptivo del error de validación.
+    Recibe el mensaje descriptivo del error, igual que ``Exception``.
 
     Examples:
         >>> raise ValidationError("Sin permisos de escritura en /path/to/dir")
