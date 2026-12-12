@@ -33,6 +33,7 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 ### Removed
 
 - El archivo `CNAME`: con la publicación desde GitHub Actions, el dominio se configura en Settings → Pages.
+- `PyMySQL` de los extras `mysql` y `all-db`: el conector usa `mysql-connector-python` y nunca lo importaba (N8).
 
 ### Fixed
 
