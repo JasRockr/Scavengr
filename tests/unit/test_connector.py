@@ -484,6 +484,55 @@ class TestPuertoYDriver:
         assert "DRIVER={ODBC Driver 18 for SQL Server};" in mock_mssql.connect.call_args[0][0]
 
 
+class TestCadenaODBC:
+    """[A6] Valores escapados en la cadena ODBC y cifrado configurable."""
+
+    @staticmethod
+    def _conn_str(mock_mssql, config):
+        with mock.patch(
+            "scavengr.infrastructure.database.connector.MSSQL_AVAILABLE", True
+        ):
+            MSSQLConnector(config).connect()
+        return mock_mssql.connect.call_args[0][0]
+
+    @mock.patch("scavengr.infrastructure.database.connector.mssql")
+    def test_password_con_punto_y_coma_va_entre_llaves(self, mock_mssql, mssql_config):
+        mssql_config["password"] = "Lect0r!;x=1"
+        assert "PWD={Lect0r!;x=1};" in self._conn_str(mock_mssql, mssql_config)
+
+    @mock.patch("scavengr.infrastructure.database.connector.mssql")
+    def test_llave_de_cierre_se_duplica(self, mock_mssql, mssql_config):
+        mssql_config["password"] = "a}b;c"
+        assert "PWD={a}}b;c};" in self._conn_str(mock_mssql, mssql_config)
+
+    @pytest.mark.parametrize("campo, clave", [("user", "UID"), ("name", "DATABASE")])
+    @mock.patch("scavengr.infrastructure.database.connector.mssql")
+    def test_otros_valores_tambien_se_escapan(self, mock_mssql, mssql_config, campo, clave):
+        mssql_config[campo] = "x;Trusted_Connection=yes"
+        conn_str = self._conn_str(mock_mssql, mssql_config)
+        assert f"{clave}={{x;Trusted_Connection=yes}};" in conn_str
+        assert ";Trusted_Connection=yes;" not in conn_str
+
+    @mock.patch("scavengr.infrastructure.database.connector.mssql")
+    def test_valores_simples_quedan_igual(self, mock_mssql, mssql_config):
+        conn_str = self._conn_str(mock_mssql, mssql_config)
+        assert "UID=sa;" in conn_str and "PWD=Password123!;" in conn_str
+
+    @mock.patch("scavengr.infrastructure.database.connector.mssql")
+    def test_encrypt_y_trust_salen_de_la_config(self, mock_mssql, mssql_config):
+        mssql_config["encrypt"] = "yes"
+        mssql_config["trust_server_certificate"] = "yes"
+        conn_str = self._conn_str(mock_mssql, mssql_config)
+        assert "Encrypt=yes;" in conn_str
+        assert "TrustServerCertificate=yes;" in conn_str
+
+    @mock.patch("scavengr.infrastructure.database.connector.mssql")
+    def test_sin_encrypt_ni_trust_decide_el_driver(self, mock_mssql, mssql_config):
+        conn_str = self._conn_str(mock_mssql, mssql_config)
+        assert "Encrypt=" not in conn_str
+        assert "TrustServerCertificate=" not in conn_str
+
+
 class TestCreateConnector:
     """Tests para la función factory create_connector."""
 

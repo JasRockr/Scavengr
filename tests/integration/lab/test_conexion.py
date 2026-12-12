@@ -48,6 +48,12 @@ def test_respeta_db_port(lab_env_file, engine):
     assert _identidad(lab_env_file(engine), engine) == ("scv", True)
 
 
+@pytest.mark.parametrize("engine", ["postgres", "mssql"])
+def test_lector_password_con_punto_y_coma(lab_env_file, engine):
+    """[A6] La contraseña de `lector` es `Lect0r!;x=1`: el `;` no debe cortar la cadena ODBC."""
+    assert _identidad(lab_env_file(engine, "lector"), engine) == ("scv", True)
+
+
 @pytest.mark.parametrize("engine", ENGINES)
 def test_extract_cli_respeta_db_port(lab_env_file, tmp_path, engine):
     """[C1] `scavengr extract --env-file` llega al laboratorio de punta a punta."""
