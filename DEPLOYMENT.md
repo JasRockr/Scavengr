@@ -24,7 +24,7 @@ Configuración de GitHub Pages en Settings → Pages:
 
 El DNS de `jsonrivera.dev` está en Cloudflare: `scavengr` es un CNAME a `jasrockr.github.io` en modo "DNS only". Con el proxy de Cloudflare activo, GitHub no puede emitir el certificado.
 
-Con Source en GitHub Actions, el dominio vive en la configuración de Pages y el archivo `CNAME` del repositorio no se usa. Se conserva mientras convivan los dos modos de publicación.
+Con Source en GitHub Actions, el dominio vive solo en la configuración de Pages; el repositorio no lleva archivo `CNAME`.
 
 ## Probar en local
 
