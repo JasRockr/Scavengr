@@ -10,6 +10,8 @@ from .constants import Commands, Formats, Messages
 
 # Excepciones
 from .exceptions import (
+    ConfigError,
+    ConnectionFailed,
     FileNotFoundError,
     InvalidFormatError,
     ProcessingError,
@@ -44,6 +46,8 @@ __all__ = [
     "DEFAULT_LOG_FORMAT",
     # Excepciones
     "ScavengrError",
+    "ConfigError",
+    "ConnectionFailed",
     "FileNotFoundError",
     "InvalidFormatError",
     "ProcessingError",

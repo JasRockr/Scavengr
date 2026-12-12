@@ -9,6 +9,7 @@ Date: 2025-09-26
 Version: 0.0.1
 """
 
+import logging
 import warnings
 from typing import Any, Dict, List, Optional
 
@@ -46,6 +47,9 @@ except ImportError:
 
 from scavengr.config.config_manager import ConfigManager
 from scavengr.utils.constants import DatabaseDefaults
+from scavengr.utils.exceptions import ConnectionFailed, ProcessingError
+
+logger = logging.getLogger(__name__)
 
 
 def _config_value(config: Dict[str, Any], key: str, legacy_key: str, default: Any) -> Any:
@@ -108,14 +112,19 @@ class DatabaseConnector:
         )
 
     def close(self) -> None:
-        """Cierra la conexión si está abierta."""
+        """Cierra la conexión si está abierta.
+
+        Un fallo al cerrar no se propaga: queda como aviso en el log y la conexión se
+        da por liberada igualmente.
+        """
         if self.connection:
             try:
                 self.connection.close()
+            except Exception as e:
+                logger.warning("Error al cerrar la conexión: %s", e)
+            finally:
                 self.connection = None
                 self.cursor = None
-            except Exception as e:
-                print(f"Error al cerrar la conexión: {e}")
 
     def is_connected(self) -> bool:
         """
@@ -138,10 +147,11 @@ class DatabaseConnector:
             Resultado de la consulta
 
         Raises:
-            Exception: Si hay un error al ejecutar la consulta
+            ConnectionFailed: Si no hay una conexión establecida
+            ProcessingError: Si hay un error al ejecutar la consulta
         """
         if not self.connection:
-            raise Exception("No hay una conexión establecida")
+            raise ConnectionFailed("No hay una conexión establecida")
 
         if not self.cursor:
             self.cursor = self.connection.cursor()
@@ -161,7 +171,7 @@ class DatabaseConnector:
             return True
         except Exception as e:
             self.connection.rollback()
-            raise Exception(f"Error al ejecutar la consulta: {e}")
+            raise ProcessingError("la consulta", str(e)) from e
 
 
 class MSSQLConnector(DatabaseConnector):
@@ -176,7 +186,7 @@ class MSSQLConnector(DatabaseConnector):
 
         Raises:
             ImportError: Si no está instalado el paquete pyodbc
-            Exception: Si hay un error al conectar
+            ConnectionFailed: Si hay un error al conectar
         """
         if not MSSQL_AVAILABLE:
             raise ImportError(
@@ -211,11 +221,11 @@ class MSSQLConnector(DatabaseConnector):
 
             # Validar la conexión
             if not self.connection:
-                raise Exception("No se pudo establecer la conexión a SQL Server.")
+                raise ConnectionFailed("No se pudo establecer la conexión a SQL Server.")
 
             return self.connection
         except mssql_errors as e:
-            raise Exception(f"Error al conectar a SQL Server: {e}")
+            raise ConnectionFailed(f"Error al conectar a SQL Server: {e}") from e
 
 
 class MySQLConnector(DatabaseConnector):
@@ -230,7 +240,7 @@ class MySQLConnector(DatabaseConnector):
 
         Raises:
             ImportError: Si no está instalado el paquete mysql-connector-python
-            Exception: Si hay un error al conectar
+            ConnectionFailed: Si hay un error al conectar
         """
         if not MYSQL_AVAILABLE:
             raise ImportError(
@@ -249,7 +259,7 @@ class MySQLConnector(DatabaseConnector):
             )
             return self.connection
         except mysql_errors as e:
-            raise Exception(f"Error al conectar a MySQL: {e}")
+            raise ConnectionFailed(f"Error al conectar a MySQL: {e}") from e
 
 
 class PostgreSQLConnector(DatabaseConnector):
@@ -264,7 +274,7 @@ class PostgreSQLConnector(DatabaseConnector):
 
         Raises:
             ImportError: Si no está instalado el paquete psycopg2
-            Exception: Si hay un error al conectar
+            ConnectionFailed: Si hay un error al conectar
         """
         if not PGSQL_AVAILABLE:
             raise ImportError(
@@ -285,7 +295,7 @@ class PostgreSQLConnector(DatabaseConnector):
             )
             return self.connection
         except pgsql_errors as e:
-            raise Exception(f"Error al conectar a PostgreSQL: {e}")
+            raise ConnectionFailed(f"Error al conectar a PostgreSQL: {e}") from e
 
 
 def create_connector(config: Dict[str, Any]) -> DatabaseConnector:
@@ -342,7 +352,7 @@ class ConnectionManager:
 
         Raises:
             KeyError: Si no existe la conexión especificada
-            Exception: Si hay un error al establecer la conexión
+            ConnectionFailed: Si hay un error al establecer la conexión
         """
         # Si ya existe una conexión activa con ese nombre, la devuelve
         if (

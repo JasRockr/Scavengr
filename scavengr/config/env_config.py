@@ -12,11 +12,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from dotenv import load_dotenv
 
-
-class ConfigError(Exception):
-    """Excepción personalizada para errores de configuración."""
-
-    pass
+# ConfigError vive en utils.exceptions; se reexporta aquí para no romper la ruta de import vieja
+from scavengr.utils.exceptions import ConfigError
 
 
 _YES = ("yes", "true", "1", "on")
