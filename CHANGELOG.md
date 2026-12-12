@@ -15,6 +15,7 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - La auditoría técnica, en `docs/auditoria-tecnica/`.
 - Workflow `docs.yml`: arma la documentación con `mkdocs build --strict` en cada PR y publica el sitio en GitHub Pages al fusionar en `main` (la página de inicio en `/` y MkDocs en `/docs/`).
 - Extra `docs` con las dependencias de la documentación: `pip install -e ".[docs]"`.
+- `DB_ENCRYPT` y `DB_TRUST_SERVER_CERTIFICATE`, opcionales, para el cifrado de la conexión a SQL Server. Sin definirlas, decide el driver ODBC (A6).
 
 ### Changed
 
@@ -40,6 +41,7 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - Pruebas que dependían del entorno: escribir en `C:\Windows\System32` y tener pyodbc instalado.
 - El docstring de `ValidationError` documentaba un parámetro que la clase no declara, y eso rompía el build de la documentación.
 - Los conectores ignoraban `DB_PORT` y `DB_DRIVER`: se conectaban al puerto por defecto del motor, aunque ahí hubiera otra base, y en SQL Server siempre con el driver `SQL Server`. Ahora los dos llegan al driver, y en SQL Server el puerto va en `SERVER=host,puerto` (C1).
+- En SQL Server, un `;`, `=` o llave en la contraseña, el usuario, la base o el host cortaba la cadena ODBC: el usuario `lector` con contraseña `Lect0r!;x=1` no podía entrar, y un valor como `x;Trusted_Connection=yes` añadía atributos a la conexión. Ahora esos valores van escapados entre llaves (A6).
 
 ## [0.0.4.post1] - 2025-11-20
 

@@ -22,12 +22,16 @@ Si el archivo ya existe, `init` pregunta antes de sobrescribirlo. También puede
 | `DB_PASSWORD` | Sí | Contraseña |
 | `DB_PORT` | No | Puerto (5432, 3306 o 1433 por defecto) |
 | `DB_DRIVER` | No | Driver ODBC de SQL Server (`SQL Server` por defecto) |
+| `DB_ENCRYPT` | No | Cifrado en SQL Server: `yes`, `no` o `strict`. Sin definir, decide el driver |
+| `DB_TRUST_SERVER_CERTIFICATE` | No | En SQL Server, `yes` acepta un certificado autofirmado. Sin definir, decide el driver |
 | `SOURCE_SYSTEM_NAME` | No | Nombre del sistema en el diccionario (`Sistema de Base de Datos`) |
 | `SOURCE_SYSTEM_VERSION` | No | Versión del sistema (`1.0`) |
 | `SOURCE_ENVIRONMENT` | No | Entorno (`production`) |
 | `OUTPUT_FILE_PREFIX` | No | Prefijo del archivo que genera `extract` sin `-o` (`diccionario_datos`) |
 
-En SQL Server, sin `DB_PORT` el host va solo, así que puedes usar una instancia con nombre (`DB_HOST=servidor\SQLEXPRESS`).
+En SQL Server, sin `DB_PORT` el host va solo, así que puedes usar una instancia con nombre (`DB_HOST=servidor\SQLEXPRESS`). Con el driver `ODBC Driver 18 for SQL Server` la conexión se cifra por defecto y el certificado del servidor tiene que ser válido; si es autofirmado, añade `DB_TRUST_SERVER_CERTIFICATE=yes`, solo en una red de confianza.
+
+Si la contraseña lleva `#` o espacios, escríbela entre comillas simples: `DB_PASSWORD='a #b c'`; si lleva una comilla simple, usa comillas dobles. Los `;` y las llaves no necesitan nada: Scavengr los escapa en la cadena ODBC.
 
 ## Qué archivo gana
 
@@ -62,4 +66,4 @@ Mientras A1 no esté corregido, haz esto en un directorio sin `.env` ni `.env.lo
 
 1. Mira la línea `Variables de entorno cargadas desde:` que imprime `extract`: ahí ves qué archivos se cargaron y, por el orden de arriba, cuál ganó.
 2. Confirma que el servidor responde en `DB_PORT`, o en el puerto por defecto del motor si no lo definiste.
-3. En SQL Server, confirma que el driver de `DB_DRIVER` está instalado (en Python: `import pyodbc; pyodbc.drivers()`).
+3. En SQL Server, confirma que el driver de `DB_DRIVER` está instalado (en Python: `import pyodbc; pyodbc.drivers()`). Si el error habla del certificado, revisa `DB_ENCRYPT` y `DB_TRUST_SERVER_CERTIFICATE`.

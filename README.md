@@ -58,6 +58,8 @@ También puedes copiar [`.env.example`](.env.example).
 | `DB_PASSWORD` | Sí | Contraseña |
 | `DB_PORT` | No | Puerto (5432, 3306 o 1433 por defecto) |
 | `DB_DRIVER` | No | Driver ODBC de SQL Server (`SQL Server` por defecto) |
+| `DB_ENCRYPT` | No | Cifrado en SQL Server: `yes`, `no` o `strict`. Sin definir, decide el driver |
+| `DB_TRUST_SERVER_CERTIFICATE` | No | En SQL Server, `yes` acepta un certificado autofirmado. Sin definir, decide el driver |
 | `SOURCE_SYSTEM_NAME` | No | Nombre del sistema que aparece en el diccionario |
 | `SOURCE_SYSTEM_VERSION` | No | Versión del sistema |
 | `SOURCE_ENVIRONMENT` | No | Entorno (`production` por defecto) |

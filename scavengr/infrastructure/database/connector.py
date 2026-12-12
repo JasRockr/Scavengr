@@ -65,6 +65,19 @@ def _config_value(config: Dict[str, Any], key: str, legacy_key: str, default: An
     return default if value is None else value
 
 
+def _odbc_value(value: Any) -> str:
+    """Escapa un valor para la cadena de conexión ODBC.
+
+    Si el valor trae `;`, `{`, `}`, `=` o espacios en los extremos, va entre llaves con
+    cada `}` duplicada. Sin esto, una contraseña como `abc;x=1` corta la cadena y un
+    usuario como `x;Trusted_Connection=yes` añade atributos propios.
+    """
+    text = str(value)
+    if any(c in text for c in ";{}=") or text != text.strip():
+        return "{" + text.replace("}", "}}") + "}"
+    return text
+
+
 class DatabaseConnector:
     """
     Clase base para conectores de bases de datos.
@@ -178,13 +191,21 @@ class MSSQLConnector(DatabaseConnector):
             port = _config_value(self.config, "port", "DB_PORT", None)
             server = f"{self.config['host']},{port}" if port else self.config["host"]
 
+            driver_value = "{" + str(driver).replace("}", "}}") + "}"
             conn_str = (
-                f"DRIVER={{{driver}}};"
-                f"SERVER={server};"
-                f"DATABASE={self.config['name']};"
-                f"UID={self.config['user']};"
-                f"PWD={self.config['password']};"
+                f"DRIVER={driver_value};"
+                f"SERVER={_odbc_value(server)};"
+                f"DATABASE={_odbc_value(self.config['name'])};"
+                f"UID={_odbc_value(self.config['user'])};"
+                f"PWD={_odbc_value(self.config['password'])};"
             )
+            # Sin valor, decide el driver (ODBC 18 cifra por defecto; el 17 no)
+            for key, attribute in (
+                ("encrypt", "Encrypt"),
+                ("trust_server_certificate", "TrustServerCertificate"),
+            ):
+                if self.config.get(key) is not None:
+                    conn_str += f"{attribute}={_odbc_value(self.config[key])};"
 
             self.connection = mssql.connect(conn_str)
 
