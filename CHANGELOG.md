@@ -32,6 +32,10 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - Pruebas que dependían del entorno: escribir en `C:\Windows\System32` y tener pyodbc instalado.
 - El docstring de `ValidationError` documentaba un parámetro que la clase no declara, y eso rompía el build de la documentación.
 
+### Removed
+
+- El archivo `CNAME`: con la publicación desde GitHub Actions, el dominio se configura en Settings → Pages.
+
 ## [0.0.4.post1] - 2025-11-20
 
 Mismo commit que 0.0.4 (`d299eb7`), publicado otra vez en PyPI el mismo día.

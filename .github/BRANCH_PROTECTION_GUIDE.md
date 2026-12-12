@@ -6,21 +6,22 @@
 | --- | --- |
 | Restrict deletions | No se puede borrar `main` |
 | Block force pushes | No se puede reescribir su historial |
-| Require status checks to pass | Para actualizar `main` tienen que pasar `test`, `lint` y `security`, sobre una rama al día con `main` |
+| Require status checks to pass | Para actualizar `main` tienen que pasar `test`, `lint`, `security` y `docs`, sobre una rama al día con `main` |
 
-El ruleset no exige PR ni aprobaciones, pero un push directo también tiene que pasar los tres checks. El rol de administrador del repositorio está en la lista de bypass.
+El ruleset no exige PR ni aprobaciones, pero un push directo también tiene que pasar los cuatro checks. El rol de administrador del repositorio está en la lista de bypass.
 
 ## Los checks
 
-Los tres salen de `.github/workflows/ci.yml`, que corre en cada PR, en cada push a `main` y a mano (`workflow_dispatch`):
+`lint`, `security` y `test` salen de `.github/workflows/ci.yml`; `docs`, de `.github/workflows/docs.yml`. Los dos workflows corren en cada PR, en cada push a `main` y a mano (`workflow_dispatch`):
 
 | Check | Qué revisa |
 | --- | --- |
 | `lint` | `ruff check scavengr tests` con las reglas de errores reales de `pyproject.toml`. El informe de estilo y mypy se muestra, pero no bloquea |
 | `security` | `bandit -r scavengr -ll` y `pip-audit` sobre las dependencias instaladas |
 | `test` | Pasa solo si pasaron todas las combinaciones de `unit` (Python 3.11–3.14 en Ubuntu y 3.14 en Windows) y de `lab` (Python 3.11 y 3.14 contra el laboratorio de `tests/lab`) |
+| `docs` | `mkdocs build --strict`: la documentación se arma sin avisos (enlaces rotos, docstrings que no coinciden con la firma) |
 
-Si se agrega, quita o renombra un job de `ci.yml`, hay que revisar que estos nombres sigan coincidiendo con los del ruleset; si no, ningún PR se podrá fusionar.
+Si se agrega, quita o renombra un job de `ci.yml` o de `docs.yml`, hay que revisar que estos nombres sigan coincidiendo con los del ruleset; si no, ningún PR se podrá fusionar.
 
 ## Consultar el ruleset
 
