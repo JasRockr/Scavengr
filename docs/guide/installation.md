@@ -18,7 +18,7 @@ pip install "scavengr[all-db]"       # los tres
 
 ### SQL Server
 
-Además de `pyodbc`, necesitas un [driver ODBC de Microsoft](https://learn.microsoft.com/es-es/sql/connect/odbc/download-odbc-driver-for-sql-server) instalado en el sistema. Hoy Scavengr siempre usa el driver llamado `SQL Server` e ignora `DB_DRIVER` (hallazgo C1, se corrige en la 0.0.5).
+Además de `pyodbc`, necesitas un [driver ODBC de Microsoft](https://learn.microsoft.com/es-es/sql/connect/odbc/download-odbc-driver-for-sql-server) instalado en el sistema. Indica cuál usar con `DB_DRIVER`, por ejemplo `ODBC Driver 18 for SQL Server`; sin esa variable, Scavengr usa el driver `SQL Server`, que solo existe en Windows. Ver [Configuración](configuration.md).
 
 ## Desde el código
 

@@ -25,16 +25,21 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - La documentación se publica desde GitHub Actions; `/docs/` mostraba el Markdown sin procesar porque Pages lo servía con Jekyll. `DEPLOYMENT.md` describe el flujo real.
 - La página del CHANGELOG en la documentación muestra el CHANGELOG completo, no solo un enlace.
 
+### Deprecated
+
+- Las claves `DB_PORT` y `DB_DRIVER` en el diccionario de configuración que recibe el conector. La configuración normalizada usa `port` y `driver`; las claves viejas siguen funcionando con un `DeprecationWarning`. Las variables de entorno `DB_PORT` y `DB_DRIVER` no cambian.
+
+### Removed
+
+- El archivo `CNAME`: con la publicación desde GitHub Actions, el dominio se configura en Settings → Pages.
+
 ### Fixed
 
 - `connector.py` fallaba al importarse si faltaba el driver de un motor.
 - La caché de metadatos no vencía exactamente al cumplir su TTL.
 - Pruebas que dependían del entorno: escribir en `C:\Windows\System32` y tener pyodbc instalado.
 - El docstring de `ValidationError` documentaba un parámetro que la clase no declara, y eso rompía el build de la documentación.
-
-### Removed
-
-- El archivo `CNAME`: con la publicación desde GitHub Actions, el dominio se configura en Settings → Pages.
+- Los conectores ignoraban `DB_PORT` y `DB_DRIVER`: se conectaban al puerto por defecto del motor, aunque ahí hubiera otra base, y en SQL Server siempre con el driver `SQL Server`. Ahora los dos llegan al driver, y en SQL Server el puerto va en `SERVER=host,puerto` (C1).
 
 ## [0.0.4.post1] - 2025-11-20
 

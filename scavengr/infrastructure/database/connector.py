@@ -9,6 +9,7 @@ Date: 2025-09-26
 Version: 0.0.1
 """
 
+import warnings
 from typing import Any, Dict, List, Optional
 
 # Importar conectores de bases de datos. Si falta un driver, el módulo queda en None y la
@@ -45,6 +46,23 @@ except ImportError:
 
 from scavengr.config.config_manager import ConfigManager
 from scavengr.utils.constants import DatabaseDefaults
+
+
+def _config_value(config: Dict[str, Any], key: str, legacy_key: str, default: Any) -> Any:
+    """Lee una opción de la configuración normalizada (la que arma EnvConfigManager).
+
+    Acepta todavía la clave vieja (`DB_PORT`, `DB_DRIVER`) para quien construía el
+    diccionario a mano, con un DeprecationWarning.
+    """
+    value = config.get(key)
+    if value is None and config.get(legacy_key) is not None:
+        warnings.warn(
+            f"La clave '{legacy_key}' en la configuración del conector está obsoleta; usa '{key}'.",
+            DeprecationWarning,
+            stacklevel=3,
+        )
+        value = config[legacy_key]
+    return default if value is None else value
 
 
 class DatabaseConnector:
@@ -153,12 +171,16 @@ class MSSQLConnector(DatabaseConnector):
             )
 
         try:
-            # Obtener driver desde configuración o usar el predeterminado
-            driver = self.config.get("DB_DRIVER", DatabaseDefaults.MSSQL_DRIVER)
+            driver = _config_value(
+                self.config, "driver", "DB_DRIVER", DatabaseDefaults.MSSQL_DRIVER
+            )
+            # Sin puerto, el host va solo: así funcionan las instancias con nombre (host\SQLEXPRESS)
+            port = _config_value(self.config, "port", "DB_PORT", None)
+            server = f"{self.config['host']},{port}" if port else self.config["host"]
 
             conn_str = (
                 f"DRIVER={{{driver}}};"
-                f"SERVER={self.config['host']};"
+                f"SERVER={server};"
                 f"DATABASE={self.config['name']};"
                 f"UID={self.config['user']};"
                 f"PWD={self.config['password']};"
@@ -195,8 +217,7 @@ class MySQLConnector(DatabaseConnector):
             )
 
         try:
-            # Obtener puerto desde configuración o usar el predeterminado
-            port = self.config.get("DB_PORT", DatabaseDefaults.MYSQL_PORT)
+            port = _config_value(self.config, "port", "DB_PORT", DatabaseDefaults.MYSQL_PORT)
 
             self.connection = mysql.connect(
                 host=self.config["host"],
@@ -230,8 +251,9 @@ class PostgreSQLConnector(DatabaseConnector):
             )
 
         try:
-            # Obtener puerto desde configuración o usar el predeterminado
-            port = self.config.get("DB_PORT", DatabaseDefaults.POSTGRESQL_PORT)
+            port = _config_value(
+                self.config, "port", "DB_PORT", DatabaseDefaults.POSTGRESQL_PORT
+            )
 
             self.connection = pgsql.connect(
                 host=self.config["host"],

@@ -15,7 +15,6 @@ Documentación completa, con la referencia de la API: [scavengr.jsonrivera.dev/d
 
 Scavengr está en alfa. En octubre de 2026 hice una [auditoría técnica](docs/auditoria-tecnica/README.md) con un laboratorio de bases reales y encontré fallos que dan resultados incorrectos sin avisar. Los estoy corrigiendo en la versión 0.0.5. Hasta entonces, ten en cuenta estas limitaciones:
 
-- **Puerto y driver:** se ignoran `DB_PORT` y `DB_DRIVER`. Siempre se conecta al puerto por defecto del motor y, en SQL Server, con el driver ODBC `SQL Server` (C1).
 - **Orden de los archivos `.env`:** un `--env-file` explícito pierde contra `.env.local`, `.env` y `~/.scavengr.env` (A1). Ver [Configuración](#configuración).
 - **Llaves foráneas en PostgreSQL:** pueden salir sin esquema, repetidas o con el esquema equivocado, y las compuestas se multiplican (C2).
 - **Usuario de solo lectura en PostgreSQL:** no ve ninguna PK ni FK y la extracción igual termina en éxito (C3).
@@ -57,8 +56,8 @@ También puedes copiar [`.env.example`](.env.example).
 | `DB_NAME` | Sí | Base de datos |
 | `DB_USER` | Sí | Usuario |
 | `DB_PASSWORD` | Sí | Contraseña |
-| `DB_PORT` | No | Puerto. Hoy se ignora (C1) |
-| `DB_DRIVER` | No | Driver ODBC de SQL Server. Hoy se ignora (C1) |
+| `DB_PORT` | No | Puerto (5432, 3306 o 1433 por defecto) |
+| `DB_DRIVER` | No | Driver ODBC de SQL Server (`SQL Server` por defecto) |
 | `SOURCE_SYSTEM_NAME` | No | Nombre del sistema que aparece en el diccionario |
 | `SOURCE_SYSTEM_VERSION` | No | Versión del sistema |
 | `SOURCE_ENVIRONMENT` | No | Entorno (`production` por defecto) |

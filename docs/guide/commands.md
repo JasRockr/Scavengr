@@ -37,7 +37,7 @@ scavengr extract --cache --force-refresh -o esquema.dbml
 La caché se guarda con pickle en `.scavengr_cache/`, dentro del directorio actual, y vence a las 24 horas. Su clave sale del tipo de base, el host y el nombre de la base; no incluye el puerto ni el usuario, así que dos usuarios con permisos distintos sobre la misma base comparten la caché (hallazgo M3).
 
 !!! warning "Limitaciones conocidas"
-    Se ignoran `DB_PORT` y `DB_DRIVER` (C1). En PostgreSQL, las llaves foráneas pueden salir sin esquema, repetidas o con el esquema equivocado (C2), y un usuario que no es dueño de las tablas no ve PK ni FK (C3). Los índices se asocian a la tabla por nombre, sin esquema (A2). Todo esto se corrige en la 0.0.5.
+    En PostgreSQL, las llaves foráneas pueden salir sin esquema, repetidas o con el esquema equivocado (C2), y un usuario que no es dueño de las tablas no ve PK ni FK (C3). Los índices se asocian a la tabla por nombre, sin esquema (A2). Todo esto se corrige en la 0.0.5.
 
 ## `validate`
 
