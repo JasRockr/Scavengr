@@ -1,0 +1,64 @@
+"""Conexión al laboratorio con la configuración que arma la CLI.
+
+El laboratorio usa puertos no estándar (5433, 3307 y 14333) a propósito: si Scavengr
+ignora `DB_PORT`, se conecta al puerto por defecto, donde no hay laboratorio o hay otra
+base (hallazgo C1).
+"""
+
+import os
+import subprocess
+import sys
+
+import pytest
+
+from scavengr.config.env_config import EnvConfigManager
+from scavengr.infrastructure.database import create_connector
+
+pytestmark = pytest.mark.lab
+
+ENGINES = ["postgres", "mariadb", "mssql"]
+
+# Devuelve el nombre de la base y si existe una tabla que solo tiene el laboratorio
+IDENTIDAD = {
+    "postgres": "SELECT current_database(), to_regclass('ventas.items_hist') IS NOT NULL",
+    "mariadb": (
+        "SELECT DATABASE(), COUNT(*) > 0 FROM information_schema.tables "
+        "WHERE table_schema = 'scv' AND table_name = 'items_hist'"
+    ),
+    "mssql": "SELECT DB_NAME(), CASE WHEN OBJECT_ID('ventas.items_hist') IS NULL THEN 0 ELSE 1 END",
+}
+
+
+def _identidad(env_file, engine):
+    config = EnvConfigManager(str(env_file)).get_db_config()
+    connector = create_connector(config)
+    connection = connector.connect()
+    try:
+        cursor = connection.cursor()
+        cursor.execute(IDENTIDAD[engine])
+        base, tiene_tabla = cursor.fetchone()
+    finally:
+        connector.close()
+    return base, bool(tiene_tabla)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_respeta_db_port(lab_env_file, engine):
+    """[C1] DB_PORT (y DB_DRIVER en SQL Server) llegan al driver."""
+    assert _identidad(lab_env_file(engine), engine) == ("scv", True)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_extract_cli_respeta_db_port(lab_env_file, tmp_path, engine):
+    """[C1] `scavengr extract --env-file` llega al laboratorio de punta a punta."""
+    env_file = lab_env_file(engine)
+    salida = tmp_path / f"{engine}.dbml"
+    entorno = {k: v for k, v in os.environ.items() if not k.startswith("DB_")}
+    entorno["PYTHONUTF8"] = "1"
+    proceso = subprocess.run(
+        [sys.executable, "-m", "scavengr", "extract", "--env-file", str(env_file), "-o", str(salida)],
+        cwd=tmp_path, env=entorno, capture_output=True, text=True, encoding="utf-8", timeout=120,
+        check=False,
+    )
+    assert proceso.returncode == 0, proceso.stdout + proceso.stderr
+    assert "items_hist" in salida.read_text(encoding="utf-8")
