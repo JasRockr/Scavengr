@@ -9,6 +9,8 @@ Date: 2025-09-26
 Version: 0.0.1
 """
 
+import logging
+import warnings
 from typing import Any, Dict, List, Optional
 
 # Importar conectores de bases de datos. Si falta un driver, el módulo queda en None y la
@@ -45,6 +47,39 @@ except ImportError:
 
 from scavengr.config.config_manager import ConfigManager
 from scavengr.utils.constants import DatabaseDefaults
+from scavengr.utils.exceptions import ConnectionFailed, ProcessingError
+
+logger = logging.getLogger(__name__)
+
+
+def _config_value(config: Dict[str, Any], key: str, legacy_key: str, default: Any) -> Any:
+    """Lee una opción de la configuración normalizada (la que arma EnvConfigManager).
+
+    Acepta todavía la clave vieja (`DB_PORT`, `DB_DRIVER`) para quien construía el
+    diccionario a mano, con un DeprecationWarning.
+    """
+    value = config.get(key)
+    if value is None and config.get(legacy_key) is not None:
+        warnings.warn(
+            f"La clave '{legacy_key}' en la configuración del conector está obsoleta; usa '{key}'.",
+            DeprecationWarning,
+            stacklevel=3,
+        )
+        value = config[legacy_key]
+    return default if value is None else value
+
+
+def _odbc_value(value: Any) -> str:
+    """Escapa un valor para la cadena de conexión ODBC.
+
+    Si el valor trae `;`, `{`, `}`, `=` o espacios en los extremos, va entre llaves con
+    cada `}` duplicada. Sin esto, una contraseña como `abc;x=1` corta la cadena y un
+    usuario como `x;Trusted_Connection=yes` añade atributos propios.
+    """
+    text = str(value)
+    if any(c in text for c in ";{}=") or text != text.strip():
+        return "{" + text.replace("}", "}}") + "}"
+    return text
 
 
 class DatabaseConnector:
@@ -77,14 +112,19 @@ class DatabaseConnector:
         )
 
     def close(self) -> None:
-        """Cierra la conexión si está abierta."""
+        """Cierra la conexión si está abierta.
+
+        Un fallo al cerrar no se propaga: queda como aviso en el log y la conexión se
+        da por liberada igualmente.
+        """
         if self.connection:
             try:
                 self.connection.close()
+            except Exception as e:
+                logger.warning("Error al cerrar la conexión: %s", e)
+            finally:
                 self.connection = None
                 self.cursor = None
-            except Exception as e:
-                print(f"Error al cerrar la conexión: {e}")
 
     def is_connected(self) -> bool:
         """
@@ -107,10 +147,11 @@ class DatabaseConnector:
             Resultado de la consulta
 
         Raises:
-            Exception: Si hay un error al ejecutar la consulta
+            ConnectionFailed: Si no hay una conexión establecida
+            ProcessingError: Si hay un error al ejecutar la consulta
         """
         if not self.connection:
-            raise Exception("No hay una conexión establecida")
+            raise ConnectionFailed("No hay una conexión establecida")
 
         if not self.cursor:
             self.cursor = self.connection.cursor()
@@ -130,7 +171,7 @@ class DatabaseConnector:
             return True
         except Exception as e:
             self.connection.rollback()
-            raise Exception(f"Error al ejecutar la consulta: {e}")
+            raise ProcessingError("la consulta", str(e)) from e
 
 
 class MSSQLConnector(DatabaseConnector):
@@ -145,7 +186,7 @@ class MSSQLConnector(DatabaseConnector):
 
         Raises:
             ImportError: Si no está instalado el paquete pyodbc
-            Exception: Si hay un error al conectar
+            ConnectionFailed: Si hay un error al conectar
         """
         if not MSSQL_AVAILABLE:
             raise ImportError(
@@ -153,26 +194,38 @@ class MSSQLConnector(DatabaseConnector):
             )
 
         try:
-            # Obtener driver desde configuración o usar el predeterminado
-            driver = self.config.get("DB_DRIVER", DatabaseDefaults.MSSQL_DRIVER)
-
-            conn_str = (
-                f"DRIVER={{{driver}}};"
-                f"SERVER={self.config['host']};"
-                f"DATABASE={self.config['name']};"
-                f"UID={self.config['user']};"
-                f"PWD={self.config['password']};"
+            driver = _config_value(
+                self.config, "driver", "DB_DRIVER", DatabaseDefaults.MSSQL_DRIVER
             )
+            # Sin puerto, el host va solo: así funcionan las instancias con nombre (host\SQLEXPRESS)
+            port = _config_value(self.config, "port", "DB_PORT", None)
+            server = f"{self.config['host']},{port}" if port else self.config["host"]
+
+            driver_value = "{" + str(driver).replace("}", "}}") + "}"
+            conn_str = (
+                f"DRIVER={driver_value};"
+                f"SERVER={_odbc_value(server)};"
+                f"DATABASE={_odbc_value(self.config['name'])};"
+                f"UID={_odbc_value(self.config['user'])};"
+                f"PWD={_odbc_value(self.config['password'])};"
+            )
+            # Sin valor, decide el driver (ODBC 18 cifra por defecto; el 17 no)
+            for key, attribute in (
+                ("encrypt", "Encrypt"),
+                ("trust_server_certificate", "TrustServerCertificate"),
+            ):
+                if self.config.get(key) is not None:
+                    conn_str += f"{attribute}={_odbc_value(self.config[key])};"
 
             self.connection = mssql.connect(conn_str)
 
             # Validar la conexión
             if not self.connection:
-                raise Exception("No se pudo establecer la conexión a SQL Server.")
+                raise ConnectionFailed("No se pudo establecer la conexión a SQL Server.")
 
             return self.connection
         except mssql_errors as e:
-            raise Exception(f"Error al conectar a SQL Server: {e}")
+            raise ConnectionFailed(f"Error al conectar a SQL Server: {e}") from e
 
 
 class MySQLConnector(DatabaseConnector):
@@ -187,7 +240,7 @@ class MySQLConnector(DatabaseConnector):
 
         Raises:
             ImportError: Si no está instalado el paquete mysql-connector-python
-            Exception: Si hay un error al conectar
+            ConnectionFailed: Si hay un error al conectar
         """
         if not MYSQL_AVAILABLE:
             raise ImportError(
@@ -195,8 +248,7 @@ class MySQLConnector(DatabaseConnector):
             )
 
         try:
-            # Obtener puerto desde configuración o usar el predeterminado
-            port = self.config.get("DB_PORT", DatabaseDefaults.MYSQL_PORT)
+            port = _config_value(self.config, "port", "DB_PORT", DatabaseDefaults.MYSQL_PORT)
 
             self.connection = mysql.connect(
                 host=self.config["host"],
@@ -207,7 +259,7 @@ class MySQLConnector(DatabaseConnector):
             )
             return self.connection
         except mysql_errors as e:
-            raise Exception(f"Error al conectar a MySQL: {e}")
+            raise ConnectionFailed(f"Error al conectar a MySQL: {e}") from e
 
 
 class PostgreSQLConnector(DatabaseConnector):
@@ -222,7 +274,7 @@ class PostgreSQLConnector(DatabaseConnector):
 
         Raises:
             ImportError: Si no está instalado el paquete psycopg2
-            Exception: Si hay un error al conectar
+            ConnectionFailed: Si hay un error al conectar
         """
         if not PGSQL_AVAILABLE:
             raise ImportError(
@@ -230,8 +282,9 @@ class PostgreSQLConnector(DatabaseConnector):
             )
 
         try:
-            # Obtener puerto desde configuración o usar el predeterminado
-            port = self.config.get("DB_PORT", DatabaseDefaults.POSTGRESQL_PORT)
+            port = _config_value(
+                self.config, "port", "DB_PORT", DatabaseDefaults.POSTGRESQL_PORT
+            )
 
             self.connection = pgsql.connect(
                 host=self.config["host"],
@@ -242,7 +295,7 @@ class PostgreSQLConnector(DatabaseConnector):
             )
             return self.connection
         except pgsql_errors as e:
-            raise Exception(f"Error al conectar a PostgreSQL: {e}")
+            raise ConnectionFailed(f"Error al conectar a PostgreSQL: {e}") from e
 
 
 def create_connector(config: Dict[str, Any]) -> DatabaseConnector:
@@ -299,7 +352,7 @@ class ConnectionManager:
 
         Raises:
             KeyError: Si no existe la conexión especificada
-            Exception: Si hay un error al establecer la conexión
+            ConnectionFailed: Si hay un error al establecer la conexión
         """
         # Si ya existe una conexión activa con ese nombre, la devuelve
         if (

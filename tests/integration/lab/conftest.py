@@ -92,6 +92,50 @@ def lab_connect() -> Callable[[str, str], Any]:
         conn.close()
 
 
+def _env_line(key: str, value: Any) -> str:
+    """Línea de .env con el valor entre comillas simples (la contraseña lleva `!` y `;`)."""
+    return f"{key}='{value}'"
+
+
+@pytest.fixture
+def lab_env_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., Path]:
+    """Escribe un .env del laboratorio y aísla el entorno, como lo vería un usuario de la CLI.
+
+    El directorio actual y el home apuntan a `tmp_path` (sin `.env` ni `~/.scavengr.env`
+    ajenos), y las variables que cargue dotenv se borran al terminar. Uso:
+    `lab_env_file("mssql", "lector")` devuelve la ruta del archivo.
+    """
+    saved = dict(os.environ)
+    for key in [k for k in os.environ if k.startswith("DB_")]:
+        monkeypatch.delenv(key)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+
+    def factory(engine: str, user: str = "admin") -> Path:
+        cfg = LAB[engine]
+        name, password = cfg[user]
+        values = {
+            "DB_TYPE": {"postgres": "postgresql", "mariadb": "mysql", "mssql": "mssql"}[engine],
+            "DB_HOST": cfg["host"],
+            "DB_PORT": cfg["port"],
+            "DB_NAME": cfg["database"],
+            "DB_USER": name,
+            "DB_PASSWORD": password,
+        }
+        if engine == "mssql":
+            values["DB_DRIVER"] = _odbc_driver()
+            # Certificado autofirmado del contenedor; ODBC 18 cifra por defecto
+            values["DB_TRUST_SERVER_CERTIFICATE"] = "yes"
+        path = tmp_path / f"{engine}-{user}.env"
+        path.write_text("\n".join(_env_line(k, v) for k, v in values.items()) + "\n", encoding="utf-8")
+        return path
+
+    yield factory
+    os.environ.clear()
+    os.environ.update(saved)
+
+
 @pytest.fixture
 def dbml_check(tmp_path: Path) -> Callable[[str], Dict[str, Any]]:
     """Valida DBML con @dbml/core (tests/lab/dbmlcheck.js). Requiere `npm ci --prefix tests/lab`."""

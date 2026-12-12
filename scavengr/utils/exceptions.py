@@ -11,6 +11,8 @@ Version: 0.0.1
 
 __all__ = [
     "ScavengrError",
+    "ConfigError",
+    "ConnectionFailed",
     "FileNotFoundError",
     "InvalidFormatError",
     "ProcessingError",
@@ -88,6 +90,28 @@ class ValidationError(ScavengrError):
 
     Examples:
         >>> raise ValidationError("Sin permisos de escritura en /path/to/dir")
+    """
+
+    pass
+
+
+class ConfigError(ScavengrError):
+    """Excepción para configuración ausente o inválida (variables `DB_*`, archivo `.env`).
+
+    Examples:
+        >>> raise ConfigError("Variable requerida no configurada: DB_HOST")
+    """
+
+    pass
+
+
+class ConnectionFailed(ScavengrError):
+    """Excepción para conexiones a la base de datos que no se pudieron abrir o no existen.
+
+    El error original del driver queda en ``__cause__``.
+
+    Examples:
+        >>> raise ConnectionFailed("Error al conectar a PostgreSQL: connection refused")
     """
 
     pass

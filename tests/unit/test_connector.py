@@ -28,6 +28,7 @@ from scavengr.infrastructure.database.connector import (
     PostgreSQLConnector,
     create_connector,
 )
+from scavengr.utils.exceptions import ConnectionFailed, ProcessingError, ScavengrError
 
 
 class DriverError(Exception):
@@ -43,7 +44,7 @@ def postgresql_config():
         "name": "test_db",
         "user": "postgres",
         "password": "password123",
-        "DB_PORT": 5432,
+        "port": 5432,
     }
 
 
@@ -56,7 +57,7 @@ def mysql_config():
         "name": "test_db",
         "user": "root",
         "password": "password123",
-        "DB_PORT": 3306,
+        "port": 3306,
     }
 
 
@@ -69,7 +70,7 @@ def mssql_config():
         "name": "test_db",
         "user": "sa",
         "password": "Password123!",
-        "DB_DRIVER": "ODBC Driver 17 for SQL Server",
+        "driver": "ODBC Driver 17 for SQL Server",
     }
 
 
@@ -128,11 +129,27 @@ class TestDatabaseConnectorBase:
 
         assert connector.connection is None
 
+    def test_close_error_va_al_log_y_no_a_la_consola(self, postgresql_config, capsys, caplog):
+        """Si cerrar falla, la librería no imprime: avisa por logging y suelta la conexión."""
+        connector = DatabaseConnector(postgresql_config)
+        mock_connection = mock.MagicMock()
+        mock_connection.close.side_effect = DriverError("socket roto")
+        connector.connection = mock_connection
+        connector.cursor = mock.MagicMock()
+
+        with caplog.at_level("WARNING", logger="scavengr.infrastructure.database.connector"):
+            connector.close()
+
+        assert capsys.readouterr().out == ""
+        assert "socket roto" in caplog.text
+        assert connector.connection is None
+        assert connector.cursor is None
+
     def test_execute_query_raises_without_connection(self, postgresql_config):
         """Debe lanzar excepción si no hay conexión."""
         connector = DatabaseConnector(postgresql_config)
 
-        with pytest.raises(Exception) as exc_info:
+        with pytest.raises(ConnectionFailed) as exc_info:
             connector.execute_query("SELECT 1")
 
         assert "no hay una conexión" in str(exc_info.value).lower()
@@ -197,11 +214,13 @@ class TestDatabaseConnectorBase:
         connector.connection = mock_connection
         connector.cursor = mock_cursor
 
-        with pytest.raises(Exception) as exc_info:
+        with pytest.raises(ProcessingError) as exc_info:
             connector.execute_query("SELECT * FROM users")
 
         mock_connection.rollback.assert_called_once()
-        assert "error al ejecutar la consulta" in str(exc_info.value).lower()
+        assert "consulta" in str(exc_info.value).lower()
+        assert "DB Error" in str(exc_info.value)
+        assert isinstance(exc_info.value.__cause__, Exception)
 
 
 class TestPostgreSQLConnector:
@@ -231,7 +250,7 @@ class TestPostgreSQLConnector:
     @mock.patch("scavengr.infrastructure.database.connector.pgsql")
     def test_connect_uses_default_port(self, mock_pgsql, postgresql_config):
         """Debe usar puerto por defecto si no está en config."""
-        del postgresql_config["DB_PORT"]
+        del postgresql_config["port"]
         mock_connection = mock.MagicMock()
         mock_pgsql.connect.return_value = mock_connection
 
@@ -262,10 +281,11 @@ class TestPostgreSQLConnector:
 
         connector = PostgreSQLConnector(postgresql_config)
 
-        with pytest.raises(Exception) as exc_info:
+        with pytest.raises(ConnectionFailed) as exc_info:
             connector.connect()
 
         assert "error al conectar a postgresql" in str(exc_info.value).lower()
+        assert isinstance(exc_info.value.__cause__, DriverError)
 
 
 class TestMySQLConnector:
@@ -295,7 +315,7 @@ class TestMySQLConnector:
     @mock.patch("scavengr.infrastructure.database.connector.mysql")
     def test_connect_uses_default_port(self, mock_mysql, mysql_config):
         """Debe usar puerto por defecto si no está en config."""
-        del mysql_config["DB_PORT"]
+        del mysql_config["port"]
         mock_connection = mock.MagicMock()
         mock_mysql.connect.return_value = mock_connection
 
@@ -326,10 +346,11 @@ class TestMySQLConnector:
 
         connector = MySQLConnector(mysql_config)
 
-        with pytest.raises(Exception) as exc_info:
+        with pytest.raises(ConnectionFailed) as exc_info:
             connector.connect()
 
         assert "error al conectar a mysql" in str(exc_info.value).lower()
+        assert isinstance(exc_info.value.__cause__, DriverError)
 
 
 class TestMSSQLConnector:
@@ -360,7 +381,7 @@ class TestMSSQLConnector:
     @mock.patch("scavengr.infrastructure.database.connector.mssql")
     def test_connect_uses_default_driver(self, mock_mssql, mssql_config):
         """Debe usar driver por defecto si no está en config."""
-        del mssql_config["DB_DRIVER"]
+        del mssql_config["driver"]
         mock_connection = mock.MagicMock()
         mock_mssql.connect.return_value = mock_connection
 
@@ -391,10 +412,11 @@ class TestMSSQLConnector:
 
         connector = MSSQLConnector(mssql_config)
 
-        with pytest.raises(Exception) as exc_info:
+        with pytest.raises(ConnectionFailed) as exc_info:
             connector.connect()
 
         assert "error al conectar a sql server" in str(exc_info.value).lower()
+        assert isinstance(exc_info.value.__cause__, DriverError)
 
     @mock.patch("scavengr.infrastructure.database.connector.MSSQL_AVAILABLE", True)
     @mock.patch("scavengr.infrastructure.database.connector.mssql")
@@ -405,10 +427,136 @@ class TestMSSQLConnector:
 
         connector = MSSQLConnector(mssql_config)
 
-        with pytest.raises(Exception) as exc_info:
+        with pytest.raises(ConnectionFailed) as exc_info:
             connector.connect()
 
         assert "no se pudo establecer" in str(exc_info.value).lower()
+
+    def test_connection_failed_es_scavengr_error(self):
+        """La CLI captura ScavengrError; los fallos de conexión deben entrar ahí."""
+        assert issubclass(ConnectionFailed, ScavengrError)
+
+
+class TestPuertoYDriver:
+    """[C1] El puerto y el driver salen de la configuración normalizada (`port`, `driver`)."""
+
+    @mock.patch("scavengr.infrastructure.database.connector.PGSQL_AVAILABLE", True)
+    @mock.patch("scavengr.infrastructure.database.connector.pgsql")
+    def test_postgresql_usa_port(self, mock_pgsql, postgresql_config):
+        postgresql_config["port"] = 5433
+        PostgreSQLConnector(postgresql_config).connect()
+        assert mock_pgsql.connect.call_args[1]["port"] == 5433
+
+    @mock.patch("scavengr.infrastructure.database.connector.MYSQL_AVAILABLE", True)
+    @mock.patch("scavengr.infrastructure.database.connector.mysql")
+    def test_mysql_usa_port(self, mock_mysql, mysql_config):
+        mysql_config["port"] = 3307
+        MySQLConnector(mysql_config).connect()
+        assert mock_mysql.connect.call_args[1]["port"] == 3307
+
+    @pytest.mark.parametrize("motor", ["postgresql", "mysql"])
+    def test_port_none_usa_el_de_defecto(self, motor, postgresql_config, mysql_config):
+        """EnvConfigManager deja `port=None` si no hay DB_PORT."""
+        config, conector, modulo, defecto = {
+            "postgresql": (postgresql_config, PostgreSQLConnector, "pgsql", 5432),
+            "mysql": (mysql_config, MySQLConnector, "mysql", 3306),
+        }[motor]
+        config["port"] = None
+        base = "scavengr.infrastructure.database.connector"
+        with mock.patch(f"{base}.{modulo}") as driver, \
+                mock.patch(f"{base}.PGSQL_AVAILABLE", True), \
+                mock.patch(f"{base}.MYSQL_AVAILABLE", True):
+            conector(config).connect()
+        assert driver.connect.call_args[1]["port"] == defecto
+
+    @mock.patch("scavengr.infrastructure.database.connector.MSSQL_AVAILABLE", True)
+    @mock.patch("scavengr.infrastructure.database.connector.mssql")
+    def test_mssql_usa_port_y_driver(self, mock_mssql, mssql_config):
+        mssql_config["port"] = 14333
+        mssql_config["driver"] = "ODBC Driver 18 for SQL Server"
+        MSSQLConnector(mssql_config).connect()
+        conn_str = mock_mssql.connect.call_args[0][0]
+        assert "SERVER=localhost,14333;" in conn_str
+        assert "DRIVER={ODBC Driver 18 for SQL Server};" in conn_str
+
+    @mock.patch("scavengr.infrastructure.database.connector.MSSQL_AVAILABLE", True)
+    @mock.patch("scavengr.infrastructure.database.connector.mssql")
+    def test_mssql_sin_port_ni_driver(self, mock_mssql, mssql_config):
+        """Sin puerto, el host va solo (sirve para instancias con nombre)."""
+        mssql_config["port"] = None
+        mssql_config["driver"] = None
+        MSSQLConnector(mssql_config).connect()
+        conn_str = mock_mssql.connect.call_args[0][0]
+        assert "SERVER=localhost;" in conn_str
+        assert "DRIVER={SQL Server};" in conn_str
+
+    @mock.patch("scavengr.infrastructure.database.connector.PGSQL_AVAILABLE", True)
+    @mock.patch("scavengr.infrastructure.database.connector.pgsql")
+    def test_clave_db_port_vieja_avisa(self, mock_pgsql, postgresql_config):
+        """Quien pasaba `DB_PORT` directo sigue funcionando, con DeprecationWarning."""
+        del postgresql_config["port"]
+        postgresql_config["DB_PORT"] = 5433
+        with pytest.warns(DeprecationWarning, match="DB_PORT"):
+            PostgreSQLConnector(postgresql_config).connect()
+        assert mock_pgsql.connect.call_args[1]["port"] == 5433
+
+    @mock.patch("scavengr.infrastructure.database.connector.MSSQL_AVAILABLE", True)
+    @mock.patch("scavengr.infrastructure.database.connector.mssql")
+    def test_clave_db_driver_vieja_avisa(self, mock_mssql, mssql_config):
+        del mssql_config["driver"]
+        mssql_config["DB_DRIVER"] = "ODBC Driver 18 for SQL Server"
+        with pytest.warns(DeprecationWarning, match="DB_DRIVER"):
+            MSSQLConnector(mssql_config).connect()
+        assert "DRIVER={ODBC Driver 18 for SQL Server};" in mock_mssql.connect.call_args[0][0]
+
+
+class TestCadenaODBC:
+    """[A6] Valores escapados en la cadena ODBC y cifrado configurable."""
+
+    @staticmethod
+    def _conn_str(mock_mssql, config):
+        with mock.patch(
+            "scavengr.infrastructure.database.connector.MSSQL_AVAILABLE", True
+        ):
+            MSSQLConnector(config).connect()
+        return mock_mssql.connect.call_args[0][0]
+
+    @mock.patch("scavengr.infrastructure.database.connector.mssql")
+    def test_password_con_punto_y_coma_va_entre_llaves(self, mock_mssql, mssql_config):
+        mssql_config["password"] = "Lect0r!;x=1"
+        assert "PWD={Lect0r!;x=1};" in self._conn_str(mock_mssql, mssql_config)
+
+    @mock.patch("scavengr.infrastructure.database.connector.mssql")
+    def test_llave_de_cierre_se_duplica(self, mock_mssql, mssql_config):
+        mssql_config["password"] = "a}b;c"
+        assert "PWD={a}}b;c};" in self._conn_str(mock_mssql, mssql_config)
+
+    @pytest.mark.parametrize("campo, clave", [("user", "UID"), ("name", "DATABASE")])
+    @mock.patch("scavengr.infrastructure.database.connector.mssql")
+    def test_otros_valores_tambien_se_escapan(self, mock_mssql, mssql_config, campo, clave):
+        mssql_config[campo] = "x;Trusted_Connection=yes"
+        conn_str = self._conn_str(mock_mssql, mssql_config)
+        assert f"{clave}={{x;Trusted_Connection=yes}};" in conn_str
+        assert ";Trusted_Connection=yes;" not in conn_str
+
+    @mock.patch("scavengr.infrastructure.database.connector.mssql")
+    def test_valores_simples_quedan_igual(self, mock_mssql, mssql_config):
+        conn_str = self._conn_str(mock_mssql, mssql_config)
+        assert "UID=sa;" in conn_str and "PWD=Password123!;" in conn_str
+
+    @mock.patch("scavengr.infrastructure.database.connector.mssql")
+    def test_encrypt_y_trust_salen_de_la_config(self, mock_mssql, mssql_config):
+        mssql_config["encrypt"] = "yes"
+        mssql_config["trust_server_certificate"] = "yes"
+        conn_str = self._conn_str(mock_mssql, mssql_config)
+        assert "Encrypt=yes;" in conn_str
+        assert "TrustServerCertificate=yes;" in conn_str
+
+    @mock.patch("scavengr.infrastructure.database.connector.mssql")
+    def test_sin_encrypt_ni_trust_decide_el_driver(self, mock_mssql, mssql_config):
+        conn_str = self._conn_str(mock_mssql, mssql_config)
+        assert "Encrypt=" not in conn_str
+        assert "TrustServerCertificate=" not in conn_str
 
 
 class TestCreateConnector:

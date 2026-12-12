@@ -15,6 +15,7 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - La auditoría técnica, en `docs/auditoria-tecnica/`.
 - Workflow `docs.yml`: arma la documentación con `mkdocs build --strict` en cada PR y publica el sitio en GitHub Pages al fusionar en `main` (la página de inicio en `/` y MkDocs en `/docs/`).
 - Extra `docs` con las dependencias de la documentación: `pip install -e ".[docs]"`.
+- `DB_ENCRYPT` y `DB_TRUST_SERVER_CERTIFICATE`, opcionales, para el cifrado de la conexión a SQL Server. Sin definirlas, decide el driver ODBC (A6).
 
 ### Changed
 
@@ -24,17 +25,26 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - README y `docs/` reescritos para describir lo que el código hace hoy, con las limitaciones conocidas.
 - La documentación se publica desde GitHub Actions; `/docs/` mostraba el Markdown sin procesar porque Pages lo servía con Jekyll. `DEPLOYMENT.md` describe el flujo real.
 - La página del CHANGELOG en la documentación muestra el CHANGELOG completo, no solo un enlace.
+- Los conectores lanzan `ConnectionFailed` cuando no pueden conectar y `ProcessingError` cuando falla una consulta, en lugar de `Exception`; el error del driver queda en `__cause__`. `ConfigError` hereda ahora de `ScavengrError`, y las dos se importan también desde `scavengr.utils`. Quien capturaba `Exception` no nota el cambio (M1).
+
+### Deprecated
+
+- Las claves `DB_PORT` y `DB_DRIVER` en el diccionario de configuración que recibe el conector. La configuración normalizada usa `port` y `driver`; las claves viejas siguen funcionando con un `DeprecationWarning`. Las variables de entorno `DB_PORT` y `DB_DRIVER` no cambian.
+
+### Removed
+
+- El archivo `CNAME`: con la publicación desde GitHub Actions, el dominio se configura en Settings → Pages.
+- `PyMySQL` de los extras `mysql` y `all-db`: el conector usa `mysql-connector-python` y nunca lo importaba (N8).
 
 ### Fixed
 
 - `connector.py` fallaba al importarse si faltaba el driver de un motor.
 - La caché de metadatos no vencía exactamente al cumplir su TTL.
 - Pruebas que dependían del entorno: escribir en `C:\Windows\System32` y tener pyodbc instalado.
+- `close()` de los conectores imprimía en la consola si fallaba el cierre y dejaba la conexión marcada como abierta. Ahora deja un aviso en el log y la libera igual (M1).
 - El docstring de `ValidationError` documentaba un parámetro que la clase no declara, y eso rompía el build de la documentación.
-
-### Removed
-
-- El archivo `CNAME`: con la publicación desde GitHub Actions, el dominio se configura en Settings → Pages.
+- Los conectores ignoraban `DB_PORT` y `DB_DRIVER`: se conectaban al puerto por defecto del motor, aunque ahí hubiera otra base, y en SQL Server siempre con el driver `SQL Server`. Ahora los dos llegan al driver, y en SQL Server el puerto va en `SERVER=host,puerto` (C1).
+- En SQL Server, un `;`, `=` o llave en la contraseña, el usuario, la base o el host cortaba la cadena ODBC: el usuario `lector` con contraseña `Lect0r!;x=1` no podía entrar, y un valor como `x;Trusted_Connection=yes` añadía atributos a la conexión. Ahora esos valores van escapados entre llaves (A6).
 
 ## [0.0.4.post1] - 2025-11-20
 

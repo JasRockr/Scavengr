@@ -12,11 +12,31 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from dotenv import load_dotenv
 
+# ConfigError vive en utils.exceptions; se reexporta aquí para no romper la ruta de import vieja
+from scavengr.utils.exceptions import ConfigError
 
-class ConfigError(Exception):
-    """Excepción personalizada para errores de configuración."""
 
-    pass
+_YES = ("yes", "true", "1", "on")
+_NO = ("no", "false", "0", "off")
+
+
+def _odbc_flag(env_var: str, value: Optional[str], extra: Tuple[str, ...] = ()) -> Optional[str]:
+    """Normaliza una opción sí/no de ODBC; `None` si no se configuró.
+
+    Raises:
+        ConfigError: Si el valor no es uno de los aceptados.
+    """
+    if value is None or value.strip() == "":
+        return None
+    normalized = value.strip().lower()
+    if normalized in _YES:
+        return "yes"
+    if normalized in _NO:
+        return "no"
+    if normalized in extra:
+        return normalized
+    allowed = ", ".join(("yes", "no") + extra)
+    raise ConfigError(f"Valor inválido para {env_var}: '{value}'. Valores aceptados: {allowed}.")
 
 
 class EnvConfigManager:
@@ -173,6 +193,8 @@ class EnvConfigManager:
         optional_vars: Dict[str, Tuple[str, Optional[Any]]] = {
             "port": (f"{prefix}PORT", None),
             "driver": (f"{prefix}DRIVER", None),
+            "encrypt": (f"{prefix}ENCRYPT", None),
+            "trust_server_certificate": (f"{prefix}TRUST_SERVER_CERTIFICATE", None),
         }
 
         config: Dict[str, Any] = {}
@@ -204,6 +226,14 @@ class EnvConfigManager:
                     "mssql": 1433,
                 }
                 config["port"] = default_ports.get(config["type"].lower(), None)
+
+        # Cifrado de SQL Server: se normaliza a los valores que entiende ODBC
+        config["encrypt"] = _odbc_flag(
+            f"{prefix}ENCRYPT", config["encrypt"], extra=("strict",)
+        )
+        config["trust_server_certificate"] = _odbc_flag(
+            f"{prefix}TRUST_SERVER_CERTIFICATE", config["trust_server_certificate"]
+        )
 
         return config
 

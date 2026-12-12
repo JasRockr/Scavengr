@@ -120,11 +120,9 @@ class ExtractMetadata:
             output_path (str): Ruta donde guardar el archivo DBML.
 
         Returns:
-            ExtractionResult: Resultado de la operación con estadísticas.
-
-        Raises:
-            ConnectionError: Si no se puede conectar a la base de datos.
-            ValueError: Si la configuración es inválida.
+            ExtractionResult: Resultado de la operación con estadísticas. Los errores
+            (conexión, consultas, escritura) no se lanzan: llegan con ``success=False``
+            y el mensaje en ``error_message``.
         """
         try:
             logger.info("[EXTRACT] Iniciando extracción de metadatos...")
@@ -216,7 +214,7 @@ class ExtractMetadata:
         """Establece conexión a la base de datos.
 
         Raises:
-            ConnectionError: Si no se puede establecer la conexión.
+            ConnectionFailed: Si no se puede establecer la conexión.
         """
         logger.info(f"[INFO] Conectando a {self.db_config['type']}...")
 
