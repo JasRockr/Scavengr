@@ -28,6 +28,7 @@ from scavengr.infrastructure.database.connector import (
     PostgreSQLConnector,
     create_connector,
 )
+from scavengr.utils.exceptions import ConnectionFailed, ProcessingError, ScavengrError
 
 
 class DriverError(Exception):
@@ -128,11 +129,27 @@ class TestDatabaseConnectorBase:
 
         assert connector.connection is None
 
+    def test_close_error_va_al_log_y_no_a_la_consola(self, postgresql_config, capsys, caplog):
+        """Si cerrar falla, la librería no imprime: avisa por logging y suelta la conexión."""
+        connector = DatabaseConnector(postgresql_config)
+        mock_connection = mock.MagicMock()
+        mock_connection.close.side_effect = DriverError("socket roto")
+        connector.connection = mock_connection
+        connector.cursor = mock.MagicMock()
+
+        with caplog.at_level("WARNING", logger="scavengr.infrastructure.database.connector"):
+            connector.close()
+
+        assert capsys.readouterr().out == ""
+        assert "socket roto" in caplog.text
+        assert connector.connection is None
+        assert connector.cursor is None
+
     def test_execute_query_raises_without_connection(self, postgresql_config):
         """Debe lanzar excepción si no hay conexión."""
         connector = DatabaseConnector(postgresql_config)
 
-        with pytest.raises(Exception) as exc_info:
+        with pytest.raises(ConnectionFailed) as exc_info:
             connector.execute_query("SELECT 1")
 
         assert "no hay una conexión" in str(exc_info.value).lower()
@@ -197,11 +214,13 @@ class TestDatabaseConnectorBase:
         connector.connection = mock_connection
         connector.cursor = mock_cursor
 
-        with pytest.raises(Exception) as exc_info:
+        with pytest.raises(ProcessingError) as exc_info:
             connector.execute_query("SELECT * FROM users")
 
         mock_connection.rollback.assert_called_once()
-        assert "error al ejecutar la consulta" in str(exc_info.value).lower()
+        assert "consulta" in str(exc_info.value).lower()
+        assert "DB Error" in str(exc_info.value)
+        assert isinstance(exc_info.value.__cause__, Exception)
 
 
 class TestPostgreSQLConnector:
@@ -262,10 +281,11 @@ class TestPostgreSQLConnector:
 
         connector = PostgreSQLConnector(postgresql_config)
 
-        with pytest.raises(Exception) as exc_info:
+        with pytest.raises(ConnectionFailed) as exc_info:
             connector.connect()
 
         assert "error al conectar a postgresql" in str(exc_info.value).lower()
+        assert isinstance(exc_info.value.__cause__, DriverError)
 
 
 class TestMySQLConnector:
@@ -326,10 +346,11 @@ class TestMySQLConnector:
 
         connector = MySQLConnector(mysql_config)
 
-        with pytest.raises(Exception) as exc_info:
+        with pytest.raises(ConnectionFailed) as exc_info:
             connector.connect()
 
         assert "error al conectar a mysql" in str(exc_info.value).lower()
+        assert isinstance(exc_info.value.__cause__, DriverError)
 
 
 class TestMSSQLConnector:
@@ -391,10 +412,11 @@ class TestMSSQLConnector:
 
         connector = MSSQLConnector(mssql_config)
 
-        with pytest.raises(Exception) as exc_info:
+        with pytest.raises(ConnectionFailed) as exc_info:
             connector.connect()
 
         assert "error al conectar a sql server" in str(exc_info.value).lower()
+        assert isinstance(exc_info.value.__cause__, DriverError)
 
     @mock.patch("scavengr.infrastructure.database.connector.MSSQL_AVAILABLE", True)
     @mock.patch("scavengr.infrastructure.database.connector.mssql")
@@ -405,10 +427,14 @@ class TestMSSQLConnector:
 
         connector = MSSQLConnector(mssql_config)
 
-        with pytest.raises(Exception) as exc_info:
+        with pytest.raises(ConnectionFailed) as exc_info:
             connector.connect()
 
         assert "no se pudo establecer" in str(exc_info.value).lower()
+
+    def test_connection_failed_es_scavengr_error(self):
+        """La CLI captura ScavengrError; los fallos de conexión deben entrar ahí."""
+        assert issubclass(ConnectionFailed, ScavengrError)
 
 
 class TestPuertoYDriver:

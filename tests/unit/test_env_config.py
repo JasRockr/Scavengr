@@ -63,3 +63,18 @@ class TestCifradoMSSQL:
     def test_trust_no_acepta_strict(self, entorno):
         with pytest.raises(ConfigError, match="DB_TRUST_SERVER_CERTIFICATE"):
             entorno(DB_TRUST_SERVER_CERTIFICATE="strict")
+
+
+class TestConfigErrorTipado:
+    """ConfigError forma parte de la jerarquía de errores de Scavengr."""
+
+    def test_hereda_de_scavengr_error(self):
+        from scavengr.utils.exceptions import ScavengrError
+
+        assert issubclass(ConfigError, ScavengrError)
+
+    def test_misma_clase_en_utils_y_en_config(self):
+        """La ruta vieja (config.env_config) y la nueva (utils.exceptions) dan la misma clase."""
+        from scavengr.utils import exceptions
+
+        assert exceptions.ConfigError is ConfigError
