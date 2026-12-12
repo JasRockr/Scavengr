@@ -44,7 +44,7 @@ Las pruebas nuevas van en `tests/unit/` o `tests/integration/`. Las que necesita
 - Ramas desde `main`: `feat/…`, `fix/…`, `docs/…` o `chore/…`.
 - Mensajes con [Conventional Commits](https://www.conventionalcommits.org/es/): `fix(scanner): …`, `docs: …`. Si el cambio corrige un hallazgo de la auditoría, pon su ID al final: `[C2]`.
 - Cada arreglo de un hallazgo lleva primero una prueba que falla contra el laboratorio y después el arreglo.
-- Para fusionar en `main` tienen que pasar los checks `test`, `lint` y `security`.
+- Para fusionar en `main` tienen que pasar los checks `test`, `lint`, `security` y `docs`.
 - Si cambias el comportamiento, actualiza el README, `docs/` y el CHANGELOG en el mismo PR.
 
 ## Documentación
