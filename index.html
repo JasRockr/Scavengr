@@ -498,7 +498,8 @@
                 <p>Scavengr está en alfa. Una auditoría técnica de octubre de 2026 encontró fallos que dan resultados incorrectos sin avisar, y los estoy corrigiendo en la versión 0.0.5.</p>
             </div>
             <div class="features-grid">
-                <div class="feature-card">
+                <!-- data-hallazgos: los mismos IDs que "Estado del proyecto" del README; lo comprueba tests/unit/test_docs_alineadas.py -->
+                <div class="feature-card" data-hallazgos="C3 A2 A3 A4 C4 C5">
                     <h3>Limitaciones conocidas</h3>
                     <p>En PostgreSQL, un usuario de solo lectura no ve las PK; los índices se asocian a la tabla por su nombre, sin esquema, y los de expresión salen vacíos; <code>validate</code> aprueba DBML que el parser oficial rechaza; las columnas camelCase se pierden entre pasos; y la clasificación de sensibilidad detecta pocas columnas personales.</p>
                 </div>
