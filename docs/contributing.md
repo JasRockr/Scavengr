@@ -74,7 +74,18 @@ def test_validate_avisa_tablas_sin_pk(capsys, tmp_path):
     assert "DBML válido" in salida.out
 ```
 
-Para lo que depende de la consola (codificación, colores), ejecuta `python -m scavengr` en un subproceso con el entorno que quieras reproducir; por ejemplo, `PYTHONIOENCODING=cp1252` simula la consola clásica de Windows. Hay ejemplos en `tests/unit/test_cli_salida.py`.
+Para lo que depende de la consola (codificación, colores), ejecuta `python -m scavengr` en un subproceso con el entorno que quieras reproducir; por ejemplo, `PYTHONIOENCODING=cp1252` simula una salida cp1252 redirigida. Hay ejemplos en `tests/unit/test_cli_salida.py`.
+
+La CLI tiene dos salidas: texto plano sin terminal (lo que leen los scripts y lo que muestran los ejemplos de la documentación) y `rich` en una terminal interactiva. La decisión está en `cli._interactive`. Las pruebas de la salida con `rich` la fuerzan con `monkeypatch.setattr(cli, "_interactive", lambda stream: True)` y comprueban el texto sin los códigos de color; están en `tests/unit/test_cli_visual.py`. Las de `scavengr info` (`tests/unit/test_cli_info.py`) fijan un `PATH` propio, con instalaciones falsas, para no depender de lo que haya instalado en cada equipo. Un cambio en la salida plana rompe scripts de otras personas: mantenla idéntica salvo que el cambio sea intencional y quede en el CHANGELOG.
+
+Para ver la salida con `rich` tal como la ve una persona, ejecuta el comando en una terminal real (Windows Terminal, la terminal de VS Code o la de tu sistema) y compárala con la misma ejecución redirigida:
+
+```bash
+scavengr validate -i esquema.dbml           # tablas y paneles
+scavengr validate -i esquema.dbml | cat     # texto plano (en PowerShell: > salida.txt)
+```
+
+En Windows, una consola clásica en cp1252 se simula en la terminal con `PYTHONLEGACYWINDOWSSTDIO=1`: los marcos pasan a ASCII. `PYTHONIOENCODING` solo cambia la codificación de una salida redirigida; en una terminal real, Python escribe en UTF-8.
 
 ## Estilo y revisiones
 

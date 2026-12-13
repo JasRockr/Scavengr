@@ -331,7 +331,7 @@ class DBMLParser:
             )
 
         try:
-            with open(self.dbml_file_path, "r", encoding="utf-8") as file:
+            with open(self.dbml_file_path, "r", encoding="utf-8-sig") as file:
                 dbml_content = file.read()
 
             if not dbml_content.strip():

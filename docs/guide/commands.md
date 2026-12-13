@@ -20,6 +20,10 @@ Los colores se activan solos en una terminal y se apagan al redirigir la salida 
 | `SCAVENGR_FORCE_COLOR` | `1` fuerza los colores y `0` los apaga |
 | `FORCE_COLOR` | Con cualquier valor, fuerza los colores |
 
+En una terminal interactiva (con colores), la salida es más visual: los resúmenes salen en una tabla, los avisos y errores agrupados en un panel, el aviso de seguridad en un panel rojo, `extract` muestra el paso en curso mientras trabaja (y lo borra al terminar), y `validate` muestra las líneas del DBML alrededor de un error de sintaxis con la columna marcada. La ayuda (`--help`) también va con color. Si la consola no es UTF-8, los marcos son ASCII.
+
+Sin terminal (al redirigir a un archivo, en un pipe, en CI o con `NO_COLOR`), la salida es la de los ejemplos de esta guía: una línea por mensaje, con `Aviso:` y `Error:`, para que la lean otros programas. `FORCE_COLOR` sin terminal colorea esas mismas líneas. Los datos son los mismos en los dos casos.
+
 === "Windows (PowerShell)"
 
     ```powershell
@@ -358,6 +362,40 @@ En Excel, cada punto es una hoja. El JSON trae además el análisis de relacione
 $ scavengr report -i esquema.dbml -o informe.csv
 Error: Formato no soportado: .csv. Formatos válidos: .xlsx, .json
 ```
+
+## `info`
+
+Muestra el entorno de Scavengr, útil para revisar una instalación o adjuntarlo a un reporte. No tiene opciones.
+
+```bash
+scavengr info
+```
+
+| Dato | Contenido |
+| --- | --- |
+| Primera línea | Versión de Scavengr |
+| `Python`, `Sistema` | Versión e implementación de Python, y sistema operativo |
+| `Entorno` | Si corre dentro de un venv, y cuál |
+| `Paquete` | De qué carpeta se carga Scavengr (en otra carpeta que la del entorno: código fuente o instalación editable) |
+| `Dependencias` | `completas`, o cuáles faltan y cómo reinstalarlas |
+| `Comando scavengr` | Qué ejecuta el comando `scavengr` de tu `PATH`, y si es otra instalación |
+| `PostgreSQL`, `MySQL/MariaDB`, `SQL Server` | El driver instalado y su versión, o el `pip install` que lo instala (por ejemplo, `pip install "scavengr[postgres]"`). En SQL Server, además, los drivers ODBC disponibles |
+| `Configuración` | Qué archivos `.env` se cargarían, en orden. Nunca muestra su contenido |
+| `Caché` | Carpeta de la caché (ver [`cache`](#cache)) |
+| `Documentación`, `Fuentes legales`, `Repositorio` | Enlaces |
+| `Licencia` | La licencia del paquete instalado |
+
+En una terminal interactiva muestra además el nombre de Scavengr en ASCII art y los datos en una tabla; sin terminal, una línea `Dato: valor` por dato.
+
+Después avisa de lo que puede causar confusión, sin tocar nada:
+
+- otras instalaciones de Scavengr en el `PATH`, con su versión (y si son editables, desde qué carpeta) y el comando exacto para desinstalarlas;
+- si el comando `scavengr` de tu `PATH` ejecuta otra instalación que no es la que estás usando;
+- una caché de versiones anteriores (`.scavengr_cache/`) en la carpeta actual.
+
+Las versiones se leen de los metadatos que pip deja junto a cada instalación, sin ejecutarlas. Ten en cuenta que estos avisos los da una versión nueva: si el `scavengr` de tu `PATH` es una versión antigua, se ejecuta esa, que no sabe hacer esta revisión. En ese caso usa `python -m scavengr info` con el Python donde instalaste la versión nueva.
+
+Si falta una dependencia obligatoria (por ejemplo, al ejecutar el código del repositorio con un Python que no las tiene), la CLI no se cae: usa la salida en texto plano e `info` dice cuáles faltan.
 
 ## Flujo completo
 

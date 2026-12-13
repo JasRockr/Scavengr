@@ -144,6 +144,54 @@ Todos los comandos terminan con código 0 si salió bien y 1 si no. Los resultad
 
 Al redirigir la salida, los colores se apagan solos. Para apagarlos siempre, define `NO_COLOR=1`.
 
+### Las dos formas de la salida
+
+En una terminal interactiva, Scavengr muestra los resúmenes en tablas, los avisos y errores en paneles, el paso en curso mientras `extract` trabaja y, si un DBML tiene un error de sintaxis, las líneas alrededor del error con la columna marcada. Al redirigir la salida, en CI o con `NO_COLOR`, escribe exactamente los mismos datos en texto plano, una línea por mensaje, que es lo que muestran los ejemplos de esta guía. Para ver las dos con el mismo comando:
+
+=== "Windows (PowerShell)"
+
+    ```powershell
+    scavengr info                        # en la terminal: tabla y nombre en ASCII art
+    scavengr info > info.txt             # redirigido: una línea por dato
+    Get-Content info.txt
+    $env:NO_COLOR = "1"; scavengr info   # texto plano también en la terminal
+    Remove-Item Env:NO_COLOR
+    ```
+
+=== "Linux / macOS"
+
+    ```bash
+    scavengr info                  # en la terminal: tabla y nombre en ASCII art
+    scavengr info | cat            # redirigido: una línea por dato
+    NO_COLOR=1 scavengr info       # texto plano también en la terminal
+    ```
+
+Para ver cómo marca un error de sintaxis, valida un DBML con un corchete sin cerrar:
+
+=== "Windows (PowerShell)"
+
+    ```powershell
+    "Table ventas.pedidos {`n  id bigint [pk`n  estado varchar(20)`n}" | Set-Content -Encoding utf8 roto.dbml
+    scavengr validate -i roto.dbml
+    ```
+
+=== "Linux / macOS"
+
+    ```bash
+    printf 'Table ventas.pedidos {\n  id bigint [pk\n  estado varchar(20)\n}\n' > roto.dbml
+    scavengr validate -i roto.dbml
+    ```
+
+Sin terminal sale así:
+
+```text
+$ scavengr validate -i roto.dbml
+Error: Línea 3, columna 3: Sintaxis DBML inválida: Expected ']', found 'estado'
+Error: DBML inválido: roto.dbml (1 error)
+```
+
+En una terminal, además, muestra las líneas 1 a 4 del archivo con la 3 marcada y un `^` bajo la columna 3.
+
 ## Probar sin una base propia: el laboratorio
 
 El repositorio trae un laboratorio con PostgreSQL 16, MariaDB 10.11 y SQL Server 2022 en Docker. Sirve para probar Scavengr de punta a punta sin tocar una base real. Necesitas Docker (en Windows, Docker Desktop) y el código del repositorio:

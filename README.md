@@ -69,9 +69,10 @@ scavengr extract -o esquema.dbml                     # lee la base y genera el D
 scavengr validate -i esquema.dbml                    # revisa el DBML
 scavengr dictionary -i esquema.dbml -o dicc.xlsx     # diccionario de datos
 scavengr report -i esquema.dbml -o informe.xlsx      # informe de calidad
+scavengr info                                        # versión, drivers y entorno
 ```
 
-Cada comando dice qué hizo en una línea y termina con código 0 si salió bien o 1 si no. Los avisos y errores van a la salida de errores:
+Cada comando dice qué hizo y termina con código 0 si salió bien o 1 si no. Los avisos y errores van a la salida de errores. En una terminal, los resúmenes salen en tablas y los avisos en paneles; al redirigir la salida (o con `NO_COLOR`), es texto plano, una línea por mensaje, como en este ejemplo:
 
 ```text
 $ scavengr extract -o esquema.dbml
@@ -82,12 +83,13 @@ Aviso: La base tiene objetos que esta versión no extrae: 1 tabla particionada, 
 DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 2,047 bytes)
 
 $ scavengr validate -i esquema.dbml
+Aviso: Tabla 'public.eventos_2026' no tiene primary key definida
 Aviso: Tabla 'ventas.items_hist' no tiene primary key definida
 DBML válido: esquema.dbml (7 tablas, 4 relaciones)
-1 advertencia encontrada (1 tabla sin PK)
+2 advertencias encontradas (2 tablas sin PK)
 ```
 
-`scavengr <comando> --help` muestra las opciones de cada comando, y `scavengr --verbose <comando>` muestra el detalle de cada paso. Con `NO_COLOR=1` la salida va sin colores. La guía [Primeros pasos](https://scavengr.jsonrivera.dev/docs/guide/quickstart/) muestra la salida de cada comando, cómo definir las variables en PowerShell, cmd o bash, y cómo probar todo contra el laboratorio de Docker sin una base propia.
+`scavengr <comando> --help` muestra las opciones de cada comando, y `scavengr --verbose <comando>` muestra el detalle de cada paso. Con `NO_COLOR=1` la salida va sin colores y en texto plano. Si algo no funciona como esperas, empieza por `scavengr info`: dice qué versión corre, desde qué entorno, qué dependencias y drivers faltan, y si hay otra instalación de Scavengr en el `PATH` que pueda confundirte. La guía [Primeros pasos](https://scavengr.jsonrivera.dev/docs/guide/quickstart/) muestra la salida de cada comando, cómo definir las variables en PowerShell, cmd o bash, y cómo probar todo contra el laboratorio de Docker sin una base propia.
 
 ### `extract`
 
@@ -123,6 +125,10 @@ Con `-o informe.xlsx` sale un Excel de 5 hojas: Resumen General, Calidad de Dato
 ### `init`
 
 Crea el archivo `.env` con la plantilla. Si ya existe, pregunta antes de sobrescribirlo.
+
+### `info`
+
+Muestra la versión de Scavengr y de Python, los drivers instalados de cada motor (o cómo instalar el que falte), qué archivos `.env` se cargarían (nunca su contenido), la carpeta de la caché y los enlaces a la documentación. Sirve para revisar el entorno o adjuntarlo a un reporte.
 
 ## Permisos en la base de datos
 

@@ -52,6 +52,8 @@ class DictionaryResult:
         error_message (Optional[str]): Mensaje de error si la generación falló.
         warnings (List[str]): Campos que no se pudieron calcular y quedaron vacíos,
             agrupados por campo y error, con las columnas afectadas.
+        sensitivity_counts (Dict[str, int]): Cuántas columnas quedaron en cada nivel de
+            sensibilidad (``CRÍTICO``, ``ALTO``, ``MEDIO``, ``BAJO``).
     """
 
     success: bool
@@ -61,6 +63,7 @@ class DictionaryResult:
     file_size: int = 0
     error_message: Optional[str] = None
     warnings: List[str] = field(default_factory=list)
+    sensitivity_counts: Dict[str, int] = field(default_factory=dict)
 
 
 class GenerateDictionary:
@@ -173,6 +176,10 @@ class GenerateDictionary:
                 format=output_format,
                 file_size=file_size,
                 warnings=list(self._parser_warnings) + self._field_warnings(),
+                sensitivity_counts={
+                    nivel: sum(1 for e in entries if e.get("SENSIBILIDAD") == nivel)
+                    for nivel in ("CRÍTICO", "ALTO", "MEDIO", "BAJO")
+                },
             )
 
             logger.info(
