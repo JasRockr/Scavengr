@@ -106,7 +106,7 @@ class TestMSSQLScanner:
     def test_get_foreign_keys_executes_correct_query(self, mock_mssql_connector):
         """Test que get_foreign_keys ejecuta la query correcta."""
         mock_mssql_connector.execute_query.return_value = [
-            ("fk_usuario_id", "pedidos", "usuario_id", "usuarios", "id"),
+            ("fk_usuario_id", "dbo", "pedidos", "usuario_id", "dbo", "usuarios", "id", 1),
         ]
 
         scanner = MSSQLScanner(mock_mssql_connector)
@@ -239,7 +239,7 @@ class TestMySQLScanner:
     def test_get_foreign_keys_executes_correct_query(self, mock_mysql_connector):
         """Test que get_foreign_keys ejecuta la query correcta."""
         mock_mysql_connector.execute_query.return_value = [
-            ("fk_usuario", "pedidos", "usuario_id", "usuarios", "id"),
+            ("fk_usuario", "scv", "pedidos", "usuario_id", "scv", "usuarios", "id", 1),
         ]
 
         scanner = MySQLScanner(mock_mysql_connector)
@@ -325,7 +325,7 @@ class TestPostgreSQLScanner:
     def test_get_foreign_keys_executes_correct_query(self, mock_postgresql_connector):
         """Test que get_foreign_keys ejecuta la query correcta."""
         mock_postgresql_connector.execute_query.return_value = [
-            ("fk_usuario", "pedidos", "usuario_id", "usuarios", "id"),
+            ("fk_usuario", "public", "pedidos", "usuario_id", "public", "usuarios", "id", 1),
         ]
 
         scanner = PostgreSQLScanner(mock_postgresql_connector)
@@ -333,8 +333,10 @@ class TestPostgreSQLScanner:
 
         mock_postgresql_connector.execute_query.assert_called_once()
         query = mock_postgresql_connector.execute_query.call_args[0][0]
-        assert "information_schema.table_constraints" in query
-        assert "constraint_type = 'FOREIGN KEY'" in query
+        # pg_constraint, no information_schema: FK entre esquemas y orden de columnas (C2)
+        assert "pg_constraint" in query
+        assert "c.contype = 'f'" in query
+        assert "WITH ORDINALITY" in query
         assert len(result) == 1
 
     def test_get_indexes_executes_correct_query(self, mock_postgresql_connector):

@@ -341,3 +341,29 @@ class TestMetadataCache:
         assert stored_config["name"] == "test_db"
         assert "user" not in stored_config  # No debe guardar credenciales
         assert "password" not in stored_config
+
+
+class TestVersionDelFormato:
+    """[C2] Los metadatos en caché guardan la forma de las tuplas; si cambia, la caché vieja no sirve."""
+
+    def test_cache_sin_version_no_se_usa(self, tmp_path: Path) -> None:
+        import pickle
+        from datetime import datetime
+
+        cache = MetadataCache(cache_dir=str(tmp_path), serialization="pickle")
+        config = {"type": "postgresql", "host": "h", "name": "n"}
+        path = cache._get_cache_path(cache._generate_cache_key(config))
+        # Así guardaba la versión anterior: FK de 5 campos y sin versión de formato
+        vieja = {"timestamp": datetime.now().isoformat(), "db_config": config,
+                 "metadata": {"foreign_keys": [("fk", "t", "c", "u", "id")]}}
+        path.write_bytes(pickle.dumps(vieja))
+
+        assert cache.load(config) is None
+
+    def test_cache_de_la_version_actual_se_usa(self, tmp_path: Path) -> None:
+        cache = MetadataCache(cache_dir=str(tmp_path), serialization="pickle")
+        config = {"type": "postgresql", "host": "h", "name": "n"}
+        datos = {"foreign_keys": [("fk", "s", "t", "c", "s", "u", "id", 1)]}
+
+        assert cache.save(config, datos)
+        assert cache.load(config) == datos
