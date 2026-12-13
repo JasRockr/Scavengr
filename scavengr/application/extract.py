@@ -20,7 +20,7 @@ import logging
 import os
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from scavengr.core.entities import Column, DatabaseSchema, Index, Relationship, Table
 from scavengr.infrastructure.cache import MetadataCache
@@ -129,6 +129,7 @@ class ExtractMetadata:
         generation_config: Optional[Dict[str, Any]] = None,
         use_cache: bool = False,
         force_refresh: bool = False,
+        progress: Optional[Callable[[str], None]] = None,
     ) -> None:
         """Inicializa el caso de uso de extracción.
 
@@ -137,6 +138,8 @@ class ExtractMetadata:
             generation_config (Optional[Dict[str, Any]]): Configuración de generación.
             use_cache (bool): Si True, usa caching de metadatos. Default: False.
             force_refresh (bool): Si True, invalida cache existente. Default: False.
+            progress: Opcional. Se llama con el paso en curso ("Leyendo columnas…")
+                para que quien llama lo muestre; la librería no escribe en la consola.
         """
         self.db_config = db_config
         self.generation_config = generation_config or {}
@@ -144,6 +147,7 @@ class ExtractMetadata:
         self.scanner: Optional[MetadataScanner] = None
         self.use_cache = use_cache
         self.force_refresh = force_refresh
+        self._progress = progress
         self.cache: Optional[MetadataCache] = None
         # Avisos de seguridad de la última conexión (ver _extract_raw_metadata)
         self._security_warnings: List[str] = []
@@ -180,6 +184,7 @@ class ExtractMetadata:
             # Paso 0: Intentar cargar desde cache
             raw_metadata: Optional[Dict[str, Any]] = None
             if self.use_cache and self.cache:
+                self._step("Buscando en la caché…")
                 logger.debug("Paso 0: Verificando cache...")
                 raw_metadata = self.cache.load(self.db_config, self.force_refresh)
                 if raw_metadata:
@@ -193,6 +198,7 @@ class ExtractMetadata:
             if raw_metadata is None:
                 # Paso 1: Conectar a la base de datos
                 logger.debug("Paso 1: Conectando a base de datos...")
+                self._step(f"Conectando a {self.db_config.get('type')} en {self.db_config.get('host')}…")
                 self._connect()
                 logger.debug("Conexión establecida exitosamente")
 
@@ -215,6 +221,7 @@ class ExtractMetadata:
 
             # Paso 3: Normalizar a entidades de dominio
             logger.debug("Paso 3: Normalizando a entidades de dominio...")
+            self._step("Armando el esquema…")
             schema = self._normalize_to_domain_entities(raw_metadata)
             logger.debug(
                 f"Esquema normalizado: {len(schema.tables)} tablas, {sum(len(t.columns) for t in schema.tables)} columnas"
@@ -298,17 +305,22 @@ class ExtractMetadata:
         tables_data: List[Any] = (
             self.scanner.get_tables() if hasattr(self.scanner, "get_tables") else []
         )
+        self._step("Leyendo columnas…")
         columns_data = self.scanner.get_columns()
+        self._step("Leyendo llaves foráneas…")
         foreign_keys_data = self.scanner.get_foreign_keys()
+        self._step("Leyendo llaves primarias…")
         primary_keys_data: List[Any] = (
             self.scanner.get_primary_keys()
             if hasattr(self.scanner, "get_primary_keys")
             else []
         )
+        self._step("Leyendo índices…")
         indexes_data: List[Any] = (
             self.scanner.get_indexes() if hasattr(self.scanner, "get_indexes") else []
         )
         # Lo que la base tiene y esta versión no extrae: se avisa, nunca se calla (N26)
+        self._step("Buscando lo que esta versión no extrae…")
         unextracted_data: List[Any] = [
             tuple(row) for row in self.scanner.get_unextracted_objects()
         ]
@@ -537,6 +549,11 @@ class ExtractMetadata:
 
         return schema
 
+    def _step(self, message: str) -> None:
+        """Avisa el paso en curso a quien llama, si pidió saberlo."""
+        if self._progress:
+            self._progress(message)
+
     def _generate_dbml(self, schema: DatabaseSchema, output_path: str) -> None:
         """Genera archivo DBML desde el esquema de dominio.
 
@@ -545,6 +562,7 @@ class ExtractMetadata:
             output_path (str): Ruta del archivo de salida.
         """
         logger.info("Generando archivo DBML...")
+        self._step("Escribiendo el DBML…")
 
         # Crear directorio si no existe
         output_dir = os.path.dirname(output_path)

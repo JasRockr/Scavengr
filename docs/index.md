@@ -11,6 +11,7 @@ scavengr extract -o esquema.dbml
 scavengr validate -i esquema.dbml
 scavengr dictionary -i esquema.dbml -o diccionario.xlsx
 scavengr report -i esquema.dbml -o informe.xlsx
+scavengr info      # versión, drivers instalados y entorno
 ```
 
 !!! warning "Proyecto en alfa"

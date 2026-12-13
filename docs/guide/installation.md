@@ -69,8 +69,18 @@ pre-commit install
 $ scavengr --version
 Scavengr 0.0.5
 $ scavengr --help
-usage: scavengr [-h] [-v] [--verbose]
-                {extract,validate,dictionary,report,init} ...
+Uso: scavengr [-h] [-v] [--verbose]
+              {extract,validate,dictionary,report,cache,init,info} ...
 ```
 
-Si la consola dice que `scavengr` no existe, el entorno virtual no está activo o su carpeta de scripts no está en el `PATH`. `python -m scavengr` funciona igual. El siguiente paso es [Primeros pasos](quickstart.md).
+Para revisar el entorno completo, usa `scavengr info`. Muestra la versión de Scavengr y de Python, si corre dentro de un venv, si faltan dependencias, qué drivers de base de datos están instalados (y cómo instalar el que falte) y qué archivos `.env` cargaría. En una terminal lo muestra en una tabla, con el nombre en ASCII art; el detalle de cada dato está en [`info`](commands.md#info).
+
+Si la consola dice que `scavengr` no existe, el entorno virtual no está activo o su carpeta de scripts no está en el `PATH`. `python -m scavengr` funciona igual.
+
+Si `scavengr` ejecuta una versión distinta de la que instalaste (por ejemplo, falta un comando que la documentación menciona), probablemente hay otra instalación antes en el `PATH`, como una copia vieja en el Python global. `python -m scavengr info`, con el Python donde instalaste la versión nueva, la detecta y te da el comando para quitarla:
+
+```bash
+python -m scavengr info
+```
+
+El siguiente paso es [Primeros pasos](quickstart.md).

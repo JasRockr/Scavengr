@@ -157,7 +157,7 @@ class ValidateDBML:
 
         # Validación 2: Lectura del archivo
         try:
-            with open(file_path, "r", encoding="utf-8") as f:
+            with open(file_path, "r", encoding="utf-8-sig") as f:
                 content = f.read()
         except (OSError, UnicodeDecodeError) as e:
             issue = ValidationIssue(

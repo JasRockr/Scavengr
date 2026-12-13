@@ -25,10 +25,12 @@ Date: 2025-10-09
 import argparse
 import logging
 import os
+import platform
 import sys
 import textwrap
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple
 
 # Importar versión dinámica de setuptools-scm
 try:
@@ -62,9 +64,118 @@ VERBOSE_LOG_FORMAT = "%(asctime)s %(levelname)-7s %(name)s: %(message)s"
 
 
 class ScavengrHelpFormatter(argparse.RawDescriptionHelpFormatter):
-    """Formatter personalizado que soporta ejemplos en el help."""
+    """Ayuda en texto plano, con los ejemplos tal cual (sin terminal interactiva)."""
 
-    pass
+    def add_usage(self, usage: Any, actions: Any, groups: Any, prefix: Any = None) -> None:
+        super().add_usage(usage, actions, groups, "Uso: " if prefix is None else prefix)
+
+
+# Acento de la CLI en una terminal interactiva: el ámbar de la página de inicio
+_ACENTO = "#F2A33A"
+_TEMA = {
+    "acento": f"bold {_ACENTO}",
+    "exito": "bold green",
+    "aviso": "yellow",
+    "error": "bold red",
+    "tenue": "dim",
+}
+
+
+# El nombre en ASCII art (pyfiglet, fuente "slant"), solo ASCII para cualquier consola
+_BANNER = r"""
+   _____
+  / ___/_________ __   _____  ____  ____ ______
+  \__ \/ ___/ __ `/ | / / _ \/ __ \/ __ `/ ___/
+ ___/ / /__/ /_/ /| |/ /  __/ / / / /_/ / /
+/____/\___/\__,_/ |___/\___/_/ /_/\__, /_/
+                                 /____/
+"""[1:]
+_TAGLINE = "Descubre lo que tus bases esconden"
+_DOCS_URL = "https://scavengr.jsonrivera.dev/docs/"
+_LEGAL_URL = "https://scavengr.jsonrivera.dev/docs/legal/fuentes/"
+_REPO_URL = "https://github.com/JasRockr/Scavengr"
+
+
+def _interactive(stream: Any) -> bool:
+    """True si ``stream`` es una terminal interactiva con color permitido.
+
+    Solo entonces la CLI usa tablas, paneles y progreso con ``rich``. En un archivo, un
+    pipe, CI o con ``NO_COLOR``, la salida es texto plano línea a línea.
+    """
+    try:
+        tty = bool(stream.isatty())
+    except (AttributeError, ValueError):
+        return False
+    # Una instalación incompleta (sin rich) usa la salida plana en vez de fallar
+    return tty and supports_color(stream) and not _missing_dependencies(["rich", "rich_argparse"])
+
+
+# Dependencias obligatorias: (módulo que se importa, paquete que lo instala)
+_REQUIRED = [
+    ("dotenv", "python-dotenv"),
+    ("openpyxl", "openpyxl"),
+    ("pydbml", "pydbml"),
+    ("pyparsing", "pyparsing"),
+    ("rich", "rich"),
+    ("rich_argparse", "rich-argparse"),
+]
+
+
+def _missing_dependencies(modules: Optional[List[str]] = None) -> List[str]:
+    """Paquetes obligatorios que no se pueden importar en este intérprete."""
+    import importlib.util
+
+    wanted = [(m, p) for m, p in _REQUIRED if modules is None or m in modules]
+    missing = []
+    for module, package in wanted:
+        try:
+            found = importlib.util.find_spec(module) is not None
+        except (ImportError, ValueError):
+            found = False
+        if not found:
+            missing.append(package)
+    return missing
+
+
+def _help_formatter() -> Any:
+    """La ayuda con ``rich-argparse`` en una terminal interactiva; si no, la de siempre."""
+    if not _interactive(sys.stdout):
+        return ScavengrHelpFormatter
+    from rich_argparse import RawDescriptionRichHelpFormatter
+
+    class ScavengrRichHelpFormatter(RawDescriptionRichHelpFormatter):
+        """Ayuda con color: comandos y opciones en el acento ámbar."""
+
+        styles = {
+            **RawDescriptionRichHelpFormatter.styles,
+            "argparse.args": _ACENTO,
+            "argparse.groups": f"bold {_ACENTO}",
+            "argparse.prog": f"bold {_ACENTO}",
+            "argparse.metavar": "cyan",
+        }
+        # Los textos de ayuda son texto, no marcado de rich
+        text_markup = False
+        help_markup = False
+
+        def add_usage(
+            self, usage: Any, actions: Any, groups: Any, prefix: Any = None
+        ) -> None:
+            super().add_usage(usage, actions, groups, "Uso: " if prefix is None else prefix)
+
+    return ScavengrRichHelpFormatter
+
+
+def _help_in_spanish(parser: argparse.ArgumentParser) -> None:
+    """Los textos que argparse trae en inglés ("options", "show this help…"), en
+    español, en el parser y en todos sus subcomandos."""
+    parser._optionals.title = "opciones"
+    parser._positionals.title = "argumentos"
+    for action in parser._actions:
+        if isinstance(action, argparse._HelpAction):
+            action.help = "Muestra esta ayuda y sale."
+        if isinstance(action, argparse._SubParsersAction):
+            for sub in set(action.choices.values()):
+                _help_in_spanish(sub)
 
 
 # ===================================================================
@@ -78,6 +189,10 @@ class Console:
     Los resultados van a stdout y los avisos y errores a stderr, cada mensaje una sola
     vez. El color se decide por stream con `supports_color` (``NO_COLOR``,
     ``FORCE_COLOR``, ``SCAVENGR_FORCE_COLOR`` y si hay terminal).
+
+    Con ``rich_out``/``rich_err`` (una terminal interactiva, ver `_interactive`), los
+    resúmenes salen en tablas, los avisos y errores en paneles y la extracción con
+    progreso. Sin ellos, cada método escribe exactamente la línea de texto de siempre.
     """
 
     GREEN = "\033[32m"
@@ -86,31 +201,263 @@ class Console:
     BOLD = "\033[1m"
     RESET = "\033[0m"
 
-    def __init__(self, color_out: bool = False, color_err: bool = False) -> None:
+    def __init__(
+        self,
+        color_out: bool = False,
+        color_err: bool = False,
+        rich_out: bool = False,
+        rich_err: bool = False,
+    ) -> None:
         self.color_out = color_out
         self.color_err = color_err
+        self.rich_out = rich_out
+        self.rich_err = rich_err
+        self._rich_consoles: Dict[Tuple[bool, int], Any] = {}
 
     def _write(self, stream: Any, text: str, style: str, color: bool) -> None:
         stream.write(f"{style}{text}{self.RESET}\n" if color and style else f"{text}\n")
         stream.flush()
 
+    # --- rich (solo en una terminal interactiva) ---------------------------------
+
+    def _rich(self, err: bool) -> Any:
+        """La consola de rich del stream actual (stdout o stderr)."""
+        stream = sys.stderr if err else sys.stdout
+        key = (err, id(stream))
+        if key not in self._rich_consoles:
+            from rich.console import Console as RichConsole
+            from rich.theme import Theme
+
+            self._rich_consoles[key] = RichConsole(
+                file=stream,
+                theme=Theme(_TEMA),
+                highlight=False,
+                emoji=False,
+                force_terminal=True,
+            )
+        return self._rich_consoles[key]
+
+    @staticmethod
+    def _unicode(err: bool) -> bool:
+        """True si el stream escribe UTF-8; si no (cp1252), marcos y progreso en ASCII."""
+        stream = sys.stderr if err else sys.stdout
+        encoding = (getattr(stream, "encoding", None) or "").lower().replace("-", "")
+        return encoding.startswith("utf")
+
+    def _box(self, err: bool) -> Any:
+        from rich import box
+
+        return box.ROUNDED if self._unicode(err) else box.ASCII
+
+    def _panel(self, err: bool, title: str, lines: Sequence[str], style: str) -> None:
+        from rich.panel import Panel
+        from rich.text import Text
+
+        body = Text("\n".join(lines))
+        self._rich(err).print(
+            Panel(
+                body,
+                title=Text(title, style=style),
+                title_align="left",
+                border_style=style,
+                box=self._box(err),
+                expand=False,
+            )
+        )
+
+    # --- mensajes ----------------------------------------------------------------
+
     def info(self, message: str) -> None:
         """Mensaje informativo (stdout, sin color)."""
+        if self.rich_out:
+            from rich.text import Text
+
+            self._rich(False).print(Text(message))
+            return
         self._write(sys.stdout, message, "", self.color_out)
 
     def success(self, message: str) -> None:
         """Resultado de un comando que terminó bien (stdout, en verde)."""
+        if self.rich_out:
+            from rich.text import Text
+
+            self._rich(False).print(Text(message, style="exito"))
+            return
         self._write(sys.stdout, message, self.GREEN, self.color_out)
 
     def warning(self, message: str) -> None:
         """Aviso que no detiene el comando (stderr, en amarillo)."""
-        self._write(sys.stderr, f"Aviso: {message}", self.YELLOW, self.color_err)
+        self.warnings([message])
+
+    def warnings(self, messages: Sequence[str]) -> None:
+        """Avisos: un panel en la terminal; sin ella, una línea ``Aviso:`` por cada uno."""
+        if not messages:
+            return
+        if self.rich_err:
+            self._panel(True, "Avisos", [f"- {m}" for m in messages], "aviso")
+            return
+        for message in messages:
+            self._write(sys.stderr, f"Aviso: {message}", self.YELLOW, self.color_err)
+
+    def errors(self, messages: Sequence[str]) -> None:
+        """Errores: un panel en la terminal; sin ella, una línea ``Error:`` por cada uno."""
+        if not messages:
+            return
+        if self.rich_err:
+            self._panel(
+                True, "Errores", [f"- {m.rstrip()}" for m in messages], "error"
+            )
+            return
+        for message in messages:
+            self._write(
+                sys.stderr, f"Error: {message.rstrip()}", self.BOLD + self.RED, self.color_err
+            )
+
+    def failure(self, message: str) -> None:
+        """El veredicto final de un comando que falló (``DBML inválido: …``)."""
+        if self.rich_err:
+            from rich.text import Text
+
+            self._rich(True).print(Text(message.rstrip(), style="error"))
+            return
+        self._write(
+            sys.stderr, f"Error: {message.rstrip()}", self.BOLD + self.RED, self.color_err
+        )
+
+    def summary(
+        self, plain: str, title: str, rows: Sequence[Tuple[str, str]]
+    ) -> None:
+        """Resumen de un comando que terminó bien.
+
+        En la terminal, ``title`` y una tabla con ``rows``; sin ella, la línea ``plain``
+        de siempre.
+        """
+        if not self.rich_out:
+            self.success(plain)
+            return
+        from rich.table import Table
+        from rich.text import Text
+
+        table = Table(show_header=False, box=self._box(False), padding=(0, 1))
+        table.add_column(style="tenue")
+        table.add_column(justify="right", style="acento")
+        for label, value in rows:
+            table.add_row(Text(label), Text(str(value)))
+        console = self._rich(False)
+        console.print(Text(title, style="exito"))
+        console.print(table)
+
+    def table(
+        self,
+        plain_lines: Sequence[str],
+        headers: Sequence[str],
+        rows: Sequence[Sequence[str]],
+    ) -> None:
+        """Una tabla en la terminal; sin ella, ``plain_lines`` una por línea."""
+        if not self.rich_out:
+            for line in plain_lines:
+                self.info(line)
+            return
+        from rich.table import Table
+        from rich.text import Text
+
+        table = Table(box=self._box(False), header_style="acento")
+        for header in headers:
+            table.add_column(header)
+        for row in rows:
+            table.add_row(*(Text(str(cell)) for cell in row))
+        self._rich(False).print(table)
+
+    @contextmanager
+    def status(self, message: str) -> Iterator[Callable[[str], None]]:
+        """Progreso en la terminal (se borra al terminar); sin ella, nada.
+
+        Entrega una función para cambiar el paso en curso.
+        """
+        if not self.rich_err:
+            yield lambda _message: None
+            return
+        from rich.text import Text
+
+        spinner = "dots" if self._unicode(True) else "line"
+        with self._rich(True).status(
+            Text(message), spinner=spinner, spinner_style="acento"
+        ) as current:
+            yield lambda new: current.update(Text(new))
+
+    def details(self, title: str, rows: Sequence[Tuple[str, str]], banner: str = "") -> None:
+        """Una ficha de datos.
+
+        En la terminal, ``banner`` (si lo hay) en el acento, ``title`` y una tabla; sin
+        ella, ``title`` y una línea ``etiqueta: valor`` por dato.
+        """
+        if not self.rich_out:
+            self.info(title)
+            for label, value in rows:
+                self.info(f"{label}: {value}")
+            return
+        from rich.table import Table
+        from rich.text import Text
+
+        console = self._rich(False)
+        if banner:
+            console.print(Text(banner, style="acento"), end="")
+        console.print(Text(title, style="bold"))
+        table = Table(show_header=False, box=self._box(False), padding=(0, 1))
+        table.add_column(style="tenue")
+        table.add_column()
+        for label, value in rows:
+            table.add_row(Text(label), Text(value))
+        console.print(table)
+
+    def dbml_excerpt(self, path: str, line: int, column: Optional[int]) -> None:
+        """En la terminal, las líneas del DBML alrededor de un error, con la del error
+        marcada y un ``^`` bajo la columna. Sin terminal, nada (la línea y la columna
+        ya van en el mensaje)."""
+        if not self.rich_err:
+            return
+        try:
+            with open(path, encoding="utf-8-sig") as handle:
+                source = handle.read().splitlines()
+        except (OSError, UnicodeDecodeError):
+            return
+        from rich.text import Text
+
+        first, last = max(1, line - 2), min(len(source), line + 2)
+        width = len(str(last))
+        text = Text()
+        for number in range(first, last + 1):
+            content = source[number - 1] if number <= len(source) else ""
+            marker = ">" if number == line else " "
+            style = "error" if number == line else "tenue"
+            text.append(f"{marker} {number:>{width}} | ", style=style)
+            text.append(f"{content}\n", style="" if number != line else "bold")
+            if number == line and column:
+                text.append(" " * (width + 5 + column - 1) + "^\n", style="error")
+        self._rich(True).print(text, end="")
 
     def security(self, messages: List[str]) -> None:
         """Avisos de seguridad en un recuadro (stderr), para que no se pierdan.
 
-        Solo usa caracteres ASCII en el marco, así se ve igual en cualquier consola.
+        Sin terminal, el marco usa solo caracteres ASCII, así se ve igual en cualquier
+        consola; en la terminal, un panel rojo.
         """
+        if self.rich_err:
+            from rich import box
+            from rich.panel import Panel
+            from rich.text import Text
+
+            self._rich(True).print(
+                Panel(
+                    Text("\n\n".join(messages)),
+                    title=Text("AVISO DE SEGURIDAD", style="error"),
+                    title_align="left",
+                    border_style="error",
+                    box=box.HEAVY if self._unicode(True) else box.ASCII,
+                    expand=False,
+                )
+            )
+            return
         width = 76
         border = "+" + "=" * (width + 2) + "+"
         lines = [border, f"| {'AVISO DE SEGURIDAD':<{width}} |", f"| {'':<{width}} |"]
@@ -125,9 +472,7 @@ class Console:
 
     def error(self, message: str) -> None:
         """Error (stderr, en rojo)."""
-        self._write(
-            sys.stderr, f"Error: {message.rstrip()}", self.BOLD + self.RED, self.color_err
-        )
+        self.errors([message])
 
 
 class _ConsoleLogHandler(logging.Handler):
@@ -206,6 +551,11 @@ def _size(size_bytes: int) -> str:
 
 def _describe_entry(entry: Dict[str, Any]) -> str:
     """Una línea por entrada de la caché: base, antigüedad y estado."""
+    return "  ".join(_entry_parts(entry))
+
+
+def _entry_parts(entry: Dict[str, Any]) -> Tuple[str, str, str, str]:
+    """Base, antigüedad, estado y tamaño de una entrada de la caché."""
     db = entry.get("db")
     if db:
         port = f":{db['port']}" if db.get("port") else ""
@@ -221,7 +571,226 @@ def _describe_entry(entry: Dict[str, Any]) -> str:
     else:
         when = f"hace {round(age)} h"
     state = "vigente" if entry.get("is_valid") else "vencida"
-    return f"{name}  {when}  {state}  {_size(entry['size_bytes'])}"
+    return name, when, state, _size(entry["size_bytes"])
+
+
+def _driver(module: str, package: str, extra: str) -> str:
+    """Versión del driver de un motor, o cómo instalarlo si falta."""
+    import importlib
+
+    try:
+        loaded = importlib.import_module(module)
+    except ImportError as e:
+        if getattr(e, "name", None) in (None, module, module.split(".")[0]):
+            return f'no instalado (pip install "scavengr[{extra}]")'
+        # El paquete está, pero le falta una librería del sistema (libodbc en Linux)
+        return f"instalado, pero no carga: {e}"
+    version = getattr(loaded, "__version__", None) or getattr(loaded, "version", "")
+    return f"{package} {str(version).split()[0]}".strip()
+
+
+def _site_dirs(prefix: Path) -> List[Path]:
+    """Las carpetas site-packages típicas de una instalación con raíz ``prefix``."""
+    patterns = ["Lib/site-packages", "lib/python*/site-packages", "site-packages"]
+    return [d for pattern in patterns for d in prefix.glob(pattern) if d.is_dir()]
+
+
+def _installation(launcher: Path) -> Tuple[Optional[Path], Optional[str], Path]:
+    """De un lanzador ``scavengr`` del PATH: (site-packages, versión, raíz).
+
+    Lee la versión del ``dist-info`` que pip deja junto a la instalación, sin
+    ejecutar nada. Los lanzadores de pipx (enlaces) se siguen hasta su venv.
+    """
+    real = launcher.resolve()
+    prefix = real.parent.parent  # <raíz>/Scripts/scavengr.exe o <raíz>/bin/scavengr
+    for site_dir in _site_dirs(prefix):
+        for info in sorted(site_dir.glob("scavengr-*.dist-info")):
+            version = None
+            try:
+                for line in (info / "METADATA").read_text(encoding="utf-8").splitlines():
+                    if line.startswith("Version:"):
+                        version = line.split(":", 1)[1].strip()
+                        break
+            except OSError:
+                pass
+            source = _editable_source(info)
+            if version and source:
+                version += f", editable desde {source}"
+            return site_dir, version, prefix
+    return None, None, prefix
+
+
+def _editable_source(info: Path) -> Optional[str]:
+    """La carpeta de origen si la instalación es editable (``pip install -e``)."""
+    import json
+    from urllib.parse import unquote, urlparse
+
+    try:
+        data = json.loads((info / "direct_url.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not data.get("dir_info", {}).get("editable"):
+        return None
+    url = urlparse(data.get("url", ""))
+    path = unquote(url.path)
+    if os.name == "nt" and path.startswith("/") and len(path) > 2 and path[2] == ":":
+        path = path[1:]
+    return str(Path(path)) if url.scheme == "file" else data.get("url")
+
+
+def _uninstall_hint(prefix: Path, launcher: Path) -> str:
+    """El comando para quitar la instalación de ``prefix``."""
+    if "pipx" in str(launcher.resolve()).lower():
+        return "pipx uninstall scavengr"
+    for candidate in ("python.exe", "Scripts/python.exe", "bin/python3", "bin/python"):
+        python = prefix / candidate
+        if python.is_file():
+            return f"{python} -m pip uninstall scavengr"
+    return f"pip uninstall scavengr (con el Python de {prefix})"
+
+
+def _launchers() -> List[Path]:
+    """Los ``scavengr`` del PATH, en orden y sin repetir."""
+    found: List[Path] = []
+    seen = set()
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        if not folder:
+            continue
+        for name in ("scavengr.exe", "scavengr"):
+            candidate = Path(folder) / name
+            if candidate.is_file():
+                key = os.path.normcase(str(candidate.resolve()))
+                if key not in seen:
+                    seen.add(key)
+                    found.append(candidate)
+                break
+    return found
+
+
+def _is_this_installation(launcher: Path) -> bool:
+    """True si el lanzador pertenece al intérprete que está corriendo."""
+    site_dir, _version, prefix = _installation(launcher)
+    running = {os.path.normcase(str(Path(p).resolve())) for p in sys.path if p}
+    if site_dir is not None:
+        return os.path.normcase(str(site_dir.resolve())) in running
+    return os.path.normcase(str(prefix)) == os.path.normcase(str(Path(sys.prefix).resolve()))
+
+
+def _installation_report() -> Tuple[List[Tuple[str, str]], List[str]]:
+    """Filas y avisos de ``info`` sobre esta instalación y las demás del PATH."""
+    import scavengr
+
+    rows: List[Tuple[str, str]] = []
+    warnings: List[str] = []
+
+    in_venv = sys.prefix != sys.base_prefix
+    rows.append(
+        ("Entorno", f"venv en {sys.prefix}" if in_venv else f"fuera de un venv ({sys.prefix})")
+    )
+    package_dir = Path(scavengr.__file__).resolve().parent
+    inside = str(package_dir).lower().startswith(str(Path(sys.prefix).resolve()).lower())
+    rows.append(
+        (
+            "Paquete",
+            f"{package_dir}"
+            + ("" if inside else " (fuera de este entorno: código fuente o instalación editable)"),
+        )
+    )
+    missing = _missing_dependencies()
+    rows.append(
+        (
+            "Dependencias",
+            "completas"
+            if not missing
+            else f"faltan {', '.join(missing)} (reinstala Scavengr en este entorno: "
+            "pip install scavengr, o pip install -e . desde el repositorio)",
+        )
+    )
+
+    launchers = _launchers()
+    if not launchers:
+        command = "no está en el PATH (usa python -m scavengr)"
+    else:
+        first = launchers[0]
+        command = str(first)
+        if not _is_this_installation(first):
+            _site, version, _prefix = _installation(first)
+            command += f" (otra instalación{f', versión {version}' if version else ''})"
+            warnings.append(
+                f"El comando 'scavengr' de tu PATH ejecuta otra instalación ({first}), "
+                f"no esta. Para usar esta: {sys.executable} -m scavengr, o quita la otra."
+            )
+    for launcher in launchers:
+        if _is_this_installation(launcher):
+            continue
+        _site, version, prefix = _installation(launcher)
+        warnings.append(
+            f"Hay otra instalación de Scavengr en el PATH: {launcher} "
+            f"(versión {version or 'desconocida'}). Para quitarla: "
+            f"{_uninstall_hint(prefix, launcher)}"
+        )
+
+    legacy = Path.cwd() / ".scavengr_cache"
+    if legacy.is_dir():
+        warnings.append(
+            f"Hay una caché de una versión anterior en {legacy}; "
+            "'scavengr cache clear' la borra."
+        )
+    return [*rows, ("Comando scavengr", command)], warnings
+
+
+def _environment_info() -> Tuple[List[Tuple[str, str]], List[str]]:
+    """Los datos de ``scavengr info`` y sus avisos.
+
+    De la configuración solo se dice qué archivos se cargarían, nunca su contenido.
+    """
+    from scavengr.infrastructure.cache.metadata_cache import default_cache_dir
+
+    install_rows, warnings = _installation_report()
+
+    sql_server = _driver("pyodbc", "pyodbc", "mssql")
+    if sql_server.startswith("pyodbc"):
+        import pyodbc
+
+        odbc = [d for d in pyodbc.drivers() if "SQL Server" in d]
+        sql_server += f" ({', '.join(odbc)})" if odbc else " (sin drivers ODBC de SQL Server)"
+
+    try:
+        from scavengr.config.env_config import EnvConfigManager
+
+        files = EnvConfigManager(None).loaded_files
+        config = ", ".join(files) if files else "variables del proceso (no hay archivos .env)"
+    except ConfigError as e:
+        config = f"no se pudo leer: {e}"
+    except ImportError as e:
+        config = f"no se puede leer: falta una dependencia ({e.name})"
+
+    try:
+        from importlib.metadata import metadata
+
+        meta = metadata("scavengr")
+        license_name = (
+            meta.get_all("License-Expression") or meta.get_all("License") or ["-"]
+        )[0]
+    except Exception:  # noqa: BLE001 - sin metadatos (copia sin instalar), se dice
+        license_name = "desconocida (Scavengr no está instalado como paquete)"
+
+    command_row = install_rows.pop()
+    return [
+        ("Python", f"{platform.python_version()} ({platform.python_implementation()})"),
+        *install_rows,
+        ("Sistema", platform.platform()),
+        ("PostgreSQL", _driver("psycopg2", "psycopg2", "postgres")),
+        ("MySQL/MariaDB", _driver("mysql.connector", "mysql-connector-python", "mysql")),
+        ("SQL Server", sql_server),
+        command_row,
+        ("Configuración", config),
+        ("Caché", str(default_cache_dir())),
+        ("Documentación", _DOCS_URL),
+        ("Fuentes legales", _LEGAL_URL),
+        ("Repositorio", _REPO_URL),
+        ("Licencia", license_name),
+    ], warnings
 
 
 def _legacy_cache() -> Optional[Any]:
@@ -284,8 +853,7 @@ class ScavengrCLI:
                     )
                 return False
 
-            for warning in validation["warnings"]:
-                self.console.warning(warning)
+            self.console.warnings(validation["warnings"])
 
             db_config: Dict[str, Any] = env_manager.get_db_config()
             generation_config: Dict[str, Any] = env_manager.get_generation_config()
@@ -323,13 +891,15 @@ class ScavengrCLI:
         try:
             from scavengr.application import ExtractionResult, ExtractMetadata
 
-            use_case: ExtractMetadata = ExtractMetadata(
-                db_config,
-                generation_config,
-                use_cache=use_cache,
-                force_refresh=force_refresh,
-            )
-            result: ExtractionResult = use_case.execute(output_file)
+            with self.console.status("Preparando la extracción…") as step:
+                use_case: ExtractMetadata = ExtractMetadata(
+                    db_config,
+                    generation_config,
+                    use_cache=use_cache,
+                    force_refresh=force_refresh,
+                    progress=step,
+                )
+                result: ExtractionResult = use_case.execute(output_file)
         except Exception as e:
             return self._fail(f"La extracción falló: {e}")
 
@@ -342,14 +912,22 @@ class ScavengrCLI:
             )
 
         # Lo que no se pudo ver se dice siempre, antes del resumen (C3, N11)
-        for warning in result.warnings:
-            self.console.warning(warning)
+        self.console.warnings(result.warnings)
 
         origen = ", desde la caché" if result.from_cache else ""
-        self.console.success(
+        self.console.summary(
             f"DBML generado: {result.output_path} "
             f"({result.tables_count} tablas, {result.columns_count} columnas, "
-            f"{result.relationships_count} relaciones, {result.file_size:,} bytes{origen})"
+            f"{result.relationships_count} relaciones, {result.file_size:,} bytes{origen})",
+            f"DBML generado: {result.output_path}"
+            + (" (desde la caché)" if result.from_cache else ""),
+            [
+                ("Tablas", str(result.tables_count)),
+                ("Columnas", str(result.columns_count)),
+                ("Relaciones", str(result.relationships_count)),
+                ("Índices", str(result.indexes_count)),
+                ("Tamaño", _size(result.file_size)),
+            ],
         )
 
         # Los riesgos de seguridad van al final, en un recuadro, para que sea lo último
@@ -416,6 +994,8 @@ class ScavengrCLI:
             return self._fail(str(e))
 
         if not result.is_valid:
+            messages = []
+            located = None
             for error in result.get_errors():
                 message = error.message
                 column = getattr(error, "column", None)
@@ -423,17 +1003,26 @@ class ScavengrCLI:
                     message = f"Línea {error.line}, columna {column}: {message}"
                 elif error.line:
                     message = f"Línea {error.line}: {message}"
-                self.console.error(message)
+                if error.line and located is None:
+                    located = (error.line, column if isinstance(column, int) else None)
+                messages.append(message)
+            self.console.errors(messages)
+            if located:
+                self.console.dbml_excerpt(str(input_path), *located)
             errores = _plural(len(result.get_errors()), "error", "errores")
-            self.console.error(f"DBML inválido: {input_path} ({errores})")
+            self.console.failure(f"DBML inválido: {input_path} ({errores})")
             return False
 
-        for warning in result.get_warnings():
-            self.console.warning(warning.message)
+        self.console.warnings([warning.message for warning in result.get_warnings()])
 
-        self.console.success(
+        self.console.summary(
             f"DBML válido: {input_path} "
-            f"({result.tables_count} tablas, {result.relationships_count} relaciones)"
+            f"({result.tables_count} tablas, {result.relationships_count} relaciones)",
+            f"DBML válido: {input_path}",
+            [
+                ("Tablas", str(result.tables_count)),
+                ("Relaciones", str(result.relationships_count)),
+            ],
         )
         if result.has_warnings():
             self.console.info(self._categorize_warnings(result.get_warnings()))
@@ -474,13 +1063,23 @@ class ScavengrCLI:
             return self._fail(f"No se pudo generar el diccionario: {result.error_message}")
 
         # Campos que no se pudieron calcular: el diccionario sale, pero no en silencio (N16)
-        for warning in result.warnings:
-            self.console.warning(warning)
+        self.console.warnings(result.warnings)
 
-        self.console.success(
+        counts = result.sensitivity_counts
+        self.console.summary(
             f"Diccionario generado: {result.output_path} "
             f"({result.entries_count} entradas, {result.format.upper()}, "
-            f"{result.file_size:,} bytes)"
+            f"{result.file_size:,} bytes)",
+            f"Diccionario generado: {result.output_path}",
+            [
+                ("Entradas", str(result.entries_count)),
+                ("Formato", result.format.upper()),
+                ("Tamaño", _size(result.file_size)),
+                ("Sensibilidad crítica", str(counts.get("CRÍTICO", 0))),
+                ("Sensibilidad alta", str(counts.get("ALTO", 0))),
+                ("Sensibilidad media", str(counts.get("MEDIO", 0))),
+                ("Sensibilidad baja", str(counts.get("BAJO", 0))),
+            ],
         )
         return True
 
@@ -500,13 +1099,19 @@ class ScavengrCLI:
             return self._fail(result.error_message or "No se pudo generar el informe")
 
         # Lo que el DBML trae y el informe no usa: nunca en silencio (N24)
-        for warning in result.warnings:
-            self.console.warning(warning)
+        self.console.warnings(result.warnings)
 
-        self.console.success(
+        self.console.summary(
             f"Informe generado: {result.output_path} "
             f"({result.format.upper()}, {result.tables_analyzed} tablas, "
-            f"{result.columns_analyzed} columnas, calidad {result.quality_score}%)"
+            f"{result.columns_analyzed} columnas, calidad {result.quality_score}%)",
+            f"Informe generado: {result.output_path}",
+            [
+                ("Formato", result.format.upper()),
+                ("Tablas", str(result.tables_analyzed)),
+                ("Columnas", str(result.columns_analyzed)),
+                ("Calidad", f"{result.quality_score}%"),
+            ],
         )
         return True
 
@@ -531,8 +1136,11 @@ class ScavengrCLI:
                 self.console.info(
                     f"{_plural(len(entries), 'entrada', 'entradas')}, {_size(total)}"
                 )
-                for entry in entries:
-                    self.console.info(f"  {_describe_entry(entry)}")
+                self.console.table(
+                    [f"  {_describe_entry(entry)}" for entry in entries],
+                    ["Base", "Antigüedad", "Estado", "Tamaño"],
+                    [_entry_parts(entry) for entry in entries],
+                )
             if legacy_entries:
                 self.console.info(
                     f"Hay {_plural(len(legacy_entries), 'archivo', 'archivos')} de una "
@@ -573,6 +1181,19 @@ class ScavengrCLI:
         self.console.success(
             f"Se borraron {_plural(deleted, 'entrada', 'entradas')} de la caché."
         )
+        return True
+
+    def info_command(self, args: argparse.Namespace) -> bool:
+        """Comando que muestra la versión, los drivers y dónde busca la configuración."""
+        try:
+            rows, warnings = _environment_info()
+        except Exception as e:
+            return self._fail(f"No se pudo reunir la información: {e}")
+        self.console.details(
+            f"Scavengr {self.version} - {_TAGLINE}", rows, banner=_BANNER
+        )
+        # Instalaciones que chocan, dependencias o restos: se avisan, nunca se tocan
+        self.console.warnings(warnings)
         return True
 
     def init_command(self, args: argparse.Namespace) -> bool:
@@ -652,6 +1273,8 @@ def setup_argument_parser() -> argparse.ArgumentParser:
         ArgumentParser configurado con todos los comandos y opciones.
     """
     cli: ScavengrCLI = ScavengrCLI()
+    # Con color en una terminal interactiva; en texto plano si no
+    help_formatter = _help_formatter()
 
     # Parser principal con ejemplos
     examples: str = """
@@ -665,6 +1288,7 @@ EJEMPLOS DE USO:
     scavengr report -i mi-esquema.dbml -o report.json    # Análisis detallado
 
   Comandos individuales:
+    scavengr info                                  # Versión, drivers y configuración
     scavengr init --global                         # Config global en home directory
     scavengr validate -i esquema.dbml              # Solo validar (sin cambios)
     scavengr dictionary -i esquema.dbml -o dict.csv     # Exportar a CSV
@@ -689,7 +1313,7 @@ PARA MÁS INFORMACIÓN:
         prog="scavengr",
         description="Scavengr - Descubre lo que tus bases esconden",
         epilog=examples,
-        formatter_class=ScavengrHelpFormatter,
+        formatter_class=help_formatter,
     )
 
     parser.add_argument(
@@ -708,7 +1332,9 @@ PARA MÁS INFORMACIÓN:
     )
 
     # Subcommands
-    subparsers: Any = parser.add_subparsers(dest="command", help="Comandos disponibles")
+    subparsers: Any = parser.add_subparsers(
+        dest="command", title="comandos", help="Comandos disponibles"
+    )
 
     # Comando extract
     extract_parser: argparse.ArgumentParser = subparsers.add_parser(
@@ -748,7 +1374,7 @@ SALIDA:
   - Resumen con el conteo de tablas, columnas y relaciones, y si salió de la caché
   - Con --verbose, el detalle de cada paso
         """,
-        formatter_class=ScavengrHelpFormatter,
+        formatter_class=help_formatter,
     )
     extract_parser.add_argument(
         "-o",
@@ -781,19 +1407,19 @@ EJEMPLOS:
   scavengr --verbose validate -i esquema.dbml     # Con detalles de cada validación
 
 VALIDACIONES REALIZADAS:
-  - Existencia y permisos del archivo
-  - Que el archivo se pueda parsear
-  - Tablas con columnas y llave primaria
-  - Relaciones que apuntan a tablas y columnas existentes
-  - Patrones por motor (índices sin columnas, camelCase, tipos con espacios)
-
-  No es una validación completa del formato DBML.
+  - Gramática completa de DBML (pydbml), con línea y columna del error
+  - Tablas y columnas repetidas, tablas sin columnas
+  - Índices vacíos o con columnas que la tabla no tiene
+  - Relaciones hacia tablas o columnas que no existen, o de una columna
+    hacia sí misma
+  Coincide con el parser oficial (@dbml/core) en el corpus de pruebas.
+  Advertencias: tablas sin PK, camelCase y tipos con espacios en PostgreSQL.
 
 SALIDA:
   - Errores y advertencias
   - Estadísticas: tablas y relaciones
         """,
-        formatter_class=ScavengrHelpFormatter,
+        formatter_class=help_formatter,
     )
     validate_parser.add_argument(
         "-i", "--input", required=True, help="Ruta al archivo DBML a validar"
@@ -822,7 +1448,7 @@ FORMATOS SOPORTADOS:
   .json - JSON en UTF-8
   Con -f se fija el formato sin importar la extensión.
         """,
-        formatter_class=ScavengrHelpFormatter,
+        formatter_class=help_formatter,
     )
     dict_parser.add_argument(
         "-i", "--input", required=True, help="Ruta al archivo DBML de entrada"
@@ -868,7 +1494,7 @@ SALIDA:
   - .json: JSON
   Con otra extensión, el comando falla sin escribir nada.
         """,
-        formatter_class=ScavengrHelpFormatter,
+        formatter_class=help_formatter,
     )
     report_parser.add_argument(
         "-i", "--input", required=True, help="Ruta al archivo DBML de entrada"
@@ -899,7 +1525,7 @@ UBICACIÓN:
   índices), nunca valores de las filas ni contraseñas. Las entradas vencen a las
   24 horas y se borran solas al guardar otra.
         """,
-        formatter_class=ScavengrHelpFormatter,
+        formatter_class=help_formatter,
     )
     cache_actions: Any = cache_parser.add_subparsers(
         dest="cache_action", required=True, metavar="{info,clear}"
@@ -937,7 +1563,7 @@ SEGURIDAD:
   - La plantilla trae valores de ejemplo, sin credenciales reales
   - Se recomienda chmod 600 ~/.scavengr.env (lectura y escritura solo para tu usuario)
         """,
-        formatter_class=ScavengrHelpFormatter,
+        formatter_class=help_formatter,
     )
     init_parser.add_argument(
         "--global",
@@ -946,6 +1572,22 @@ SEGURIDAD:
         help="Crear configuración global en directorio home",
     )
 
+    subparsers.add_parser(
+        "info",
+        help="Mostrar la versión, los drivers instalados y dónde busca la configuración",
+        description=(
+            "Muestra la versión de Scavengr y de Python, los drivers de cada motor, qué "
+            "archivos .env se cargarían (nunca su contenido), la carpeta de la caché y "
+            "los enlaces a la documentación"
+        ),
+        epilog="""
+EJEMPLOS:
+  scavengr info                     # Para revisar el entorno o adjuntarlo a un reporte
+        """,
+        formatter_class=help_formatter,
+    )
+
+    _help_in_spanish(parser)
     return parser
 
 
@@ -975,6 +1617,7 @@ def execute_command(
         Commands.REPORT: cli.report_command,
         "init": cli.init_command,
         "cache": cli.cache_command,
+        "info": cli.info_command,
     }
 
     command_func: Optional[Callable[[argparse.Namespace], bool]] = command_map.get(
@@ -1001,7 +1644,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     args: argparse.Namespace = parser.parse_args(argv)
 
     console = Console(
-        color_out=supports_color(sys.stdout), color_err=supports_color(sys.stderr)
+        color_out=supports_color(sys.stdout),
+        color_err=supports_color(sys.stderr),
+        rich_out=_interactive(sys.stdout),
+        rich_err=_interactive(sys.stderr),
     )
     _configure_logging(args.verbose, console)
     logger.debug(f"Argumentos: {vars(args)}")
