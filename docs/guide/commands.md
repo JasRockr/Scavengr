@@ -247,6 +247,14 @@ $ scavengr dictionary -i esquema.dbml -o diccionario.xlsx
 Diccionario generado: diccionario.xlsx (30 entradas, EXCEL, 9,570 bytes)
 ```
 
+Si un campo no se puede calcular para alguna columna (la máscara, los criterios de calidad o el tipo de relación), el diccionario se genera igual con ese campo vacío, pero `dictionary` lo avisa antes del resumen, con las columnas afectadas y el error:
+
+```text
+$ scavengr dictionary -i esquema.dbml -o diccionario.xlsx
+Aviso: No se pudo calcular la máscara de 2 columnas (ventas.clientes.id, ventas.clientes.email): ValueError: regex sin cerrar. Ese campo quedó vacío en el diccionario.
+Diccionario generado: diccionario.xlsx (2 entradas, EXCEL, 5,961 bytes)
+```
+
 Si `-o` apunta a una carpeta donde no se puede escribir, falla antes de leer el DBML: `Error: No se puede escribir en …`. Con una extensión que no es `.xlsx`, `.csv` ni `.json` también falla sin escribir nada; `.xls` no se acepta porque el archivo que se genera es `.xlsx`:
 
 ```text

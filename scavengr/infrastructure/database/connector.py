@@ -353,8 +353,10 @@ def create_connector(config: Dict[str, Any]) -> DatabaseConnector:
 
 class ConnectionManager:
     """
-    Gestor de conexiones para Scavengr.
-    Maneja la creación, obtención y cierre de conexiones a bases de datos.
+    Gestor de conexiones heredado de la interfaz anterior.
+
+    Obsoleto: usa ``EnvConfigManager(...).get_db_config()`` y ``create_connector``.
+    Se quitará tras dos versiones menores.
     """
 
     def __init__(self, config_path: Optional[str] = None) -> None:
@@ -364,7 +366,16 @@ class ConnectionManager:
         Args:
             config_path: Ruta al archivo de configuración (opcional)
         """
-        self.config_manager = ConfigManager(config_path)
+        warnings.warn(
+            "ConnectionManager está obsoleto y se quitará tras dos versiones menores: "
+            "usa EnvConfigManager(...).get_db_config() y create_connector.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        with warnings.catch_warnings():
+            # El aviso de ConfigManager sobra: ya se avisó por ConnectionManager
+            warnings.simplefilter("ignore", DeprecationWarning)
+            self.config_manager = ConfigManager(config_path)
         self.connections: Dict[str, DatabaseConnector] = {}
 
     def get_connection(self, connection_name: str) -> Any:
@@ -379,7 +390,7 @@ class ConnectionManager:
             Any: Objeto de conexión a la base de datos
 
         Raises:
-            KeyError: Si no existe la conexión especificada
+            ConfigError: Si la configuración falta o es inválida
             ConnectionFailed: Si hay un error al establecer la conexión
         """
         # Si ya existe una conexión activa con ese nombre, la devuelve

@@ -18,8 +18,8 @@ Version: 0.0.1
 
 import logging
 import os
-from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+from dataclasses import dataclass, field
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from scavengr.core.entities import Column, DatabaseSchema, Relationship, Table
 from scavengr.core.services import (
@@ -50,6 +50,8 @@ class DictionaryResult:
         format (str): Formato del archivo generado.
         file_size (int): Tamaño del archivo en bytes.
         error_message (Optional[str]): Mensaje de error si la generación falló.
+        warnings (List[str]): Campos que no se pudieron calcular y quedaron vacíos,
+            agrupados por campo y error, con las columnas afectadas.
     """
 
     success: bool
@@ -58,6 +60,7 @@ class DictionaryResult:
     format: str = ""
     file_size: int = 0
     error_message: Optional[str] = None
+    warnings: List[str] = field(default_factory=list)
 
 
 class GenerateDictionary:
@@ -100,6 +103,9 @@ class GenerateDictionary:
         self.mask_service = MaskGeneratorService()
         self.quality_service = QualityCriteriaService()
         self.relationship_analyzer = RelationshipAnalyzer()
+        # Estado de la generación en curso (N16)
+        self._field_errors: Dict[Tuple[str, str], List[str]] = {}
+        self._current_column = ""
         self.example_service = ExampleGeneratorService()
         self.module_service = ModuleClassifierService(default_module)
         self.sensitivity_service = SensitivityAnalyzerService()
@@ -165,6 +171,7 @@ class GenerateDictionary:
                 entries_count=len(entries),
                 format=output_format,
                 file_size=file_size,
+                warnings=self._field_warnings(),
             )
 
             logger.info(
@@ -224,6 +231,8 @@ class GenerateDictionary:
         logger.info("Generando entradas del diccionario...")
 
         entries = []
+        # Fallos por (campo, error) -> columnas afectadas (N16)
+        self._field_errors = {}
 
         # Mapa tabla.columna -> relación de esa columna. En una FK compuesta, cada
         # columna recibe la relación con su columna destino (la de su misma posición)
@@ -243,6 +252,7 @@ class GenerateDictionary:
         for table in schema.tables:
             # Procesar cada columna
             for column in table.columns:
+                self._current_column = f"{table.name}.{column.name}"
                 entry = self._generate_column_entry(
                     table,
                     column,
@@ -341,21 +351,47 @@ class GenerateDictionary:
             column, relationship, is_master
         )
 
-    def _infer_mask(self, data_type: str, field_name: str, regex: Optional[str]) -> str:
-        """Wrapper para generar máscara usando MaskGeneratorService."""
+    def _field_or_warn(self, label: str, compute: Callable[[], str]) -> str:
+        """Calcula un campo; si el servicio falla, lo deja vacío y lo registra (N16).
+
+        Un fallo nunca deja el campo vacío en silencio: queda en
+        ``DictionaryResult.warnings`` con las columnas afectadas y el error.
+        """
         try:
-            return self.mask_service.generate_mask(data_type, field_name, regex)
-        except Exception:
+            return compute()
+        except Exception as e:
+            logger.debug(f"Fallo calculando {label} de {self._current_column}", exc_info=True)
+            key = (label, f"{type(e).__name__}: {e}")
+            self._field_errors.setdefault(key, []).append(self._current_column)
             return ""
+
+    def _field_warnings(self) -> List[str]:
+        """Un aviso por cada combinación de campo y error."""
+        warnings = []
+        for (label, error), columns in self._field_errors.items():
+            shown = ", ".join(columns[:10]) + (f" y {len(columns) - 10} más" if len(columns) > 10 else "")
+            noun = "columna" if len(columns) == 1 else "columnas"
+            warnings.append(
+                f"No se pudo calcular {label} de {len(columns)} {noun} ({shown}): {error}. "
+                "Ese campo quedó vacío en el diccionario."
+            )
+        return warnings
+
+    def _infer_mask(self, data_type: str, field_name: str, regex: Optional[str]) -> str:
+        """Máscara con MaskGeneratorService; un fallo se avisa (N16)."""
+        return self._field_or_warn(
+            "la máscara",
+            lambda: self.mask_service.generate_mask(data_type, field_name, regex),
+        )
 
     def _generate_quality_criteria(
         self, column: Column, relationship: Optional[Any], regex: Optional[str]
     ) -> str:
-        """Wrapper que delega en QualityCriteriaService."""
-        try:
-            return self.quality_service.generate_criteria(column, relationship, regex)
-        except Exception:
-            return ""
+        """Criterios con QualityCriteriaService; un fallo se avisa (N16)."""
+        return self._field_or_warn(
+            "los criterios de calidad",
+            lambda: self.quality_service.generate_criteria(column, relationship, regex),
+        )
 
     def _get_relationship_type(
         self,
@@ -363,13 +399,13 @@ class GenerateDictionary:
         relationship: Optional[Any],
         current_table: Optional[str] = None,
     ) -> str:
-        """Devuelve el tipo de relación usando RelationshipAnalyzer."""
-        try:
-            return self.relationship_analyzer.analyze_relationship(
+        """Tipo de relación con RelationshipAnalyzer; un fallo se avisa (N16)."""
+        return self._field_or_warn(
+            "el tipo de relación",
+            lambda: self.relationship_analyzer.analyze_relationship(
                 column, relationship, current_table or ""
-            )
-        except Exception:
-            return ""
+            ),
+        )
 
     def _extract_length(self, data_type: str) -> str:
         """Extrae la longitud de un tipo de dato.
