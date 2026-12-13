@@ -216,4 +216,4 @@ docker compose -f tests/lab/docker-compose.yml exec -T mssql /opt/mssql-tools18/
 Estas credenciales son públicas y solo existen en el laboratorio. Para apagarlo: `docker compose -f tests/lab/docker-compose.yml down`.
 
 !!! warning "Resultados que todavía no son correctos"
-    Con el laboratorio vas a ver los fallos que la 0.0.5 está corrigiendo: `dictionary` y `report` pierden las columnas camelCase de PostgreSQL (C4), y la clasificación de sensibilidad se queda corta (C5). Los DBML de los tres motores ya son válidos para el parser oficial. La lista completa está en el [README](https://github.com/JasRockr/Scavengr#estado-del-proyecto).
+    Con el laboratorio vas a ver uno de los fallos que la 0.0.5 está corrigiendo: la clasificación de sensibilidad se queda corta (C5). Los DBML de los tres motores ya son válidos para el parser oficial, y ninguna columna se pierde entre `extract`, `dictionary` y `report`. La lista completa está en el [README](https://github.com/JasRockr/Scavengr#estado-del-proyecto).

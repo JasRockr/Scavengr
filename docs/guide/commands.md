@@ -277,7 +277,7 @@ Los 19 campos de cada fila:
 | `SENSIBILIDAD` | `BAJO`, `MEDIO`, `ALTO` o `CRÍTICO` |
 | `OBSERVACIONES` | Advertencias y recomendaciones |
 
-La sensibilidad se decide por el nombre de la columna; Scavengr no lee los datos. Hoy detecta pocas columnas con datos personales y marca algunas que no lo son (C5). Además, se pierden las columnas camelCase que el DBML escribe entre comillas (C4).
+La sensibilidad se decide por el nombre de la columna; Scavengr no lee los datos. Hoy detecta pocas columnas con datos personales y marca algunas que no lo son (C5).
 
 ## `report`
 
