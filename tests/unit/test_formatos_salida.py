@@ -137,3 +137,43 @@ class TestDictionaryXls:
     @pytest.mark.parametrize("nombre, formato", [("d.xlsx", "excel"), ("d.csv", "csv"), ("d.json", "json")])
     def test_extensiones_validas(self, nombre, formato):
         assert validate_output_format(nombre) == formato
+
+
+class TestOutputWriterSinEfectos:
+    """[M1] El exportador no imprime al importarse y sus errores son de Scavengr."""
+
+    def test_importar_sin_openpyxl_no_imprime(self, tmp_path):
+        import subprocess
+        import sys
+
+        codigo = (
+            "import builtins\n"
+            "real = builtins.__import__\n"
+            "def falso(name, *a, **k):\n"
+            "    if name.startswith('openpyxl'):\n"
+            "        raise ImportError(name)\n"
+            "    return real(name, *a, **k)\n"
+            "builtins.__import__ = falso\n"
+            "import scavengr.infrastructure.exporters.output_writer as w\n"
+            "assert w.EXCEL_SUPPORT is False\n"
+        )
+        proceso = subprocess.run([sys.executable, "-c", codigo], cwd=tmp_path,
+                                 capture_output=True, text=True, check=False)
+        assert proceso.returncode == 0, proceso.stderr
+        assert (proceso.stdout, proceso.stderr) == ("", "")
+
+    @pytest.mark.parametrize("formato", ["csv", "json", "excel"])
+    def test_error_de_escritura_es_processing_error(self, tmp_path, monkeypatch, formato):
+        from scavengr.infrastructure.exporters.output_writer import OutputWriter
+        from scavengr.utils.exceptions import ProcessingError
+
+        def falla(*args, **kwargs):
+            raise OSError("disco lleno")
+
+        monkeypatch.setattr("builtins.open", falla)
+        if formato == "excel":
+            monkeypatch.setattr("openpyxl.Workbook.save", falla)
+        writer = OutputWriter(str(tmp_path / f"d.{formato}"), formato)
+
+        with pytest.raises(ProcessingError, match="disco lleno"):
+            writer.write([{"TABLA": "t", "NOMBRE_DATO": "c"}])
