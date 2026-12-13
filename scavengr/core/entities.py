@@ -21,6 +21,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
+from scavengr.utils.exceptions import ValidationError
+
 
 @dataclass
 class Column:
@@ -135,6 +137,8 @@ class Index:
         unique: True si el índice es único.
         index_type: Tipo de índice (btree, hash, etc.). Opcional.
         schema: Esquema de la tabla. Opcional.
+        expressions: Por cada elemento de ``columns``, True si es una expresión
+            (``lower(email)``) y no una columna. Si se omite, todo son columnas.
     """
 
     table: str
@@ -143,6 +147,16 @@ class Index:
     unique: bool = False
     index_type: Optional[str] = None
     schema: Optional[str] = None
+    expressions: List[bool] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        if not self.expressions:
+            self.expressions = [False] * len(self.columns)
+        elif len(self.expressions) != len(self.columns):
+            raise ValidationError(
+                f"Índice {self.name or self.table}: {len(self.columns)} columnas y "
+                f"{len(self.expressions)} marcas de expresión"
+            )
 
     @property
     def full_table(self) -> str:

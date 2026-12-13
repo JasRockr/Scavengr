@@ -46,6 +46,61 @@ def _split_endpoint(endpoint: str) -> Tuple[str, List[str]]:
     return table, columns
 
 
+# Lo que sigue a los elementos de un índice: atributos opcionales y un comentario `//`
+_INDEX_TAIL = r"\s*(?:\[(.*)\])?\s*(?://.*)?$"
+
+
+def _split_index_line(line: str) -> Optional[Tuple[List[Tuple[str, bool]], str]]:
+    """
+    Separa una línea del bloque ``indexes`` en sus elementos y sus atributos.
+
+    ``(a, `coalesce(b, 0)`) [unique]`` -> ([("a", False), ("coalesce(b, 0)", True)],
+    "unique"). Las comas y paréntesis dentro de una expresión (entre comillas
+    invertidas) o de un nombre entre comillas dobles no cuentan como separadores.
+    Una línea sin paréntesis es un índice de una sola columna: ``email [unique]``.
+
+    Returns:
+        Optional[Tuple[List[Tuple[str, bool]], str]]: Los elementos (texto, es
+        expresión) y el texto de los atributos; None si la línea no es un índice.
+    """
+    line = line.strip()
+    if not line.startswith("("):
+        match = re.match(rf"^(`[^`]*`|\"[^\"]+\"|[\w]+){_INDEX_TAIL}", line)
+        if not match:
+            return None
+        item = match.group(1)
+        if item.startswith("`"):
+            return [(item[1:-1], True)], match.group(2) or ""
+        return [(_unquote(item), False)], match.group(2) or ""
+
+    items: List[Tuple[str, bool]] = []
+    current = ""
+    quote: Optional[str] = None
+    is_expression = False
+    for pos in range(1, len(line)):
+        char = line[pos]
+        if quote:
+            if char == quote:
+                quote = None
+            else:
+                current += char
+            continue
+        if char in "`\"":
+            quote = char
+            is_expression = is_expression or char == "`"
+        elif char in ",)":
+            if current.strip():
+                text = current.strip()
+                items.append((text, True) if is_expression else (_unquote(text), False))
+            current, is_expression = "", False
+            if char == ")":
+                attrs = re.match(_INDEX_TAIL, line[pos + 1 :])
+                return (items, attrs.group(1) or "") if attrs else None
+        else:
+            current += char
+    return None
+
+
 class DBMLParser:
     """
     Clase para parsear archivos DBML y generar una estructura de datos representativa.
@@ -240,19 +295,11 @@ class DBMLParser:
 
             # Parsear índice dentro del bloque
             if in_indexes_block and line and not line.startswith("//"):
-                # Patrón: (col1, col2) [type: btree, name: 'idx_name', unique]
-                # O simplemente: () [type: btree]
-                index_match = re.match(r"\((.*?)\)\s*(?:\[(.*?)\])?", line)
+                # (col1, `expresión`) [type: btree, name: 'idx_name', unique]
+                parsed = _split_index_line(line)
 
-                if index_match:
-                    columns_str, attrs_str = index_match.groups()
-
-                    # Parsear columnas
-                    columns_list = []
-                    if columns_str.strip():
-                        columns_list = [
-                            col.strip() for col in columns_str.split(",") if col.strip()
-                        ]
+                if parsed:
+                    items, attrs_str = parsed
 
                     # Parsear atributos
                     index_type = None
@@ -272,14 +319,15 @@ class DBMLParser:
                         if name_match:
                             index_name = name_match.group(1)
 
-                        # Buscar unique
-                        if "unique" in attrs_str.lower():
+                        # `unique` como atributo, no dentro del nombre (name: 'unique_x')
+                        if re.search(r"(?:^|,)\s*unique\s*(?:,|$)", attrs_str, re.I):
                             is_unique = True
 
                     # Crear objeto Index
                     index = Index(
                         table=table_name,
-                        columns=columns_list,
+                        columns=[text for text, _ in items],
+                        expressions=[is_expression for _, is_expression in items],
                         name=index_name,
                         unique=is_unique,
                         index_type=index_type,

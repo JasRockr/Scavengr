@@ -18,7 +18,6 @@ Version: 0.0.1
 
 import logging
 import os
-import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
@@ -448,50 +447,28 @@ class ExtractMetadata:
                 )
             )
 
-        # Crear entidades Index
-        # NOTA: Los scanners retornan formatos diferentes:
-        # - PostgreSQL: 5 campos [schema_name, table_name, index_name, index_definition, is_unique]
-        # - MSSQL/MySQL: 6 campos [schema_name, table_name, index_name, index_type, is_unique, indexed_columns]
-        indexes = []
-        for idx_data in raw_metadata["indexes"]:
-            if len(idx_data) >= 6:
-                # MSSQL/MySQL format con indexed_columns
-                index_type = idx_data[3] if idx_data[3] else None
-                # Normalizar index_type a formato estándar
-                if index_type and isinstance(index_type, str):
-                    if index_type.upper() in ("1", "BTREE"):
-                        index_type = "btree"
-                    elif index_type.upper() in ("2", "HASH"):
-                        index_type = "hash"
-                    else:
-                        index_type = index_type.lower()
-
-                indexes.append(
-                    Index(
-                        name=idx_data[2],
-                        table=idx_data[1],
-                        schema=idx_data[0],
-                        columns=idx_data[5].split(", ") if idx_data[5] else [],
-                        unique=bool(idx_data[4]),
-                        index_type=index_type,
-                    )
-                )
-            else:
-                # PostgreSQL format con index_definition
-                # Extraer columnas desde la definición: "CREATE INDEX ... (col1, col2, ...)"
-                index_def = idx_data[3] if len(idx_data) > 3 else ""
-                columns = self._extract_columns_from_index_definition(index_def)
-
-                indexes.append(
-                    Index(
-                        name=idx_data[2],
-                        table=idx_data[1],
-                        schema=idx_data[0],
-                        columns=columns,
-                        unique=bool(idx_data[4]) if len(idx_data) > 4 else False,
-                        index_type=None,  # PostgreSQL type será extraído desde la definición si se necesita
-                    )
-                )
+        # Índices, la misma forma en los tres motores:
+        # (schema, table, index, type, is_unique, columns, is_expression)
+        indexes = [
+            Index(
+                schema=schema_name,
+                table=table_name,
+                name=index_name,
+                index_type=index_type,
+                unique=bool(is_unique),
+                columns=list(columns),
+                expressions=[bool(flag) for flag in is_expression],
+            )
+            for (
+                schema_name,
+                table_name,
+                index_name,
+                index_type,
+                is_unique,
+                columns,
+                is_expression,
+            ) in raw_metadata["indexes"]
+        ]
 
         # Crear DatabaseSchema
         schema = DatabaseSchema(
@@ -511,38 +488,6 @@ class ExtractMetadata:
         )
 
         return schema
-
-    def _extract_columns_from_index_definition(self, index_def: str) -> List[str]:
-        """Extraer columnas desde la definición de índice de PostgreSQL.
-
-        La definición tiene formato:
-        CREATE INDEX idx_name ON schema.table USING btree (column1, column2, ...)
-
-        Args:
-            index_def (str): Definición SQL del índice.
-
-        Returns:
-            List[str]: Lista de nombres de columnas.
-        """
-        if not index_def:
-            return []
-
-        # Buscar el contenido entre paréntesis al final
-        match = re.search(r"\(([^)]+)\)(?:\s*WHERE)?", index_def)
-        if match:
-            columns_str = match.group(1)
-            # Dividir por coma y limpiar espacios
-            columns = [col.strip() for col in columns_str.split(",")]
-            # Eliminar cualquier especificación adicional (ASC, DESC, COLLATE, etc)
-            cleaned_columns: List[str] = []
-            for col in columns:
-                # Tomar solo el nombre de la columna (primera palabra)
-                col_parts = col.split()
-                if col_parts:
-                    cleaned_columns.append(col_parts[0])
-            return cleaned_columns
-
-        return []
 
     def _generate_dbml(self, schema: DatabaseSchema, output_path: str) -> None:
         """Genera archivo DBML desde el esquema de dominio.

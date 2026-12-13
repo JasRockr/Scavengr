@@ -151,9 +151,6 @@ El mismo recuadro aparece si un servidor PostgreSQL o MySQL no acepta el modo de
 
 La caché guarda en JSON solo la estructura de la base (tablas, columnas, restricciones e índices), nunca valores de las filas ni contraseñas. Hay una entrada por tipo de base, host, puerto, base y usuario, así que el administrador y un usuario de solo lectura no comparten caché. Cada entrada vence a las 24 horas, y las vencidas se borran solas al guardar otra. Dónde vive y cómo vaciarla está en [`cache`](#cache).
 
-!!! warning "Limitaciones conocidas"
-    En PostgreSQL, los índices por expresión salen vacíos (A3), y por eso el parser oficial rechaza ese DBML. Se corrige en la 0.0.5.
-
 ## `cache`
 
 Muestra o borra la caché que crea `extract --cache`.
@@ -203,7 +200,7 @@ Comprueba que:
 - haya tablas, que cada una tenga columnas y PK;
 - cada relación apunte a una tabla y una columna que existen.
 
-También avisa de patrones típicos de cada motor: índices de MySQL sin columnas, identificadores camelCase y tipos con espacios en PostgreSQL, y referencias de una columna a sí misma en SQL Server.
+También avisa de índices sin columnas, que DBML no admite, y de patrones típicos de cada motor: identificadores camelCase y tipos con espacios en PostgreSQL, y referencias de una columna a sí misma en SQL Server.
 
 Salida con advertencias (código 0):
 

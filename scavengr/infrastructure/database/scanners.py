@@ -7,24 +7,23 @@ Incluye SQL Server, MySQL y PostgreSQL.
 Optimizaciones de Performance:
 ---------------------------------------
 
+Los tres devuelven los índices con la misma forma:
+(schema, table, index, type, is_unique, columns, is_expression).
+
 **SQL Server (MSSQLScanner):**
-- Usa STUFF + FOR XML PATH en get_indexes() para compatibilidad con SQL Server 2008+
 - Agrega NOLOCK hints para lecturas no bloqueantes en todas las queries
 - Filtra esquemas del sistema ('sys', 'INFORMATION_SCHEMA') temprano
 - Optimiza get_table_statistics() para evitar duplicados usando index_id IN (0,1)
 - Agrega schema_name en foreign keys para mejor identificación
 
 **MySQL (MySQLScanner):**
-- Usa STRAIGHT_JOIN en get_indexes() para forzar orden de join óptimo
-- Filtra índices PRIMARY separadamente para evitar GROUP BY innecesarios
-- Usa CAST para compatibilidad de tipos en is_unique
-- Optimiza GROUP_CONCAT con ORDER BY explícito
+- Índices leídos por columna desde STATISTICS y agrupados en Python
+- Índices funcionales de MySQL 8 desde la columna EXPRESSION, si existe
 
 **PostgreSQL (PostgreSQLScanner):**
-- Extrae columnas de índices usando array_position() sin pg_get_indexdef completo
+- Índices por expresión con pg_get_indexdef(índice, columna, true)
 - Usa NULLIF en max_length para manejar valores -1 correctamente
 - Filtra pg_toast además de pg_catalog e information_schema
-- Usa string_agg con ORDER BY para mejor rendimiento que concatenación manual
 
 Author: Json Rivera
 Date: 2025-09-26
@@ -33,7 +32,7 @@ Version: 0.1.0
 
 from typing import Any, List, Tuple
 
-from scavengr.infrastructure.database.base_scanner import MetadataScanner
+from scavengr.infrastructure.database.base_scanner import MetadataScanner, group_index_rows
 from scavengr.infrastructure.database.connector import (
     MSSQLConnector,
     MySQLConnector,
@@ -49,7 +48,9 @@ class MSSQLScanner(MetadataScanner):
         """
         Obtener información de columnas en SQL Server.
 
-        Optimización: Usa hints de índice y filtra esquemas del sistema para mejor performance.
+        El tipo sale completo, como en el DDL: ``varchar(255)``, ``nvarchar(max)``,
+        ``decimal(12,2)``, ``datetime2(3)`` (N18). ``max_length`` de los tipos
+        ``n...`` va en bytes; la longitud del tipo, en caracteres.
 
         Returns:
             List[Tuple[Any, ...]]: Lista de columnas con sus propiedades
@@ -59,7 +60,21 @@ class MSSQLScanner(MetadataScanner):
             s.name AS schema_name,
             t.name AS table_name,
             c.name AS column_name,
-            ty.name AS data_type,
+            CASE
+                WHEN ty.is_user_defined = 1 THEN ty.name
+                WHEN ty.name IN ('varchar', 'char', 'varbinary', 'binary')
+                    THEN ty.name + '(' + CASE WHEN c.max_length = -1 THEN 'max'
+                        ELSE CAST(c.max_length AS varchar(10)) END + ')'
+                WHEN ty.name IN ('nvarchar', 'nchar')
+                    THEN ty.name + '(' + CASE WHEN c.max_length = -1 THEN 'max'
+                        ELSE CAST(c.max_length / 2 AS varchar(10)) END + ')'
+                WHEN ty.name IN ('decimal', 'numeric')
+                    THEN ty.name + '(' + CAST(c.precision AS varchar(10)) + ','
+                        + CAST(c.scale AS varchar(10)) + ')'
+                WHEN ty.name IN ('datetime2', 'time', 'datetimeoffset')
+                    THEN ty.name + '(' + CAST(c.scale AS varchar(10)) + ')'
+                ELSE ty.name
+            END AS data_type,
             CASE WHEN ty.name IN ('varchar', 'nvarchar', 'char', 'nchar')
                 THEN c.max_length
                 ELSE NULL
@@ -226,11 +241,12 @@ class MSSQLScanner(MetadataScanner):
         """
         Obtener información de índices en SQL Server.
 
-        Optimización: Compatible con SQL Server 2008+ usando STUFF + FOR XML PATH.
-        Evita subconsultas correlacionadas usando subquery lateral optimizada.
+        Solo las columnas clave, en su orden; las de ``INCLUDE`` no forman parte de
+        la clave del índice y no se listan (A3).
 
         Returns:
-            List[Tuple[Any, ...]]: Lista de índices
+            List[Tuple[Any, ...]]: (schema, table, index, type, is_unique, columns,
+            is_expression), uno por índice.
         """
         query = """
         SELECT
@@ -239,32 +255,30 @@ class MSSQLScanner(MetadataScanner):
             i.name AS index_name,
             i.type_desc AS index_type,
             i.is_unique,
-            ISNULL(
-                STUFF(
-                    (SELECT ', ' + c.name
-                     FROM sys.index_columns ic WITH (NOLOCK)
-                     JOIN sys.columns c WITH (NOLOCK) ON ic.object_id = c.object_id AND ic.column_id = c.column_id
-                     WHERE ic.object_id = i.object_id AND ic.index_id = i.index_id
-                     ORDER BY ic.key_ordinal
-                     FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)'),
-                    1, 2, ''
-                ),
-                ''
-            ) AS indexed_columns
+            ic.key_ordinal,
+            c.name AS column_name
         FROM
             sys.indexes i WITH (NOLOCK)
         JOIN
             sys.tables t WITH (NOLOCK) ON i.object_id = t.object_id
         JOIN
             sys.schemas s WITH (NOLOCK) ON t.schema_id = s.schema_id
+        JOIN
+            sys.index_columns ic WITH (NOLOCK)
+                ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+        JOIN
+            sys.columns c WITH (NOLOCK)
+                ON c.object_id = ic.object_id AND c.column_id = ic.column_id
         WHERE
             i.index_id > 0  -- Ignorar heaps
             AND i.is_primary_key = 0  -- La PK ya va en la columna ([pk]), como en PG y MySQL
+            AND ic.is_included_column = 0
             AND s.name NOT IN ('sys', 'INFORMATION_SCHEMA')
         ORDER BY
-            s.name, t.name, i.name
+            s.name, t.name, i.name, ic.key_ordinal, ic.index_column_id
         """
-        return self._execute_query(query)
+        # SQL Server no tiene índices por expresión: cada elemento es una columna
+        return group_index_rows([(*row, None) for row in self._execute_query(query)])
 
     def get_stored_procedures(self) -> List[Tuple[Any, ...]]:
         """
@@ -382,6 +396,10 @@ class MySQLScanner(MetadataScanner):
         """
         Obtener información de columnas en MySQL.
 
+        El tipo es ``COLUMN_TYPE``, completo como en el DDL (``varchar(255)``,
+        ``decimal(12,2)``, ``int(10) unsigned``), y no ``DATA_TYPE``, que lo deja
+        sin longitud ni precisión (A3).
+
         Returns:
             List[Tuple[Any, ...]]: Lista de columnas con sus propiedades
         """
@@ -390,7 +408,7 @@ class MySQLScanner(MetadataScanner):
             TABLE_SCHEMA AS schema_name,
             TABLE_NAME AS table_name,
             COLUMN_NAME AS column_name,
-            DATA_TYPE AS data_type,
+            COLUMN_TYPE AS data_type,
             IF(CHARACTER_MAXIMUM_LENGTH IS NULL, 0, CHARACTER_MAXIMUM_LENGTH) AS max_length,
             NUMERIC_PRECISION AS `precision`,
             IS_NULLABLE AS is_nullable,
@@ -460,32 +478,51 @@ class MySQLScanner(MetadataScanner):
 
     def get_indexes(self) -> List[Tuple[Any, ...]]:
         """
-        Obtener información de índices en MySQL.
+        Obtener información de índices en MySQL y MariaDB.
 
-        Optimización: Usa STRAIGHT_JOIN para orden de join óptimo y filtra índices PRIMARY.
+        Una fila por columna, agrupada aquí: así el orden (``SEQ_IN_INDEX``) y la
+        unicidad (``NON_UNIQUE``) salen tal cual del catálogo (A3). MySQL 8 tiene
+        índices funcionales: su ``COLUMN_NAME`` es NULL y la expresión está en
+        ``EXPRESSION``, una columna que MariaDB no tiene.
 
         Returns:
-            List[Tuple[Any, ...]]: Lista de índices
+            List[Tuple[Any, ...]]: (schema, table, index, type, is_unique, columns,
+            is_expression), uno por índice.
         """
-        query = """
-        SELECT STRAIGHT_JOIN
+        has_expression = self._execute_query(
+            """
+            SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+            WHERE TABLE_SCHEMA = 'information_schema'
+              AND TABLE_NAME = 'STATISTICS' AND COLUMN_NAME = 'EXPRESSION'
+            """
+        )
+        expression = "EXPRESSION" if has_expression and has_expression[0][0] else "NULL"
+        # El f-string solo elige entre dos literales fijos, nunca datos externos
+        query = f"""
+        SELECT
             TABLE_SCHEMA AS schema_name,
             TABLE_NAME AS table_name,
             INDEX_NAME AS index_name,
-            CAST(NOT NON_UNIQUE AS UNSIGNED) AS is_unique,
-            GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX SEPARATOR ', ') AS indexed_columns,
-            INDEX_TYPE AS index_type
+            INDEX_TYPE AS index_type,
+            NON_UNIQUE AS non_unique,
+            SEQ_IN_INDEX AS position,
+            COLUMN_NAME AS column_name,
+            {expression} AS expression
         FROM
             INFORMATION_SCHEMA.STATISTICS
         WHERE
             TABLE_SCHEMA = DATABASE()
             AND INDEX_NAME != 'PRIMARY'
-        GROUP BY
-            TABLE_SCHEMA, TABLE_NAME, INDEX_NAME, NON_UNIQUE, INDEX_TYPE
         ORDER BY
-            TABLE_NAME, INDEX_NAME
-        """
-        return self._execute_query(query)
+            TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX
+        """  # nosec B608
+        rows = self._execute_query(query)
+        return group_index_rows(
+            [
+                (schema, table, name, index_type, not non_unique, position, column, expr)
+                for schema, table, name, index_type, non_unique, position, column, expr in rows
+            ]
+        )
 
 
 class PostgreSQLScanner(MetadataScanner):
@@ -608,10 +645,13 @@ class PostgreSQLScanner(MetadataScanner):
         """
         Obtener información de índices en PostgreSQL.
 
-        Optimización: Extrae columnas de índices sin usar pg_get_indexdef completo, más rápido.
+        Recorre las columnas clave del índice (``indnkeyatts``, sin las de
+        ``INCLUDE``) en su orden. Un elemento con ``indkey`` 0 es una expresión y su
+        texto sale de ``pg_get_indexdef`` (A3); los demás, del nombre de la columna.
 
         Returns:
-            List[Tuple[Any, ...]]: Lista de índices
+            List[Tuple[Any, ...]]: (schema, table, index, type, is_unique, columns,
+            is_expression), uno por índice.
         """
         query = """
         SELECT
@@ -620,7 +660,20 @@ class PostgreSQLScanner(MetadataScanner):
             i.relname AS index_name,
             am.amname AS index_type,
             ix.indisunique AS is_unique,
-            string_agg(a.attname, ', ' ORDER BY array_position(ix.indkey, a.attnum)) AS indexed_columns
+            ARRAY(
+                SELECT CASE WHEN ix.indkey[k - 1] = 0
+                    THEN pg_catalog.pg_get_indexdef(ix.indexrelid, k, true)
+                    ELSE (SELECT a.attname FROM pg_catalog.pg_attribute a
+                          WHERE a.attrelid = ix.indrelid AND a.attnum = ix.indkey[k - 1])
+                END
+                FROM generate_series(1, ix.indnkeyatts) AS k
+                ORDER BY k
+            ) AS columns,
+            ARRAY(
+                SELECT ix.indkey[k - 1] = 0
+                FROM generate_series(1, ix.indnkeyatts) AS k
+                ORDER BY k
+            ) AS is_expression
         FROM
             pg_catalog.pg_index ix
         JOIN
@@ -631,18 +684,19 @@ class PostgreSQLScanner(MetadataScanner):
             pg_catalog.pg_namespace n ON n.oid = t.relnamespace
         JOIN
             pg_catalog.pg_am am ON i.relam = am.oid
-        LEFT JOIN
-            pg_catalog.pg_attribute a ON a.attrelid = t.oid AND a.attnum = ANY(ix.indkey)
         WHERE
             t.relkind = 'r'
             AND n.nspname NOT IN ('pg_catalog', 'information_schema', 'pg_toast')
             AND NOT ix.indisprimary
-        GROUP BY
-            n.nspname, t.relname, i.relname, am.amname, ix.indisunique
         ORDER BY
             n.nspname, t.relname, i.relname
         """
-        return self._execute_query(query)
+        return [
+            (schema, table, name, index_type, bool(is_unique), list(columns), list(is_expression))
+            for schema, table, name, index_type, is_unique, columns, is_expression in (
+                self._execute_query(query)
+            )
+        ]
 
 
 def create_scanner(connector: Any) -> MetadataScanner:

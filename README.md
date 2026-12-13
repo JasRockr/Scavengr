@@ -15,7 +15,6 @@ Documentación completa, con la referencia de la API: [scavengr.jsonrivera.dev/d
 
 Scavengr está en alfa. En octubre de 2026 hice una [auditoría técnica](docs/auditoria-tecnica/README.md) con un laboratorio de bases reales y encontré fallos que dan resultados incorrectos sin avisar. Los estoy corrigiendo en la versión 0.0.5. Hasta entonces, ten en cuenta estas limitaciones:
 
-- **Índices por expresión en PostgreSQL:** salen vacíos en el DBML (A3), y por eso el parser oficial rechaza el archivo de PostgreSQL. Los de MariaDB y SQL Server ya son válidos.
 - **Columnas entre comillas:** `dictionary` y `report` pierden las columnas camelCase que el mismo DBML escribe entre comillas (C4).
 - **`validate`:** aprueba archivos que el parser oficial de DBML rechaza (A4).
 - **Clasificación de sensibilidad:** detecta pocas columnas con datos personales y marca algunas que no lo son (C5).
@@ -105,7 +104,7 @@ La caché vive en la carpeta de caché del usuario (`%LOCALAPPDATA%\Scavengr\Cac
 
 ### `validate`
 
-Revisa que el archivo exista y se pueda parsear, que haya tablas con columnas y PK, y que las relaciones apunten a tablas y columnas que existen. También avisa de patrones típicos de cada motor: índices de MySQL sin columnas, identificadores camelCase y tipos con espacios en PostgreSQL, y referencias de una columna a sí misma en SQL Server. No es una validación completa del formato DBML (A4).
+Revisa que el archivo exista y se pueda parsear, que haya tablas con columnas y PK, y que las relaciones apunten a tablas y columnas que existen. También avisa de índices sin columnas, que DBML no admite, y de patrones típicos de cada motor: identificadores camelCase y tipos con espacios en PostgreSQL, y referencias de una columna a sí misma en SQL Server. No es una validación completa del formato DBML (A4).
 
 ### `dictionary`
 

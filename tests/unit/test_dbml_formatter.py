@@ -358,14 +358,14 @@ class TestDBMLFormatterIndexHandling:
         assert pedidos_indexes[0].name == "idx_total"
 
     def test_format_index_with_btree_type(self):
-        """Test que maneja índices BTREE de MySQL."""
-        # Simular índice MySQL con BTREE en columns
+        """El tipo que informa el escáner sale como `type:` y las columnas tal cual (A3)."""
         idx = Index(
             name="idx_test",
             table="users",
             schema="public",
-            columns=["email", "BTREE"],  # MySQL pone tipo en columns
+            columns=["email"],
             unique=False,
+            index_type="btree",
         )
 
         col = Column(name="email", type="varchar(100)", is_pk=False, is_nullable=False)
@@ -375,32 +375,9 @@ class TestDBMLFormatterIndexHandling:
         formatter = DBMLFormatter(schema=schema)
         lines = formatter._format_table(table)
 
-        # Verificar que detecta BTREE y extrae columna
         index_lines = [l for l in lines if "type: btree" in l]
         assert len(index_lines) == 1
         assert "(email) [type: btree, name: 'idx_test']" in index_lines[0]
-
-    def test_format_primary_index_without_columns(self):
-        """Test que maneja índice PRIMARY sin columnas."""
-        # Simular índice PRIMARY vacío (caso MySQL)
-        idx = Index(
-            name="PRIMARY",
-            table="users",
-            schema="public",
-            columns=["BTREE"],  # Solo tiene tipo, sin columnas
-            unique=True,
-        )
-
-        col = Column(name="id", type="int", is_pk=True, is_nullable=False)
-        table = Table(name="users", schema="public", columns=[col])
-        schema = DatabaseSchema(tables=[table], relationships=[], indexes=[idx])
-
-        formatter = DBMLFormatter(schema=schema)
-        lines = formatter._format_table(table)
-
-        # Verificar que infiere columnas PK
-        index_lines = [l for l in lines if "PRIMARY" in l]
-        assert len(index_lines) > 0
 
 
 class TestDBMLFormatterForeignKeys:

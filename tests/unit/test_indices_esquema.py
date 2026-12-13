@@ -47,7 +47,7 @@ def test_extract_guarda_el_esquema_del_indice(tmp_path):
     ]
     scanner.get_primary_keys.return_value = [("rrhh", "clientes", "codigo", 1)]
     scanner.get_foreign_keys.return_value = []
-    scanner.get_indexes.return_value = [("public", "clientes", "clientes_email_key", "btree", True, "email")]
+    scanner.get_indexes.return_value = [("public", "clientes", "clientes_email_key", "btree", True, ["email"], [False])]
     scanner.get_visibility_warnings.return_value = []
     scanner.get_security_warnings.return_value = []
     config = {"type": "postgresql", "host": "h", "name": "scv", "user": "u", "password": "p"}

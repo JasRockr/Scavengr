@@ -95,6 +95,38 @@ def _escape_identifier(identifier: str) -> str:
     return identifier
 
 
+# Los únicos tipos de índice que admite DBML; el resto (clustered, gin...) se omite
+_DBML_INDEX_TYPES = {"btree", "hash"}
+
+
+def _format_index(idx: Any) -> str:
+    """
+    Una línea del bloque ``indexes``: ``(col, `expresión`) [type: btree, unique, name: '...']``.
+
+    Las expresiones van entre comillas invertidas (A3). DBML no admite escapar una
+    comilla invertida dentro de la expresión, así que se quitan las que MySQL usa
+    para citar identificadores (``lower(`nombre`)`` → ``lower(nombre)``).
+    """
+    parts = []
+    for column, is_expression in zip(idx.columns, idx.expressions):
+        if is_expression:
+            parts.append(f"`{column.replace('`', '')}`")
+        else:
+            parts.append(_escape_identifier(column))
+
+    attrs = []
+    if idx.index_type and idx.index_type.lower() in _DBML_INDEX_TYPES:
+        attrs.append(f"type: {idx.index_type.lower()}")
+    if idx.unique:
+        attrs.append("unique")
+    if idx.name:
+        name_escaped = idx.name.replace("'", "\\'")
+        attrs.append(f"name: '{name_escaped}'")
+
+    attr_str = f" [{', '.join(attrs)}]" if attrs else ""
+    return f"({', '.join(parts)}){attr_str}"
+
+
 def _normalize_postgresql_type(col_type: str) -> str:
     """
     Normalizar tipos PostgreSQL para compatibilidad con DBML.
@@ -315,77 +347,8 @@ class DBMLFormatter:
         if table_indexes:
             lines.append("")
             lines.append("  indexes {")
-            # Lista de nombres de columnas de la tabla para ayudas como heurística
-            table_col_names = [c.name for c in table.columns]
-            # Lista de columnas que son clave primaria
-            pk_columns = [c.name for c in table.columns if c.is_pk]
-
             for idx in table_indexes:
-                # Detectar casos donde el scanner pudo haber puesto el tipo (ej. BTREE)
-                # en la lista de columnas (caso reportado para MySQL). Normalmente
-                # idx.columns contiene los nombres de las columnas que componen el índice.
-                columns = []
-                detected_type = None
-
-                if idx.columns:
-                    # Si alguna entrada en idx.columns es 'BTREE' (o similar), lo tratamos
-                    # como indicación del tipo y buscamos los nombres reales de las columnas
-                    # por heurística dentro del nombre del índice o comparando con las
-                    # columnas de la tabla.
-                    cols_upper = [c.upper() for c in idx.columns]
-                    if any("BTREE" == c for c in cols_upper) or any(
-                        "BTREE" in c for c in cols_upper
-                    ):
-                        detected_type = "btree"
-
-                        # Primero intentar obtener columnas desde el campo 'name' del índice
-                        if idx.name:
-                            name_lower = idx.name.lower()
-                            # Buscar todas las columnas de la tabla que aparezcan en el nombre
-                            # Mantener el orden original de las columnas de la tabla
-                            for tcol in table_col_names:
-                                if tcol.lower() in name_lower and tcol not in columns:
-                                    columns.append(tcol)
-
-                        # Si el índice se llama 'PRIMARY' y no encontramos columnas,
-                        # usar las columnas que son clave primaria
-                        if not columns and idx.name and idx.name.upper() == "PRIMARY":
-                            columns = pk_columns.copy()
-
-                        # Si aún no encontramos columnas por el nombre, intentar tomar cualquier
-                        # valor en idx.columns que no sea 'BTREE' y que coincida con nombres
-                        # de la tabla
-                        if not columns:
-                            for raw in idx.columns:
-                                if raw and raw.upper() != "BTREE":
-                                    candidate = raw.strip()
-                                    # Normalizar comillas o paréntesis
-                                    candidate = re.sub(
-                                        r"^[\(\)'\"]+|[\)\'\"]+$", "", candidate
-                                    )
-                                    if (
-                                        candidate in table_col_names
-                                        and candidate not in columns
-                                    ):
-                                        columns.append(candidate)
-
-                    else:
-                        # Caso normal: idx.columns contiene ya los nombres de columnas
-                        columns = [c for c in idx.columns]
-
-                # Formatear atributos del índice
-                attrs = []
-                if detected_type:
-                    attrs.append(f"type: {detected_type}")
-                if idx.unique:
-                    attrs.append("unique")
-                if idx.name:
-                    attrs.append(f"name: '{idx.name}'")
-
-                # Construir línea: si no se pudieron resolver columnas, mostrar paréntesis vacíos
-                columns_str = ", ".join(columns) if columns else ""
-                attr_str = f" [{', '.join(attrs)}]" if attrs else ""
-                lines.append(f"    ({columns_str}){attr_str}")
+                lines.append(f"    {_format_index(idx)}")
 
             lines.append("  }")
 

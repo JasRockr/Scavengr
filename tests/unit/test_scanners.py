@@ -119,8 +119,9 @@ class TestMSSQLScanner:
 
     def test_get_indexes_executes_correct_query(self, mock_mssql_connector):
         """Test que get_indexes ejecuta la query correcta."""
+        # Una fila por columna clave: (schema, table, index, type, is_unique, position, column)
         mock_mssql_connector.execute_query.return_value = [
-            ("dbo", "usuarios", "idx_email", "NONCLUSTERED", 1, "email"),
+            ("dbo", "usuarios", "idx_email", "NONCLUSTERED", 1, 1, "email"),
         ]
 
         scanner = MSSQLScanner(mock_mssql_connector)
@@ -130,7 +131,7 @@ class TestMSSQLScanner:
         query = mock_mssql_connector.execute_query.call_args[0][0]
         assert "sys.indexes" in query
         assert "index_id > 0" in query  # Ignorar heaps
-        assert len(result) == 1
+        assert result == [("dbo", "usuarios", "idx_email", "nonclustered", True, ["email"], [False])]
 
     def test_get_stored_procedures_executes_correct_query(self, mock_mssql_connector):
         """Test que get_stored_procedures ejecuta la query correcta."""
@@ -253,18 +254,20 @@ class TestMySQLScanner:
 
     def test_get_indexes_executes_correct_query(self, mock_mysql_connector):
         """Test que get_indexes ejecuta la query correcta."""
-        mock_mysql_connector.execute_query.return_value = [
-            ("mydb", "usuarios", "idx_email", 1, "email", "BTREE"),
+        # Primero si STATISTICS tiene EXPRESSION; luego una fila por columna:
+        # (schema, table, index, type, non_unique, position, column, expression)
+        mock_mysql_connector.execute_query.side_effect = [
+            [(0,)],
+            [("mydb", "usuarios", "idx_email", "BTREE", 0, 1, "email", None)],
         ]
 
         scanner = MySQLScanner(mock_mysql_connector)
         result = scanner.get_indexes()
 
-        mock_mysql_connector.execute_query.assert_called_once()
         query = mock_mysql_connector.execute_query.call_args[0][0]
         assert "INFORMATION_SCHEMA.STATISTICS" in query
-        assert "GROUP_CONCAT" in query
-        assert len(result) == 1
+        assert "SEQ_IN_INDEX" in query
+        assert result == [("mydb", "usuarios", "idx_email", "btree", True, ["email"], [False])]
 
 
 # ===================================================================
@@ -343,7 +346,7 @@ class TestPostgreSQLScanner:
     def test_get_indexes_executes_correct_query(self, mock_postgresql_connector):
         """Test que get_indexes ejecuta la query correcta."""
         mock_postgresql_connector.execute_query.return_value = [
-            ("public", "usuarios", "idx_email", "btree", True, "email"),
+            ("public", "usuarios", "idx_email", "btree", True, ["email"], [False]),
         ]
 
         scanner = PostgreSQLScanner(mock_postgresql_connector)
@@ -351,10 +354,10 @@ class TestPostgreSQLScanner:
 
         mock_postgresql_connector.execute_query.assert_called_once()
         query = mock_postgresql_connector.execute_query.call_args[0][0]
-        # Optimización: Ahora usa string_agg en lugar de pg_get_indexdef
-        assert "string_agg" in query
+        # Las expresiones salen de pg_get_indexdef, columna por columna (A3)
+        assert "pg_get_indexdef" in query
         assert "pg_catalog.pg_index" in query
-        assert len(result) == 1
+        assert result == [("public", "usuarios", "idx_email", "btree", True, ["email"], [False])]
 
 
 # ===================================================================
