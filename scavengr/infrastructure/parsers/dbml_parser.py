@@ -282,6 +282,8 @@ class DBMLParser:
         self.tables: Dict[str, Any] = {}
         self.relationships: List[Any] = []
         self.indexes: List[Any] = []
+        # Los nombres de tabla en orden, con repetidos: `tables` guarda solo la última
+        self.table_names: List[str] = []
 
     def parse(self) -> Dict[str, Any]:
         """
@@ -320,7 +322,11 @@ class DBMLParser:
             tables_list = list(self.tables.values())
 
             # Construir resultado con formato esperado por data_generator
-            schema = {"tables": tables_list, "relationships": self.relationships}
+            schema = {
+                "tables": tables_list,
+                "relationships": self.relationships,
+                "table_names": self.table_names,
+            }
 
             return schema
         except Exception as e:
@@ -340,6 +346,7 @@ class DBMLParser:
             table.columns = self._parse_columns(column_lines, table_name)
             table.indexes = self._parse_indexes(index_lines, table_name)
             table.note = self._parse_table_note(body)
+            self.table_names.append(table_name)
             self.tables[table_name] = table
 
     @staticmethod

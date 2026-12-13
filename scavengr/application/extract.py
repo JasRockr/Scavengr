@@ -120,6 +120,8 @@ class ExtractMetadata:
         self.cache: Optional[MetadataCache] = None
         # Avisos de seguridad de la última conexión (ver _extract_raw_metadata)
         self._security_warnings: List[str] = []
+        # FK que el DBML no puede representar y se omiten (van a ExtractionResult.warnings)
+        self._omitted_fk_warnings: List[str] = []
 
         # Inicializar cache si está habilitado
         if self.use_cache:
@@ -340,6 +342,7 @@ class ExtractMetadata:
                 "permiso para ver las restricciones o que la base no las defina."
             )
         warnings.extend(raw_metadata.get("visibility_warnings", []))
+        warnings.extend(self._omitted_fk_warnings)
         return warnings
 
     def _normalize_to_domain_entities(
@@ -417,6 +420,7 @@ class ExtractMetadata:
             fk["pairs"].append((position, column_name, ref_column))
 
         relationships = []
+        self._omitted_fk_warnings = []
         for (schema_name, table_name, constraint), fk in grouped.items():
             pairs = sorted(fk["pairs"], key=lambda pair: pair[0])
             columns = [pair[1] for pair in pairs]
@@ -424,16 +428,17 @@ class ExtractMetadata:
             from_table_full = f"{schema_name}.{table_name}"
             to_table_full = fk["to_table"]
 
-            # Una FK de una columna hacia sí misma ("Two endpoints are the same" en
-            # DBML) no se puede escribir. Las jerárquicas (padre_id -> id) sí se mantienen.
-            if from_table_full == to_table_full and [c.lower() for c in columns] == [
-                c.lower() for c in ref_columns
-            ]:
-                logger.warning(
-                    f"FK {constraint} omitida: apunta a sus propias columnas "
-                    f"({from_table_full}.{', '.join(columns)}) y DBML no la admite"
+            # Una FK de una columna hacia sí misma: los motores la aceptan, pero DBML no
+            # ("Two endpoints are the same"). Se conserva en el modelo, el formatter la
+            # escribe como comentario y el resultado lo avisa. Las jerárquicas
+            # (jefe_id -> id) son FK normales. Los nombres se comparan tal cual: en
+            # PostgreSQL "Id" e id son columnas distintas.
+            if from_table_full == to_table_full and columns == ref_columns:
+                self._omitted_fk_warnings.append(
+                    f"La FK {constraint} de {from_table_full} ({', '.join(columns)}) "
+                    "apunta a sus propias columnas. La base la acepta pero DBML no: va "
+                    "comentada al final del DBML."
                 )
-                continue
 
             relationships.append(
                 Relationship(

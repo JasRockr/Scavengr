@@ -370,47 +370,32 @@ class ScavengrCLI:
         """
         categories = {
             "sin_pk": 0,
-            "indice_sin_columnas": 0,
             "pg_camelcase": 0,
             "pg_tipos_espacios": 0,
-            "mssql_autoreference": 0,
             "sin_tablas": 0,
-            "sin_columnas": 0,
         }
 
         for warning in warnings:
             msg = warning.message.lower()
             if "no tiene primary key" in msg:
                 categories["sin_pk"] += 1
-            elif "índice sin columnas" in msg:
-                categories["indice_sin_columnas"] += 1
             elif "camelcase" in msg:
                 categories["pg_camelcase"] += 1
             elif "tipo con espacios" in msg:
                 categories["pg_tipos_espacios"] += 1
-            elif "autoreference" in msg or "auto-referencia" in msg:
-                categories["mssql_autoreference"] += 1
             elif "no se encontraron tablas" in msg:
                 categories["sin_tablas"] += 1
-            elif "no tiene columnas" in msg:
-                categories["sin_columnas"] += 1
 
         # Construir resumen
         parts = []
         if categories["sin_pk"] > 0:
             parts.append(_plural(categories["sin_pk"], "tabla sin PK", "tablas sin PK"))
-        if categories["indice_sin_columnas"] > 0:
-            parts.append(_plural(categories["indice_sin_columnas"], "índice sin columnas", "índices sin columnas"))
         if categories["pg_camelcase"] > 0:
             parts.append(_plural(categories["pg_camelcase"], "identificador CamelCase", "identificadores CamelCase"))
         if categories["pg_tipos_espacios"] > 0:
             parts.append(_plural(categories["pg_tipos_espacios"], "tipo con espacios", "tipos con espacios"))
-        if categories["mssql_autoreference"] > 0:
-            parts.append(_plural(categories["mssql_autoreference"], "autorreferencia", "autorreferencias"))
         if categories["sin_tablas"] > 0:
             parts.append("esquema vacío")
-        if categories["sin_columnas"] > 0:
-            parts.append(_plural(categories["sin_columnas"], "tabla sin columnas", "tablas sin columnas"))
 
         total = _plural(len(warnings), "advertencia encontrada", "advertencias encontradas")
         if not parts:
@@ -433,7 +418,10 @@ class ScavengrCLI:
         if not result.is_valid:
             for error in result.get_errors():
                 message = error.message
-                if error.line:
+                column = getattr(error, "column", None)
+                if error.line and isinstance(column, int):
+                    message = f"Línea {error.line}, columna {column}: {message}"
+                elif error.line:
                     message = f"Línea {error.line}: {message}"
                 self.console.error(message)
             errores = _plural(len(result.get_errors()), "error", "errores")

@@ -36,7 +36,10 @@ classifiers = [
 
 dependencies = [
   "python-dotenv>=1.2.2,<2",
-  "openpyxl>=3.1,<4"
+  "openpyxl>=3.1,<4",
+  "pydbml>=1.2,<2",
+  # pydbml 1.2 usa los nombres camelCase de pyparsing, que la 4 anuncia que va a retirar
+  "pyparsing>=3.0,<4"
 ]
 
 [project.urls]
@@ -85,6 +88,10 @@ python_functions = ["test_*"]
 addopts = "-v --tb=short"
 markers = [
     "lab: pruebas contra el laboratorio de bases de datos (tests/lab)",
+]
+filterwarnings = [
+    # pydbml 1.2 usa nombres de pyparsing obsoletos; no es código de Scavengr
+    "ignore::DeprecationWarning:pydbml",
 ]
 
 [tool.ruff]
@@ -178,7 +185,8 @@ module = [
     "psycopg2.*",
     "mysql.connector.*",
     "pyodbc.*",
-    "dotenv.*"
+    "dotenv.*",
+    "pydbml.*"
 ]
 ignore_missing_imports = true
 

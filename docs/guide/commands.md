@@ -194,32 +194,45 @@ Revisa un archivo DBML.
 | --- | --- |
 | `-i`, `--input` | Archivo DBML |
 
-Comprueba que:
+Revisa el archivo con la gramática completa de DBML ([pydbml](https://pypi.org/project/pydbml/)): si hay un error de sintaxis, da su línea y su columna. Después informa todos los problemas de una vez, no solo el primero. Son errores, porque el parser oficial de DBML (`@dbml/core`) también los rechaza:
 
-- el archivo exista y se pueda parsear;
-- haya tablas, que cada una tenga columnas y PK;
-- cada relación apunte a una tabla y una columna que existen.
+- una tabla repetida, una tabla sin columnas o una columna repetida;
+- un índice sin columnas o con una columna que la tabla no tiene (las expresiones no se revisan);
+- una relación hacia una tabla o una columna que no existen, o de una columna hacia sí misma.
 
-También avisa de índices sin columnas, que DBML no admite, y de patrones típicos de cada motor: identificadores camelCase y tipos con espacios en PostgreSQL, y referencias de una columna a sí misma en SQL Server.
+Las tablas se identifican por `schema.tabla`; un nombre sin esquema es de `public`, como en DBML. `validate` coincide con `@dbml/core` en un corpus de archivos válidos e inválidos que se prueba en cada cambio.
+
+Son advertencias, porque el archivo sigue siendo DBML válido: el esquema vacío, las tablas sin PK y, en PostgreSQL, los identificadores camelCase y los tipos con espacios.
+
+La revisión de la gramática tarda alrededor de un segundo por cada 40 tablas de 30 columnas.
 
 Salida con advertencias (código 0):
 
 ```text
 $ scavengr validate -i esquema.dbml
+Aviso: Tabla 'public.eventos_2026' no tiene primary key definida
 Aviso: Tabla 'ventas.items_hist' no tiene primary key definida
 DBML válido: esquema.dbml (7 tablas, 4 relaciones)
-1 advertencia encontrada (1 tabla sin PK)
+2 advertencias encontradas (2 tablas sin PK)
 ```
 
 Salida con errores (código 1):
 
 ```text
 $ scavengr validate -i roto.dbml
-Error: Relación referencia tabla origen inexistente: 'pedidos'
-Error: DBML inválido: roto.dbml (1 error)
+Error: El índice 'PK__clientes__40F9A207B2878AD1' de la tabla 'dbo.clientes' usa la columna 'codigo', que la tabla no tiene
+Error: El índice 'PK__clientes__3213E83FB01ACDE3' de la tabla 'rrhh.clientes' usa la columna 'id', que la tabla no tiene
+Error: El índice 'UQ__clientes__AB6E616485BC283F' de la tabla 'rrhh.clientes' usa la columna 'email', que la tabla no tiene
+Error: DBML inválido: roto.dbml (3 errores)
 ```
 
-Las tablas sin PK y los patrones de cada motor son advertencias; el comando termina bien aunque las haya. No es una validación completa del formato DBML: puede aprobar archivos que el parser oficial rechaza (A4).
+`roto.dbml` es un DBML que generaba la 0.0.4 contra SQL Server. Un error de sintaxis sale con su línea y su columna:
+
+```text
+$ scavengr validate -i sintaxis.dbml
+Error: Línea 3, columna 3: Sintaxis DBML inválida: Expected ']', found 'estado'
+Error: DBML inválido: sintaxis.dbml (1 error)
+```
 
 ## `dictionary`
 

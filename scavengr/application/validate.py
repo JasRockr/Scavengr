@@ -18,11 +18,16 @@ Version: 0.0.1
 import logging
 import os
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Union
+from typing import Dict, List, Optional, Set
 
 from scavengr.core.entities import DatabaseSchema, Table
 
 logger = logging.getLogger(__name__)
+
+
+def _qualified(table_name: str) -> str:
+    """``schema.tabla``; sin esquema, ``public``, como lo resuelve DBML."""
+    return table_name if "." in table_name else f"public.{table_name}"
 
 
 @dataclass
@@ -32,6 +37,7 @@ class ValidationIssue:
     Attributes:
         severity (str): Nivel de severidad ('error', 'warning', 'info').
         line (Optional[int]): Número de línea donde ocurre el problema.
+        column (Optional[int]): Columna dentro de esa línea, si se conoce.
         message (str): Descripción del problema.
         context (Optional[str]): Contexto adicional del problema.
     """
@@ -40,6 +46,7 @@ class ValidationIssue:
     message: str
     line: Optional[int] = None
     context: Optional[str] = None
+    column: Optional[int] = None
 
 
 @dataclass
@@ -124,6 +131,12 @@ class ValidateDBML:
     def execute(self, file_path: str) -> ValidationResult:
         """Ejecuta la validación de un archivo DBML.
 
+        Combina dos revisiones (A4): la gramática completa de DBML, con pydbml, que da la
+        línea y columna del primer error de sintaxis; y las comprobaciones propias, que
+        informan todos los problemas de una vez y nombran la tabla por ``(schema, table)``.
+        Si pydbml rechaza algo que las comprobaciones propias no detectan, también es un
+        error: el resultado nunca es válido para un archivo que el parser oficial rechaza.
+
         Args:
             file_path (str): Ruta del archivo DBML a validar.
 
@@ -133,101 +146,87 @@ class ValidateDBML:
         logger.info(f"Validando archivo: {file_path}")
 
         issues: List[ValidationIssue] = []
-        schema: Optional[DatabaseSchema] = None
 
         # Validación 1: Existencia del archivo
         if not os.path.exists(file_path):
             issue = ValidationIssue(
                 severity="error", message=f"Archivo no encontrado: {file_path}"
             )
-            issues.append(issue)
             logger.debug(issue.message)
+            return ValidationResult(is_valid=False, file_path=file_path, issues=[issue])
 
-            return ValidationResult(is_valid=False, file_path=file_path, issues=issues)
-
-        # Validación 2: Lectura del archivo (verificar que se puede leer)
+        # Validación 2: Lectura del archivo
         try:
             with open(file_path, "r", encoding="utf-8") as f:
-                _ = f.read()  # Solo verificar que se puede leer
-        except Exception as e:
+                content = f.read()
+        except (OSError, UnicodeDecodeError) as e:
             issue = ValidationIssue(
                 severity="error", message=f"Error al leer archivo: {str(e)}"
             )
-            issues.append(issue)
             logger.debug(issue.message)
+            return ValidationResult(is_valid=False, file_path=file_path, issues=[issue])
 
-            return ValidationResult(is_valid=False, file_path=file_path, issues=issues)
+        # Validación 3: gramática de DBML (pydbml)
+        from scavengr.infrastructure.parsers.dbml_syntax import check_dbml
 
-        # Validación 3: Parsing DBML
+        check = check_dbml(content)
+        if check and check.syntax:
+            issues.append(
+                ValidationIssue(
+                    severity="error",
+                    message=f"Sintaxis DBML inválida: {check.message}",
+                    line=check.line,
+                    column=check.column,
+                )
+            )
+
+        # Validación 4: lectura con el parser propio
         try:
             from scavengr.infrastructure.parsers import DBMLParser
 
-            parser = DBMLParser(file_path)
-            schema_dict: Union[Dict[str, Any], DatabaseSchema] = parser.parse()
-
-            # Convertir a DatabaseSchema si es necesario
-            if isinstance(schema_dict, dict) and "tables" in schema_dict:
-                # El parser devuelve un dict, convertir a DatabaseSchema
-                schema = DatabaseSchema(
-                    name=schema_dict.get("name", "unknown"),
-                    tables=schema_dict.get("tables", []),
-                    relationships=schema_dict.get("relationships", []),
-                    indexes=schema_dict.get("indexes", []),
-                    metadata=schema_dict.get("metadata", {}),
-                )
-            elif isinstance(schema_dict, DatabaseSchema):
-                schema = schema_dict
-            else:
-                # Asumir que es un dict que no tiene la estructura esperada
-                schema = DatabaseSchema(
-                    name="unknown", tables=[], relationships=[], indexes=[], metadata={}
-                )
-
-            logger.info("Archivo parseado exitosamente")
-        except SyntaxError as e:
-            issue = ValidationIssue(
-                severity="error",
-                message=f"Error de sintaxis DBML: {str(e)}",
-                context=str(e),
+            parsed = DBMLParser(file_path).parse()
+            schema = DatabaseSchema(
+                name=parsed.get("name", "unknown"),
+                tables=parsed.get("tables", []),
+                relationships=parsed.get("relationships", []),
+                indexes=parsed.get("indexes", []),
+                metadata=parsed.get("metadata", {}),
             )
-            issues.append(issue)
-            logger.debug(issue.message)
-
-            return ValidationResult(is_valid=False, file_path=file_path, issues=issues)
-        except Exception as e:
-            issue = ValidationIssue(
-                severity="error",
-                message=f"Error al parsear DBML: {str(e)}",
-                context=str(e),
+            table_names: List[str] = parsed.get(
+                "table_names", [t.name for t in schema.tables]
             )
-            issues.append(issue)
-            logger.debug(issue.message)
-
+        except ValueError as e:
+            issues.append(
+                ValidationIssue(
+                    severity="error",
+                    message=f"Error al parsear DBML: {str(e)}",
+                    context=str(e),
+                )
+            )
+            logger.debug(issues[-1].message)
             return ValidationResult(is_valid=False, file_path=file_path, issues=issues)
 
-        # Validación 4: Estructura del esquema
-        if schema is None:
-            raise RuntimeError("Schema no fue parseado correctamente")
+        # Validación 5: estructura e integridad de relaciones (todas, no solo la primera)
+        own_errors = self._validate_schema_structure(schema, table_names)
+        own_errors += self._validate_relationships(schema)
+        issues.extend(own_errors)
 
-        validation_issues = self._validate_schema_structure(schema)
-        issues.extend(validation_issues)
-
-        # Validación 5: Integridad de relaciones
-        relationship_issues = self._validate_relationships(schema)
-        issues.extend(relationship_issues)
+        # Red de seguridad: lo que pydbml rechaza y las comprobaciones propias no vieron
+        if check and not check.syntax and not any(i.severity == "error" for i in own_errors):
+            issues.append(
+                ValidationIssue(
+                    severity="error",
+                    message=f"El parser de DBML rechaza el archivo: {check.message}",
+                )
+            )
 
         # Validación 6: Validaciones de calidad (problemas de generación)
-        quality_issues = self._validate_quality_issues(schema)
-        issues.extend(quality_issues)
+        issues.extend(self._validate_quality_issues(schema))
 
-        # Determinar si es válido (no hay errores)
         is_valid = not any(issue.severity == "error" for issue in issues)
+        tables_count = len(schema.tables)
+        relationships_count = len(schema.relationships)
 
-        # Estadísticas
-        tables_count = len(schema.tables) if schema else 0
-        relationships_count = len(schema.relationships) if schema else 0
-
-        # Log resultado
         if is_valid:
             logger.info(
                 f"Validación exitosa: "
@@ -250,12 +249,18 @@ class ValidateDBML:
         )
 
     def _validate_schema_structure(
-        self, schema: DatabaseSchema
+        self, schema: DatabaseSchema, table_names: Optional[List[str]] = None
     ) -> List[ValidationIssue]:
         """Valida la estructura del esquema.
 
+        Errores, porque el parser oficial de DBML los rechaza: tablas repetidas, tablas
+        sin columnas, columnas repetidas, índices sin columnas o con una columna que la
+        tabla no tiene. Avisos: esquema vacío y tablas sin PK, que son DBML válido.
+
         Args:
             schema (DatabaseSchema): Esquema a validar.
+            table_names: Nombres de tabla en orden, con repetidos (el parser guarda
+                solo la última de cada nombre en ``schema.tables``).
 
         Returns:
             List[ValidationIssue]: Lista de problemas encontrados.
@@ -270,6 +275,15 @@ class ValidateDBML:
                 )
             )
 
+        seen: Dict[str, int] = {}
+        for name in table_names if table_names is not None else [t.name for t in schema.tables]:
+            qualified = _qualified(name)
+            seen[qualified] = seen.get(qualified, 0) + 1
+            if seen[qualified] == 2:
+                issues.append(
+                    ValidationIssue(severity="error", message=f"Tabla '{qualified}' duplicada")
+                )
+
         # Validar cada tabla
         for table in schema.tables:
             # Validar que la tabla tiene nombre
@@ -280,36 +294,48 @@ class ValidateDBML:
                     )
                 )
                 continue
+            table_name = _qualified(table.name)
 
             # Validar que la tabla tiene columnas
             if not table.columns:
                 issues.append(
                     ValidationIssue(
-                        severity="warning",
-                        message=f"Tabla '{table.name}' no tiene columnas",
+                        severity="error",
+                        message=f"Tabla '{table_name}' sin columnas: DBML no la admite",
                     )
                 )
                 continue
 
             # Validar cada columna
+            names_seen = set()
             for column in table.columns:
                 # Validar nombre de columna
                 if not column.name:
                     issues.append(
                         ValidationIssue(
                             severity="error",
-                            message=f"Columna sin nombre en tabla '{table.name}'",
+                            message=f"Columna sin nombre en tabla '{table_name}'",
                         )
                     )
+                elif column.name in names_seen:
+                    issues.append(
+                        ValidationIssue(
+                            severity="error",
+                            message=f"Columna '{column.name}' duplicada en la tabla '{table_name}'",
+                        )
+                    )
+                names_seen.add(column.name)
 
                 # Validar tipo de columna
                 if not column.type:
                     issues.append(
                         ValidationIssue(
                             severity="error",
-                            message=f"Columna '{column.name}' sin tipo en tabla '{table.name}'",
+                            message=f"Columna '{column.name}' sin tipo en tabla '{table_name}'",
                         )
                     )
+
+            issues.extend(self._validate_indexes(table, table_name, names_seen))
 
             # Validar que hay al menos una primary key
             has_pk = any(col.is_pk for col in table.columns)
@@ -317,14 +343,49 @@ class ValidateDBML:
                 issues.append(
                     ValidationIssue(
                         severity="warning",
-                        message=f"Tabla '{table.name}' no tiene primary key definida",
+                        message=f"Tabla '{table_name}' no tiene primary key definida",
                     )
                 )
 
         return issues
 
+    @staticmethod
+    def _validate_indexes(
+        table: Table, table_name: str, column_names: Set[str]
+    ) -> List[ValidationIssue]:
+        """Índices sin columnas o con columnas que la tabla no tiene (las expresiones no se revisan)."""
+        issues = []
+        for index in table.indexes:
+            label = f"'{index.name}'" if index.name else "sin nombre"
+            if not index.columns:
+                issues.append(
+                    ValidationIssue(
+                        severity="error",
+                        message=(
+                            f"Índice sin columnas en la tabla '{table_name}' ({label}): "
+                            "DBML no lo admite"
+                        ),
+                    )
+                )
+                continue
+            for column, is_expression in zip(index.columns, index.expressions):
+                if not is_expression and column not in column_names:
+                    issues.append(
+                        ValidationIssue(
+                            severity="error",
+                            message=(
+                                f"El índice {label} de la tabla '{table_name}' usa la "
+                                f"columna '{column}', que la tabla no tiene"
+                            ),
+                        )
+                    )
+        return issues
+
     def _validate_relationships(self, schema: DatabaseSchema) -> List[ValidationIssue]:
         """Valida la integridad de las relaciones.
+
+        Cada tabla se busca por ``(schema, table)``; un nombre sin esquema es de
+        ``public``, como en DBML. Nunca se resuelve solo por el nombre de la tabla.
 
         Args:
             schema (DatabaseSchema): Esquema a validar.
@@ -334,52 +395,49 @@ class ValidateDBML:
         """
         issues = []
 
-        # Crear diccionario de tablas para búsqueda rápida
-        # Incluir tanto el nombre completo (schema.tabla) como solo el nombre de tabla
-        tables_dict = {}
-        for table in schema.tables:
-            # Agregar con nombre completo
-            tables_dict[table.name] = table
-            # Si tiene schema, agregar también sin schema para compatibilidad
-            if "." in table.name:
-                table_name_only = table.name.split(".")[-1]
-                # Solo agregar si no hay colisión
-                if table_name_only not in tables_dict:
-                    tables_dict[table_name_only] = table
+        tables_dict = {_qualified(table.name): table for table in schema.tables}
 
         # Validar cada relación
         for relationship in schema.relationships:
+            from_name = _qualified(relationship.from_table)
+            to_name = _qualified(relationship.to_table)
+
             # Validar tabla origen
-            if relationship.from_table not in tables_dict:
+            if from_name not in tables_dict:
                 issues.append(
                     ValidationIssue(
                         severity="error",
-                        message=(
-                            f"Relación referencia tabla origen inexistente: "
-                            f"'{relationship.from_table}'"
-                        ),
+                        message=f"Relación referencia tabla origen inexistente: '{from_name}'",
                     )
                 )
                 continue
 
             # Validar tabla destino
-            if relationship.to_table not in tables_dict:
+            if to_name not in tables_dict:
+                issues.append(
+                    ValidationIssue(
+                        severity="error",
+                        message=f"Relación referencia tabla destino inexistente: '{to_name}'",
+                    )
+                )
+                continue
+
+            # Una columna que se referencia a sí misma: DBML no lo admite
+            if from_name == to_name and relationship.columns == relationship.ref_columns:
                 issues.append(
                     ValidationIssue(
                         severity="error",
                         message=(
-                            f"Relación referencia tabla destino inexistente: "
-                            f"'{relationship.to_table}'"
+                            f"La relación de '{from_name}."
+                            f"{', '.join(relationship.columns)}' apunta a la misma columna"
                         ),
                     )
                 )
                 continue
 
             # Validar cada columna de la FK (todas, si es compuesta)
-            from_table = tables_dict[relationship.from_table]
-            to_table = tables_dict[relationship.to_table]
-            from_names = {col.name for col in from_table.columns}
-            to_names = {col.name for col in to_table.columns}
+            from_names = {col.name for col in tables_dict[from_name].columns}
+            to_names = {col.name for col in tables_dict[to_name].columns}
             for from_column, to_column in relationship.column_pairs():
                 if from_column not in from_names:
                     issues.append(
@@ -387,7 +445,7 @@ class ValidateDBML:
                             severity="error",
                             message=(
                                 f"Relación referencia columna origen inexistente: "
-                                f"'{relationship.from_table}.{from_column}'"
+                                f"'{from_name}.{from_column}'"
                             ),
                         )
                     )
@@ -397,7 +455,7 @@ class ValidateDBML:
                             severity="error",
                             message=(
                                 f"Relación referencia columna destino inexistente: "
-                                f"'{relationship.to_table}.{to_column}'"
+                                f"'{to_name}.{to_column}'"
                             ),
                         )
                     )
@@ -408,10 +466,8 @@ class ValidateDBML:
         """Valida problemas de calidad de generación DBML.
 
         Detecta problemas que serán "arreglados" automáticamente durante la generación:
-        1. Índices sin columnas (DBML no los admite)
-        2. MSSQL: Autoreferences al mismo endpoint
-        3. PostgreSQL: Identificadores CamelCase sin escapar
-        4. PostgreSQL: Tipos con espacios sin normalizar
+        1. PostgreSQL: Identificadores CamelCase sin escapar
+        2. PostgreSQL: Tipos con espacios sin normalizar
 
         Args:
             schema (DatabaseSchema): Esquema a validar.
@@ -423,40 +479,13 @@ class ValidateDBML:
 
         # Agrupar columnas por tabla para análisis más eficiente
         for table in schema.tables:
-            # Índices sin columnas
-            issues.extend(self._detect_empty_indexes(table))
 
             # Detectar problemas PostgreSQL
             pgsql_issues = self._detect_postgresql_issues(table)
             issues.extend(pgsql_issues)
 
-            # Detectar autoreferences MSSQL
-            mssql_issues = self._detect_mssql_autoreference_issues(table, schema)
-            issues.extend(mssql_issues)
 
         return issues
-
-    def _detect_empty_indexes(self, table: Table) -> List[ValidationIssue]:
-        """Avisa de los índices sin columnas: DBML no los admite, sea cual sea el motor.
-
-        Args:
-            table (Table): Tabla a analizar.
-
-        Returns:
-            List[ValidationIssue]: Un aviso por índice sin columnas.
-        """
-        return [
-            ValidationIssue(
-                severity="warning",
-                message=(
-                    f"Índice sin columnas en tabla '{table.name}': DBML no lo admite; "
-                    "revisa su definición en la base"
-                ),
-                context=f"Indice: {index.name or 'sin nombre'}",
-            )
-            for index in table.indexes
-            if not index.columns
-        ]
 
     def _detect_postgresql_issues(self, table: Table) -> List[ValidationIssue]:
         """Detecta problemas de PostgreSQL.
@@ -507,50 +536,6 @@ class ValidateDBML:
 
         return issues
 
-    def _detect_mssql_autoreference_issues(
-        self, table: Table, schema: DatabaseSchema
-    ) -> List[ValidationIssue]:
-        """Detecta autoreferences al mismo endpoint en MSSQL.
-
-        Args:
-            table: Tabla a analizar.
-            schema (DatabaseSchema): Schema completo para análisis de relaciones.
-
-        Returns:
-            List[ValidationIssue]: Lista de problemas de autoreferences.
-        """
-        issues: List[ValidationIssue] = []
-
-        # Verificar si es tabla MSSQL
-        if not self._is_mssql_table(table):
-            return issues
-
-        # Buscar relaciones que apunten a la misma tabla
-        if hasattr(schema, "relationships"):
-            table_name = table.name
-
-            for rel in schema.relationships:
-                from_table = getattr(rel, "from_table", "")
-                to_table = getattr(rel, "to_table", "")
-
-                # Si ambos son la misma tabla (autoreference)
-                if from_table == table_name and to_table == table_name:
-                    issues.append(
-                        ValidationIssue(
-                            severity="warning",
-                            message=(
-                                f"[MSSQL] Autoreference detectada en tabla '{table_name}' "
-                                "será filtrada automáticamente para evitar ciclos de integridad referencial"
-                            ),
-                            context=(
-                                f"De: {from_table}.{getattr(rel, 'from_column', '?')} "
-                                f"→ A: {to_table}.{getattr(rel, 'to_column', '?')}"
-                            ),
-                        )
-                    )
-
-        return issues
-
     def _is_postgresql_table(self, table: Table) -> bool:
         """Verifica si la tabla proviene de PostgreSQL.
 
@@ -586,43 +571,6 @@ class ValidateDBML:
                 "jsonb",
             ]
             if any(pgsql_type in col_type for pgsql_type in pgsql_types):
-                return True
-
-        return False
-
-    def _is_mssql_table(self, table: Table) -> bool:
-        """Verifica si la tabla proviene de MSSQL.
-
-        Args:
-            table: Tabla a verificar.
-
-        Returns:
-            bool: True si es tabla MSSQL.
-        """
-        # Heurística: Verificar metadatos
-        metadata = getattr(table, "metadata", {})
-        engine = (
-            metadata.get("engine", "").lower() if isinstance(metadata, dict) else ""
-        )
-
-        if "mssql" in engine or "sqlserver" in engine or "sql server" in engine:
-            return True
-
-        # Por convención: Si tiene tipos específicos de MSSQL
-        for column in table.columns:
-            col_type = (column.type or "").lower()
-            mssql_types = [
-                "datetime2",
-                "datetimeoffset",
-                "smalldatetime",
-                "nvarchar",
-                "nchar",
-                "ntext",
-                "varbinary",
-                "uniqueidentifier",
-                "hierarchyid",
-            ]
-            if any(mssql_type in col_type for mssql_type in mssql_types):
                 return True
 
         return False

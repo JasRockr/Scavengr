@@ -15,7 +15,6 @@ Documentación completa, con la referencia de la API: [scavengr.jsonrivera.dev/d
 
 Scavengr está en alfa. En octubre de 2026 hice una [auditoría técnica](docs/auditoria-tecnica/README.md) con un laboratorio de bases reales y encontré fallos que dan resultados incorrectos sin avisar. Los estoy corrigiendo en la versión 0.0.5. Hasta entonces, ten en cuenta estas limitaciones:
 
-- **`validate`:** aprueba archivos que el parser oficial de DBML rechaza (A4).
 - **Clasificación de sensibilidad:** detecta pocas columnas con datos personales y marca algunas que no lo son (C5).
 
 ## Instalación
@@ -103,7 +102,7 @@ La caché vive en la carpeta de caché del usuario (`%LOCALAPPDATA%\Scavengr\Cac
 
 ### `validate`
 
-Revisa que el archivo exista y se pueda parsear, que haya tablas con columnas y PK, y que las relaciones apunten a tablas y columnas que existen. También avisa de índices sin columnas, que DBML no admite, y de patrones típicos de cada motor: identificadores camelCase y tipos con espacios en PostgreSQL, y referencias de una columna a sí misma en SQL Server. No es una validación completa del formato DBML (A4).
+Revisa el archivo con la gramática completa de DBML (con [pydbml](https://pypi.org/project/pydbml/)) y da la línea y la columna de un error de sintaxis. Después informa todos los problemas de una vez: tablas o columnas repetidas, tablas sin columnas, índices vacíos o con columnas que no existen, y relaciones hacia tablas o columnas que no existen o de una columna hacia sí misma. Coincide con el parser oficial (`@dbml/core`) en un corpus de archivos válidos e inválidos. Las tablas sin PK y los patrones de PostgreSQL (camelCase, tipos con espacios) son advertencias.
 
 ### `dictionary`
 
