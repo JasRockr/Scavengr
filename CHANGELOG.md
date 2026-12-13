@@ -75,6 +75,7 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - Con un usuario de solo lectura, PostgreSQL no mostraba ninguna PK (`information_schema` oculta las restricciones de las tablas de otro dueño) y la extracción terminaba en éxito. Ahora las PK salen de `pg_constraint` y el usuario `lector` del laboratorio ve las mismas 5 PK que el dueño; si no se ve ninguna, `extract` lo avisa. En MySQL, la PK se asociaba a la tabla solo por su nombre (C3).
 - En SQL Server, un usuario sin `VIEW DEFINITION` extraía sin los valores por defecto de las columnas y nada lo decía. Ahora `extract` avisa y nombra las columnas afectadas (N11).
 - La conexión no se abría en modo de solo lectura: con un usuario con permisos, una consulta que escribiera habría escrito. Ahora PostgreSQL (`set_session(readonly=True)`) y MySQL/MariaDB (`SET SESSION TRANSACTION READ ONLY`) rechazan cualquier escritura; si el servidor no acepta el modo, la extracción sigue y lo avisa. SQL Server no tiene sesión de solo lectura: `extract` avisa, en un recuadro de seguridad, si el usuario tiene permisos de escritura (N15).
+- `mypy scavengr` (modo estricto) termina sin errores, con o sin los drivers de base de datos instalados.
 
 ## [0.0.4.post1] - 2025-11-20
 

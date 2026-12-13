@@ -15,14 +15,15 @@ from typing import Any, Dict, List, Optional
 
 # Importar conectores de bases de datos. Si falta un driver, el módulo queda en None y la
 # tupla de errores vacía, para que los nombres existan siempre (connect() lo valida antes).
+# `unused-ignore`: según el driver instalado traiga tipos o no, el ignore hace falta o sobra.
 try:
     import mysql.connector as mysql
     from mysql.connector import Error as mysql_errors
 
     MYSQL_AVAILABLE = True
 except ImportError:
-    mysql = None  # type: ignore[assignment]
-    mysql_errors = ()  # type: ignore[assignment,misc]
+    mysql = None  # type: ignore[assignment,unused-ignore]
+    mysql_errors = ()  # type: ignore[assignment,misc,unused-ignore]
     MYSQL_AVAILABLE = False
 
 try:
@@ -31,8 +32,8 @@ try:
 
     PGSQL_AVAILABLE = True
 except ImportError:
-    pgsql = None  # type: ignore[assignment]
-    pgsql_errors = ()  # type: ignore[assignment,misc]
+    pgsql = None  # type: ignore[assignment,unused-ignore]
+    pgsql_errors = ()  # type: ignore[assignment,misc,unused-ignore]
     PGSQL_AVAILABLE = False
 
 try:
@@ -41,8 +42,8 @@ try:
 
     MSSQL_AVAILABLE = True
 except ImportError:
-    mssql = None  # type: ignore[assignment]
-    mssql_errors = ()  # type: ignore[assignment,misc]
+    mssql = None  # type: ignore[assignment,unused-ignore]
+    mssql_errors = ()  # type: ignore[assignment,misc,unused-ignore]
     MSSQL_AVAILABLE = False
 
 from scavengr.config.config_manager import ConfigManager

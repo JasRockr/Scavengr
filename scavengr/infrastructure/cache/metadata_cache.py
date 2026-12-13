@@ -285,7 +285,8 @@ class MetadataCache:
                 f"Cache válido cargado: {cache_path.name} "
                 f"(edad: {age.total_seconds() / 60:.1f}min)"
             )
-            return cache_data["metadata"]
+            metadata: Dict[str, Any] = cache_data["metadata"]
+            return metadata
 
         except Exception as e:
             logger.warning(f"Error cargando cache: {str(e)}")
