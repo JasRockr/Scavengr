@@ -124,9 +124,8 @@ class ExtractMetadata:
 
         # Inicializar cache si está habilitado
         if self.use_cache:
-            self.cache = MetadataCache(
-                cache_dir=".scavengr_cache", ttl_hours=24, serialization="pickle"
-            )
+            # Carpeta de caché del usuario (o SCAVENGR_CACHE_DIR), en JSON, 24 horas
+            self.cache = MetadataCache()
 
     def execute(self, output_path: str) -> ExtractionResult:
         """Ejecuta la extracción de metadatos.

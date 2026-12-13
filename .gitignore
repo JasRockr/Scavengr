@@ -31,6 +31,7 @@ node_modules/
 *.xlsx
 *.csv
 *.log
+# Caché de versiones anteriores; hoy vive en la carpeta de caché del usuario
 .scavengr_cache/
 !/tests/fixtures/*.dbml
 !/tests/fixtures/*.csv

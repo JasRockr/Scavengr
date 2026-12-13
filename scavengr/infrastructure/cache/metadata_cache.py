@@ -1,215 +1,244 @@
 """scavengr.infrastructure.cache.metadata_cache
 ===============================================
 
-Implementación de caching para metadatos de bases de datos.
+Caché opcional de los metadatos extraídos, para no volver a consultar la base en
+extracciones repetidas.
 
-Este módulo proporciona caching opcional de metadatos extraídos para
-mejorar el rendimiento en extracciones repetidas. Soporta serialización
-mediante pickle y JSON, con invalidación basada en timestamp.
-
-**ADVERTENCIA DE SEGURIDAD:**
-    El formato pickle se usa SOLO para cache local controlado. Los archivos
-    de cache son generados por el propio sistema en el directorio del proyecto
-    (.scavengr_cache/). NUNCA deben cargarse archivos pickle de fuentes externas
-    o no confiables, ya que pickle puede ejecutar código arbitrario durante
-    la deserialización.
-
-    Para entornos donde se requiera máxima seguridad, usar serialization="json".
+- Vive en la carpeta de caché del usuario (``default_cache_dir``), no en el directorio
+  de trabajo; ``SCAVENGR_CACHE_DIR`` la cambia.
+- Cada entrada se identifica por tipo, host, puerto, base y usuario (nunca la contraseña).
+- Se guarda en JSON: leer la caché no puede ejecutar código. ``serialization="pickle"``
+  sigue disponible pero está obsoleto: cargar un pickle sí puede ejecutar código.
+- Las entradas vencen a las 24 horas y se borran solas al guardar otra.
+- Solo contiene la estructura de la base (tablas, columnas, restricciones, índices),
+  nunca valores de las filas ni contraseñas. En Linux y macOS, la carpeta y los archivos
+  son solo del usuario (0700 y 0600).
 
 Examples:
-    >>> cache = MetadataCache(cache_dir=".scavengr_cache")
+    >>> cache = MetadataCache()
     >>> cache.save(db_config, metadata)
     >>> cached_data = cache.load(db_config)
-    >>> cache.clear(db_config)
+    >>> cache.clear(expired_only=True)
 
 Author: Json Rivera
 Date: 2025-11-18
-Version: 0.1.0
 """
 
 import hashlib
 import json
 import logging
-
-# import os
-import pickle  # nosec B403 - Pickle usado solo para cache local controlado
-from datetime import datetime, timedelta
+import os
+import pickle  # nosec B403
+import re
+import sys
+import warnings
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 
-# Versión de la forma de los metadatos guardados (las tuplas de cada consulta). Una
-# entrada con otra versión no se usa. Versión 2: FK como (constraint, schema, table,
-# column, ref_schema, ref_table, ref_column, position). Versión 3: PK como (schema,
-# table, column, position) y avisos de visibilidad del escáner.
-CACHE_FORMAT_VERSION = 3
+# Versión de la forma de los metadatos guardados. Una entrada con otra versión no se usa.
+# 2: FK como (constraint, schema, table, column, ref_schema, ref_table, ref_column, position).
+# 3: PK como (schema, table, column, position) y avisos de visibilidad del escáner.
+# 4: clave con puerto y usuario, y datos de la conexión (sin contraseña) en la entrada.
+CACHE_FORMAT_VERSION = 4
+
+# Nombre de un archivo de la caché: 32 hexadecimales y la extensión del formato
+_CACHE_FILE = re.compile(r"^[0-9a-f]{32}\.(json|pkl)$")
+_DB_FIELDS = ("type", "host", "port", "name", "user")
+
+
+def default_cache_dir() -> Path:
+    """Carpeta de caché del usuario.
+
+    ``SCAVENGR_CACHE_DIR`` si está definida; si no, la del sistema:
+    ``%LOCALAPPDATA%\\Scavengr\\Cache`` en Windows, ``~/Library/Caches/Scavengr`` en
+    macOS y ``$XDG_CACHE_HOME/scavengr`` (o ``~/.cache/scavengr``) en Linux.
+
+    Returns:
+        Path: La carpeta (no se crea aquí).
+    """
+    configured = os.environ.get("SCAVENGR_CACHE_DIR")
+    if configured:
+        return Path(configured)
+    if sys.platform == "win32":
+        base = os.environ.get("LOCALAPPDATA")
+        return (Path(base) if base else Path.home() / "AppData" / "Local") / "Scavengr" / "Cache"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Caches" / "Scavengr"
+    xdg = os.environ.get("XDG_CACHE_HOME")
+    return (Path(xdg) if xdg else Path.home() / ".cache") / "scavengr"
+
+
+def _to_json(value: Any) -> Any:
+    """Convierte los metadatos a tipos de JSON sin perder su forma.
+
+    Las filas que devuelven los drivers (tuplas, ``pyodbc.Row``) pasan a listas,
+    ``Decimal`` a número y las fechas a ISO 8601. Un tipo desconocido es un error: nunca
+    se guarda su texto, porque al leerlo ya no sería el mismo dato.
+
+    Raises:
+        TypeError: Si encuentra un valor que no sabe convertir.
+    """
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    if isinstance(value, Decimal):
+        return int(value) if value == value.to_integral_value() else float(value)
+    if isinstance(value, (datetime, date, time)):
+        return value.isoformat()
+    if isinstance(value, dict):
+        return {str(key): _to_json(item) for key, item in value.items()}
+    if isinstance(value, (bytes, bytearray)):
+        raise TypeError("la caché no guarda valores binarios")
+    try:
+        items = iter(value)
+    except TypeError:
+        raise TypeError(
+            f"la caché no sabe guardar valores de tipo {type(value).__name__}"
+        ) from None
+    return [_to_json(item) for item in items]
+
+
+def _db_summary(db_config: Dict[str, Any]) -> Dict[str, Any]:
+    """Datos de la conexión que identifican la entrada (sin contraseña)."""
+    return {field: db_config.get(field) for field in _DB_FIELDS}
 
 
 class MetadataCache:
-    """Gestiona el caching de metadatos de bases de datos.
-
-    Proporciona funcionalidad para guardar, cargar e invalidar cache de
-    metadatos extraídos. Usa hashing de configuración para identificar
-    caches únicos por base de datos.
-
-    **Consideraciones de Seguridad:**
-        - Pickle: Usado solo para cache local generado por el sistema
-        - Cache directory: Controlado (.scavengr_cache/ en proyecto)
-        - NO cargar archivos pickle de fuentes externas
-        - Alternativa segura: usar serialization="json"
+    """Guarda, carga y limpia la caché de metadatos.
 
     Args:
-        cache_dir (str): Directorio donde almacenar archivos de cache.
-            Default: ".scavengr_cache" en directorio actual.
-        ttl_hours (int): Tiempo de vida del cache en horas. Default: 24.
-        serialization (str): Formato de serialización ("pickle" o "json").
-            Default: "pickle" (más eficiente).
+        cache_dir: Carpeta de la caché. Por defecto, ``default_cache_dir()``.
+        ttl_hours: Horas de validez de una entrada. Default: 24.
+        serialization: ``"json"`` (por defecto) u ``"pickle"`` (obsoleto).
 
     Attributes:
-        cache_dir (Path): Ruta del directorio de cache.
-        ttl (timedelta): Tiempo de vida del cache.
-        serialization (str): Formato de serialización usado.
-
-    Examples:
-        >>> # Uso básico con pickle
-        >>> cache = MetadataCache()
-        >>> db_config = {"type": "postgresql", "host": "localhost", "name": "mydb"}
-        >>> metadata = {"tables": [...], "columns": [...]}
-        >>> cache.save(db_config, metadata)
-        >>> cached = cache.load(db_config)
-
-        >>> # Uso con JSON (mayor portabilidad)
-        >>> cache_json = MetadataCache(serialization="json")
-        >>> cache_json.save(db_config, metadata)
+        cache_dir (Path): Carpeta de la caché.
+        ttl (timedelta): Tiempo de vida de una entrada.
+        serialization (str): Formato usado.
     """
 
     def __init__(
         self,
-        cache_dir: str = ".scavengr_cache",
+        cache_dir: Optional[str] = None,
         ttl_hours: int = 24,
-        serialization: str = "pickle",
+        serialization: str = "json",
     ) -> None:
-        """Inicializa el gestor de cache.
-
-        Args:
-            cache_dir (str): Directorio de cache. Default: ".scavengr_cache".
-            ttl_hours (int): Horas de validez del cache. Default: 24.
-            serialization (str): Formato ("pickle" o "json"). Default: "pickle".
+        """Inicializa la caché y crea su carpeta si no existe.
 
         Raises:
-            ValueError: Si serialization no es "pickle" o "json".
+            ValueError: Si serialization no es "json" ni "pickle".
         """
         if serialization not in ("pickle", "json"):
             raise ValueError(
-                f"Serialization debe ser 'pickle' o 'json', recibido: {serialization}"
+                f"Serialization debe ser 'json' o 'pickle', recibido: {serialization}"
+            )
+        if serialization == "pickle":
+            warnings.warn(
+                "serialization='pickle' está obsoleto: cargar un pickle puede ejecutar "
+                "código. Usa el formato por defecto, JSON.",
+                DeprecationWarning,
+                stacklevel=2,
             )
 
-        self.cache_dir = Path(cache_dir)
+        self.cache_dir = Path(cache_dir) if cache_dir is not None else default_cache_dir()
         self.ttl = timedelta(hours=ttl_hours)
         self.serialization = serialization
 
-        # Crear directorio si no existe
-        self.cache_dir.mkdir(parents=True, exist_ok=True)
+        self.cache_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if os.name == "posix":
+            os.chmod(self.cache_dir, 0o700)
         logger.debug(f"Directorio de cache: {self.cache_dir.absolute()}")
 
+    # ------------------------------------------------------------------ claves y rutas
+
     def _generate_cache_key(self, db_config: Dict[str, Any]) -> str:
-        """Genera una clave única para la configuración de BD.
+        """Clave de la entrada: tipo, host, puerto, base y usuario (M3).
 
-        Usa hash MD5 de campos relevantes de configuración (type, host, name)
-        para crear un identificador único y reproducible.
-
-        Args:
-            db_config (Dict[str, Any]): Configuración de base de datos.
+        La contraseña no entra en la clave. El MD5 solo da un nombre de archivo
+        estable; no protege nada.
 
         Returns:
-            str: Hash MD5 hexadecimal (32 caracteres).
-
-        Examples:
-            >>> cache = MetadataCache()
-            >>> config = {"type": "postgresql", "host": "localhost", "name": "db1"}
-            >>> key = cache._generate_cache_key(config)
-            >>> len(key)
-            32
+            str: 32 caracteres hexadecimales.
         """
-        # Usar campos determinísticos para generar hash
-        key_parts = [
-            db_config.get("type", ""),
-            db_config.get("host", ""),
-            db_config.get("name", ""),
-        ]
-        key_str = "|".join(key_parts)
-
-        # Generar hash MD5 (no usado para seguridad, solo para cache keys)
-        # nosec B324 - MD5 usado solo para generar identificadores de cache, no para seguridad
-        hash_obj = hashlib.md5(key_str.encode("utf-8"), usedforsecurity=False)  # nosec
-        cache_key = hash_obj.hexdigest()
-
-        logger.debug(f"Cache key generada: {cache_key} para {key_str}")
-        return cache_key
+        key_str = "|".join(
+            "" if db_config.get(field) is None else str(db_config.get(field))
+            for field in _DB_FIELDS
+        )
+        # MD5 solo como nombre de archivo, no como medida de seguridad
+        hash_obj = hashlib.md5(key_str.encode("utf-8"), usedforsecurity=False)  # nosec B324
+        return hash_obj.hexdigest()
 
     def _get_cache_path(self, cache_key: str) -> Path:
-        """Obtiene la ruta del archivo de cache.
-
-        Args:
-            cache_key (str): Clave de cache generada.
-
-        Returns:
-            Path: Ruta completa del archivo de cache.
-        """
+        """Ruta del archivo de una entrada."""
         extension = "pkl" if self.serialization == "pickle" else "json"
         return self.cache_dir / f"{cache_key}.{extension}"
 
-    def save(self, db_config: Dict[str, Any], metadata: Dict[str, Any]) -> bool:
-        """Guarda metadatos en cache.
+    def _cache_files(self) -> List[Path]:
+        """Archivos de la caché en la carpeta; ignora cualquier otro archivo."""
+        if not self.cache_dir.is_dir():
+            return []
+        return sorted(
+            path
+            for path in self.cache_dir.iterdir()
+            if path.is_file() and _CACHE_FILE.match(path.name)
+        )
+
+    def _read(self, path: Path) -> Dict[str, Any]:
+        """Lee una entrada en el formato que indica su extensión."""
+        if path.suffix == ".pkl":
+            # Solo en modo pickle (obsoleto) y solo archivos que generó la propia caché
+            with open(path, "rb") as f:
+                data: Dict[str, Any] = pickle.load(f)  # nosec B301
+            return data
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data
+
+    def _age(self, data: Dict[str, Any]) -> timedelta:
+        return datetime.now() - datetime.fromisoformat(data["timestamp"])
+
+    # ------------------------------------------------------------------ guardar y cargar
+
+    def save(
+        self, db_config: Dict[str, Any], metadata: Dict[str, Any], prune: bool = True
+    ) -> bool:
+        """Guarda los metadatos de una base.
 
         Args:
-            db_config (Dict[str, Any]): Configuración de BD (para generar key).
-            metadata (Dict[str, Any]): Metadatos a cachear.
+            db_config: Configuración de la conexión (solo se guardan tipo, host,
+                puerto, base y usuario).
+            metadata: Metadatos a guardar.
+            prune: Si True (por defecto), borra antes las entradas vencidas o de otra
+                versión de formato.
 
         Returns:
-            bool: True si guardado exitoso, False si error.
-
-        Examples:
-            >>> cache = MetadataCache()
-            >>> config = {"type": "mysql", "host": "db.example.com", "name": "prod"}
-            >>> data = {"tables": [{"name": "users"}], "columns": [...]}
-            >>> cache.save(config, data)
-            True
+            bool: True si se guardó.
         """
         try:
-            cache_key = self._generate_cache_key(db_config)
-            cache_path = self._get_cache_path(cache_key)
-
-            # Agregar timestamp al metadata
+            if prune:
+                self.prune()
+            cache_path = self._get_cache_path(self._generate_cache_key(db_config))
             cache_data = {
                 "format_version": CACHE_FORMAT_VERSION,
                 "timestamp": datetime.now().isoformat(),
-                "db_config": {
-                    "type": db_config.get("type"),
-                    "host": db_config.get("host"),
-                    "name": db_config.get("name"),
-                },
+                "db_config": _db_summary(db_config),
                 "metadata": metadata,
             }
-
-            # Serializar según formato configurado
             if self.serialization == "pickle":
-                # nosec B301 - Pickle usado solo para cache local controlado, no datos externos
                 with open(cache_path, "wb") as f:
-                    pickle.dump(
-                        cache_data, f, protocol=pickle.HIGHEST_PROTOCOL
-                    )  # nosec
-            else:  # json
+                    pickle.dump(cache_data, f, protocol=pickle.HIGHEST_PROTOCOL)
+            else:
+                # Se convierte antes de abrir el archivo: si falla, no queda a medias
+                content = json.dumps(_to_json(cache_data), ensure_ascii=False)
                 with open(cache_path, "w", encoding="utf-8") as f:
-                    json.dump(cache_data, f, indent=2, ensure_ascii=False)
-
-            logger.info(
-                f"Metadatos guardados: {cache_path.name} "
-                f"({self.serialization.upper()})"
-            )
+                    f.write(content)
+            if os.name == "posix":
+                os.chmod(cache_path, 0o600)
+            logger.info(f"Metadatos guardados en la caché: {cache_path.name}")
             return True
-
         except Exception as e:
             logger.warning(f"No se pudo guardar la caché: {str(e)}")
             return False
@@ -217,174 +246,137 @@ class MetadataCache:
     def load(
         self, db_config: Dict[str, Any], force_refresh: bool = False
     ) -> Optional[Dict[str, Any]]:
-        """Carga metadatos desde cache si está válido.
+        """Carga los metadatos de una base si hay una entrada vigente.
 
         Args:
-            db_config (Dict[str, Any]): Configuración de BD.
-            force_refresh (bool): Si True, invalida cache y retorna None.
-                Default: False.
+            db_config: Configuración de la conexión.
+            force_refresh: Si True, no usa la caché.
 
         Returns:
-            Optional[Dict[str, Any]]: Metadatos cacheados o None si no existe
-                o está expirado.
-
-        Examples:
-            >>> cache = MetadataCache(ttl_hours=1)
-            >>> config = {"type": "postgresql", "host": "localhost", "name": "db"}
-            >>> # Primera carga (sin cache)
-            >>> cache.load(config)
-            None
-            >>> # Después de save
-            >>> cache.save(config, {"tables": [...]})
-            True
-            >>> # Segunda carga (desde cache)
-            >>> data = cache.load(config)
-            >>> data is not None
-            True
+            Los metadatos, o None si no hay entrada vigente.
         """
         if force_refresh:
             logger.info("Force refresh activado, ignorando cache")
             return None
 
+        cache_path = self._get_cache_path(self._generate_cache_key(db_config))
+        if not cache_path.exists():
+            logger.debug(f"No existe cache: {cache_path.name}")
+            return None
         try:
-            cache_key = self._generate_cache_key(db_config)
-            cache_path = self._get_cache_path(cache_key)
-
-            # Verificar si existe
-            if not cache_path.exists():
-                logger.debug(f"No existe cache: {cache_path.name}")
-                return None
-
-            # Deserializar según formato
-            if self.serialization == "pickle":
-                # nosec B301 - Pickle usado solo para cache local controlado, no datos externos
-                with open(cache_path, "rb") as f:
-                    cache_data = pickle.load(f)  # nosec
-            else:  # json
-                with open(cache_path, "r", encoding="utf-8") as f:
-                    cache_data = json.load(f)
-
+            cache_data = self._read(cache_path)
             if cache_data.get("format_version") != CACHE_FORMAT_VERSION:
-                logger.info(
-                    f"Cache de otra versión de Scavengr ignorado: {cache_path.name}"
-                )
+                logger.info(f"Cache de otra versión de Scavengr ignorado: {cache_path.name}")
                 return None
-
-            # Verificar timestamp y TTL
-            cached_time = datetime.fromisoformat(cache_data["timestamp"])
-            age = datetime.now() - cached_time
-
-            if age >= self.ttl:
-                logger.info(
-                    f"Cache expirado: {age.total_seconds() / 3600:.1f}h "
-                    f"(TTL: {self.ttl.total_seconds() / 3600}h)"
-                )
+            if self._age(cache_data) >= self.ttl:
+                logger.info(f"Cache vencido: {cache_path.name}")
                 return None
-
-            logger.info(
-                f"Cache válido cargado: {cache_path.name} "
-                f"(edad: {age.total_seconds() / 60:.1f}min)"
-            )
+            logger.info(f"Cache válido cargado: {cache_path.name}")
             metadata: Dict[str, Any] = cache_data["metadata"]
             return metadata
-
         except Exception as e:
             logger.warning(f"Error cargando cache: {str(e)}")
             return None
 
-    def clear(self, db_config: Optional[Dict[str, Any]] = None) -> int:
-        """Limpia archivos de cache.
+    # ------------------------------------------------------------------ inspeccionar y limpiar
 
-        Args:
-            db_config (Optional[Dict[str, Any]]): Si se proporciona, elimina
-                solo el cache de esa BD. Si es None, elimina todo el cache.
-                Default: None.
+    def list_entries(self) -> List[Dict[str, Any]]:
+        """Describe cada entrada de la caché.
+
+        Los archivos pickle de una versión anterior no se abren (podrían ejecutar
+        código): se listan como formato anterior, con la fecha del archivo.
 
         Returns:
-            int: Número de archivos eliminados.
-
-        Examples:
-            >>> cache = MetadataCache()
-            >>> # Limpiar cache específico
-            >>> config = {"type": "mysql", "host": "localhost", "name": "test"}
-            >>> cache.clear(config)
-            1
-            >>> # Limpiar todo el cache
-            >>> cache.clear()
-            5
+            Una entrada por archivo: ``path``, ``db`` (tipo, host, puerto, base y
+            usuario, o None), ``timestamp``, ``age_hours``, ``is_valid`` y ``size_bytes``.
         """
-        try:
-            deleted_count = 0
+        entries = []
+        for path in self._cache_files():
+            entry: Dict[str, Any] = {
+                "path": str(path),
+                "db": None,
+                "size_bytes": path.stat().st_size,
+                "is_valid": False,
+            }
+            try:
+                if path.suffix == ".pkl" and self.serialization != "pickle":
+                    timestamp = datetime.fromtimestamp(path.stat().st_mtime)
+                    entry["format"] = "pickle (versión anterior)"
+                else:
+                    data = self._read(path)
+                    timestamp = datetime.fromisoformat(data["timestamp"])
+                    entry["db"] = data.get("db_config")
+                    entry["is_valid"] = (
+                        data.get("format_version") == CACHE_FORMAT_VERSION
+                        and datetime.now() - timestamp < self.ttl
+                    )
+                    entry["format"] = path.suffix[1:]
+                entry["timestamp"] = timestamp.isoformat()
+                entry["age_hours"] = (datetime.now() - timestamp).total_seconds() / 3600
+            except Exception as e:
+                logger.debug(f"Entrada ilegible {path.name}: {e}")
+                entry["timestamp"] = None
+                entry["age_hours"] = None
+            entries.append(entry)
+        return entries
 
-            if db_config:
-                # Eliminar cache específico
-                cache_key = self._generate_cache_key(db_config)
-                cache_path = self._get_cache_path(cache_key)
+    def prune(self) -> int:
+        """Borra las entradas de este formato que vencieron o son de otra versión.
 
-                if cache_path.exists():
-                    cache_path.unlink()
-                    deleted_count = 1
-                    logger.info(f"Cache eliminado: {cache_path.name}")
-            else:
-                # Eliminar todos los caches
-                for cache_file in self.cache_dir.glob("*"):
-                    if cache_file.is_file():
-                        cache_file.unlink()
-                        deleted_count += 1
+        Returns:
+            int: Número de archivos borrados.
+        """
+        extension = ".pkl" if self.serialization == "pickle" else ".json"
+        deleted = 0
+        for entry in self.list_entries():
+            path = Path(entry["path"])
+            if path.suffix == extension and not entry["is_valid"]:
+                path.unlink(missing_ok=True)
+                deleted += 1
+        if deleted:
+            logger.info(f"{deleted} entrada(s) vencida(s) borrada(s) de la caché")
+        return deleted
 
-                logger.info(f"{deleted_count} archivo(s) de cache eliminados")
+    def clear(
+        self, db_config: Optional[Dict[str, Any]] = None, expired_only: bool = False
+    ) -> int:
+        """Borra entradas de la caché. Solo toca archivos de la caché.
 
-            return deleted_count
+        Args:
+            db_config: Si se da, borra solo la entrada de esa base.
+            expired_only: Si True, borra solo las entradas que ya no sirven (vencidas,
+                de otra versión o de un formato anterior).
 
-        except Exception as e:
-            logger.error(f"Error limpiando cache: {str(e)}")
+        Returns:
+            int: Número de archivos borrados.
+        """
+        if db_config is not None:
+            path = self._get_cache_path(self._generate_cache_key(db_config))
+            if path.exists():
+                path.unlink()
+                return 1
             return 0
 
+        deleted = 0
+        for entry in self.list_entries():
+            if expired_only and entry["is_valid"]:
+                continue
+            Path(entry["path"]).unlink(missing_ok=True)
+            deleted += 1
+        logger.info(f"{deleted} archivo(s) de cache eliminados")
+        return deleted
+
     def get_cache_info(self, db_config: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-        """Obtiene información del cache sin cargarlo.
-
-        Args:
-            db_config (Dict[str, Any]): Configuración de BD.
-
-        Returns:
-            Optional[Dict[str, Any]]: Información del cache (timestamp, edad,
-                tamaño) o None si no existe.
-
-        Examples:
-            >>> cache = MetadataCache()
-            >>> config = {"type": "postgresql", "host": "localhost", "name": "db"}
-            >>> info = cache.get_cache_info(config)
-            >>> if info:
-            ...     print(f"Edad: {info['age_hours']:.1f}h")
-        """
-        try:
-            cache_key = self._generate_cache_key(db_config)
-            cache_path = self._get_cache_path(cache_key)
-
-            if not cache_path.exists():
-                return None
-
-            # Leer timestamp sin cargar metadata completa
-            if self.serialization == "pickle":
-                # nosec B301 - Pickle usado solo para cache local controlado, no datos externos
-                with open(cache_path, "rb") as f:
-                    cache_data = pickle.load(f)  # nosec
-            else:
-                with open(cache_path, "r", encoding="utf-8") as f:
-                    cache_data = json.load(f)
-
-            cached_time = datetime.fromisoformat(cache_data["timestamp"])
-            age = datetime.now() - cached_time
-
-            return {
-                "path": str(cache_path),
-                "timestamp": cached_time.isoformat(),
-                "age_hours": age.total_seconds() / 3600,
-                "is_valid": age < self.ttl,
-                "size_bytes": cache_path.stat().st_size,
-                "serialization": self.serialization,
-            }
-
-        except Exception as e:
-            logger.warning(f"Error obteniendo info de cache: {str(e)}")
-            return None
+        """Información de la entrada de una base, o None si no existe."""
+        cache_path = self._get_cache_path(self._generate_cache_key(db_config))
+        for entry in self.list_entries():
+            if entry["path"] == str(cache_path) and entry["timestamp"] is not None:
+                return {
+                    "path": entry["path"],
+                    "timestamp": entry["timestamp"],
+                    "age_hours": entry["age_hours"],
+                    "is_valid": entry["is_valid"],
+                    "size_bytes": entry["size_bytes"],
+                    "serialization": self.serialization,
+                }
+        return None

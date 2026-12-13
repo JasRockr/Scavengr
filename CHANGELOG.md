@@ -22,6 +22,7 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - Prueba que mantiene alineada la documentación: falla si el README, `docs/guide/` o la página de inicio anuncian como limitación un hallazgo que el CHANGELOG ya da por corregido. Plantilla de PR con la lista de documentación a revisar.
 - `ExtractionResult.warnings`: lo que la extracción no pudo ver (ninguna tabla visible, ninguna PK visible, avisos del motor). `extract` muestra cada uno como `Aviso:` antes del resumen. Los escáneres exponen `get_visibility_warnings()`; el de SQL Server avisa de los valores por defecto ocultos por falta de `VIEW DEFINITION`.
 - `ExtractionResult.security_warnings` y `ExtractionResult.read_only_session`: los riesgos de seguridad de la conexión van aparte de los avisos de visibilidad, y el resultado dice si la sesión quedó en solo lectura. `extract` confirma la sesión de solo lectura con una línea y muestra los avisos de seguridad en un recuadro al final. Los conectores exponen `read_only` y `session_warnings`, y los escáneres `get_security_warnings()`.
+- Comando `scavengr cache`: `info` muestra dónde está la caché, cuánto ocupa y cada entrada (base, usuario, antigüedad, si sigue vigente); `clear` la borra con confirmación (`--yes` la omite) y `clear --expired` borra solo lo vencido. También muestran y borran la caché `.scavengr_cache/` que versiones anteriores dejaban en el directorio de trabajo. En la librería, `MetadataCache` gana `list_entries()`, `prune()` y `clear(expired_only=True)`, y `default_cache_dir()` da la carpeta.
 
 ### Changed
 
@@ -43,11 +44,13 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - `get_primary_keys()` de los tres escáneres devuelve `(schema, table, column, position)` en todos los motores. Antes eran 3 campos en PostgreSQL y SQL Server y 2, sin esquema, en MySQL.
 - `get_schema_info()` agrupa por `(schema, table)`: dos tablas con el mismo nombre en esquemas distintos ya no se mezclan. Cada FK es una entrada por restricción, con `columns` y `references_columns` en orden (antes, una por columna con `column` y `references_column`) (N14).
 - La versión del formato de la caché pasa a 3; las entradas anteriores se ignoran.
+- **Cambio de comportamiento:** la caché de `extract --cache` vive en la carpeta de caché del usuario (`%LOCALAPPDATA%\Scavengr\Cache`, `~/.cache/scavengr` o `~/Library/Caches/Scavengr`; `SCAVENGR_CACHE_DIR` la cambia) y no en `.scavengr_cache/` del directorio de trabajo. Se guarda en JSON, las entradas vencidas se borran solas al guardar otra y, en Linux y macOS, la carpeta y los archivos solo son legibles por el usuario. La versión del formato pasa a 4, así que las entradas anteriores se ignoran.
 
 ### Deprecated
 
 - Las claves `DB_PORT` y `DB_DRIVER` en el diccionario de configuración que recibe el conector. La configuración normalizada usa `port` y `driver`; las claves viejas siguen funcionando con un `DeprecationWarning`. Las variables de entorno `DB_PORT` y `DB_DRIVER` no cambian.
 - `scavengr.utils.provide_user_feedback`: la librería no escribe en la consola. Sigue funcionando con un `DeprecationWarning`.
+- `MetadataCache(serialization="pickle")`: cargar un pickle puede ejecutar código. Sigue funcionando con un `DeprecationWarning`; el formato por defecto es JSON.
 
 ### Removed
 
@@ -76,6 +79,7 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - En SQL Server, un usuario sin `VIEW DEFINITION` extraía sin los valores por defecto de las columnas y nada lo decía. Ahora `extract` avisa y nombra las columnas afectadas (N11).
 - La conexión no se abría en modo de solo lectura: con un usuario con permisos, una consulta que escribiera habría escrito. Ahora PostgreSQL (`set_session(readonly=True)`) y MySQL/MariaDB (`SET SESSION TRANSACTION READ ONLY`) rechazan cualquier escritura; si el servidor no acepta el modo, la extracción sigue y lo avisa. SQL Server no tiene sesión de solo lectura: `extract` avisa, en un recuadro de seguridad, si el usuario tiene permisos de escritura (N15).
 - `mypy scavengr` (modo estricto) termina sin errores, con o sin los drivers de base de datos instalados.
+- La clave de la caché no incluía el puerto ni el usuario: dos instancias en el mismo host, o un administrador y un usuario de solo lectura de la misma base, compartían la caché. Además se guardaba con pickle en el directorio de trabajo, las entradas vencidas no se borraban nunca y `MetadataCache.clear()` borraba cualquier archivo de la carpeta, no solo los suyos (M3).
 
 ## [0.0.4.post1] - 2025-11-20
 

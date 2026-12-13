@@ -98,10 +98,10 @@ Lee tablas, columnas, tipos, PK, FK e índices, y escribe un archivo DBML que se
 | --- | --- |
 | `-o`, `--output` | Archivo de salida. Sin esta opción usa `<OUTPUT_FILE_PREFIX>_extracted.dbml` |
 | `--env-file` | Archivo `.env` que quieres usar; con él no se leen los otros `.env` |
-| `--cache` | Guarda los metadatos en `.scavengr_cache/` y los reutiliza durante 24 horas |
+| `--cache` | Guarda los metadatos en la caché del usuario y los reutiliza durante 24 horas |
 | `--force-refresh` | Con `--cache`, descarta lo guardado y vuelve a leer la base |
 
-La caché se guarda con pickle en el directorio actual. Su clave sale del tipo de base, el host y el nombre, pero no del puerto ni del usuario: dos usuarios con permisos distintos sobre la misma base comparten la caché (M3).
+La caché vive en la carpeta de caché del usuario (`%LOCALAPPDATA%\Scavengr\Cache` en Windows, `~/.cache/scavengr` en Linux, `~/Library/Caches/Scavengr` en macOS; `SCAVENGR_CACHE_DIR` la cambia). Guarda en JSON solo la estructura de la base, nunca valores de las filas ni contraseñas, con una entrada por tipo, host, puerto, base y usuario. Lo vencido se borra solo; `scavengr cache info` muestra qué hay y `scavengr cache clear` lo borra.
 
 ### `validate`
 
