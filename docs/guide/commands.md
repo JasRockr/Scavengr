@@ -94,7 +94,7 @@ Salida:
 $ scavengr extract --env-file prod.env -o esquema.dbml
 Configuración cargada desde: prod.env
 Base de datos: postgresql en db.interna:5433
-DBML generado: esquema.dbml (7 tablas, 33 columnas, 6 relaciones, 1,823 bytes)
+DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 1,871 bytes)
 ```
 
 Con `--cache`, si los metadatos salen de la caché, el resumen termina en `desde la caché` y no hay conexión a la base. Si la contraseña es de prueba (`root`, `admin`, `password`, `123456` o vacía), sale un aviso antes de conectar.
@@ -109,7 +109,7 @@ Con `--cache`, si los metadatos salen de la caché, el resumen termina en `desde
 La caché se guarda con pickle en `.scavengr_cache/`, dentro del directorio actual, y vence a las 24 horas. Su clave sale del tipo de base, el host y el nombre de la base; no incluye el puerto ni el usuario, así que dos usuarios con permisos distintos sobre la misma base comparten la caché (hallazgo M3).
 
 !!! warning "Limitaciones conocidas"
-    En PostgreSQL, las llaves foráneas pueden salir sin esquema, repetidas o con el esquema equivocado (C2), y un usuario que no es dueño de las tablas no ve PK ni FK (C3). Los índices se asocian a la tabla por nombre, sin esquema (A2). Todo esto se corrige en la 0.0.5.
+    En PostgreSQL, un usuario que no es dueño de las tablas no ve las PK (C3). Los índices se asocian a la tabla por nombre, sin esquema (A2). Las dos cosas se corrigen en la 0.0.5.
 
 ## `validate`
 
@@ -132,7 +132,7 @@ Salida con advertencias (código 0):
 ```text
 $ scavengr validate -i esquema.dbml
 Aviso: Tabla 'ventas.items_hist' no tiene primary key definida
-DBML válido: esquema.dbml (7 tablas, 0 relaciones)
+DBML válido: esquema.dbml (7 tablas, 4 relaciones)
 1 advertencia encontrada (1 tabla sin PK)
 ```
 
@@ -144,7 +144,7 @@ Error: Relación referencia tabla origen inexistente: 'pedidos'
 Error: DBML inválido: roto.dbml (1 error)
 ```
 
-Las tablas sin PK y los patrones de cada motor son advertencias; el comando termina bien aunque las haya. Las relaciones que el DBML declara dentro de cada columna (`[ref: > …]`) todavía no se cuentan en el resumen (N12). No es una validación completa del formato DBML: puede aprobar archivos que el parser oficial rechaza (A4).
+Las tablas sin PK y los patrones de cada motor son advertencias; el comando termina bien aunque las haya. No es una validación completa del formato DBML: puede aprobar archivos que el parser oficial rechaza (A4).
 
 ## `dictionary`
 

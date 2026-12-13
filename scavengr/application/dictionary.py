@@ -21,7 +21,7 @@ import os
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
-from scavengr.core.entities import Column, DatabaseSchema, Table
+from scavengr.core.entities import Column, DatabaseSchema, Relationship, Table
 from scavengr.core.services import (
     DescriptionGeneratorService,
     ExampleGeneratorService,
@@ -225,11 +225,19 @@ class GenerateDictionary:
 
         entries = []
 
-        # Crear mapa de relaciones por tabla.columna
+        # Mapa tabla.columna -> relación de esa columna. En una FK compuesta, cada
+        # columna recibe la relación con su columna destino (la de su misma posición)
         relationships_map = {}
         for rel in schema.relationships:
-            key = f"{rel.from_table}.{rel.from_column}"
-            relationships_map[key] = rel
+            for column_name, ref_column in rel.column_pairs():
+                relationships_map[f"{rel.from_table}.{column_name}"] = Relationship(
+                    from_table=rel.from_table,
+                    from_column=column_name,
+                    to_table=rel.to_table,
+                    to_column=ref_column,
+                    relationship_type=rel.relationship_type,
+                    constraint_name=rel.constraint_name,
+                )
 
         # Procesar cada tabla
         for table in schema.tables:

@@ -73,6 +73,11 @@ def _needs_escaping(identifier: str) -> bool:
     return False
 
 
+def _is_composite(rel: Any) -> bool:
+    """True si la relación tiene más de una columna."""
+    return len(getattr(rel, "columns", None) or [rel.from_column]) > 1
+
+
 def _escape_identifier(identifier: str) -> str:
     """
     Escapar un identificador DBML si es necesario.
@@ -219,9 +224,13 @@ class DBMLFormatter:
             dbml_content.extend(self._format_table(table))
             dbml_content.append("")
 
-        # Formatear relaciones
-        # for rel in self.schema.relationships:
-        #     dbml_content.append(self._format_relationship(rel))
+        # Las FK de una columna van inline (ref: > ...); las compuestas, que DBML no
+        # admite inline, van como Ref de nivel superior con sus columnas en orden
+        composite = [rel for rel in self.schema.relationships if _is_composite(rel)]
+        for rel in composite:
+            dbml_content.append(self._format_relationship(rel))
+        if composite:
+            dbml_content.append("")
 
         return "\n".join(dbml_content)
 
@@ -268,7 +277,7 @@ class DBMLFormatter:
             # Foreign Key - Verificar si esta columna es una FK
             if col.name in table_fks:
                 ref_table, ref_column = table_fks[col.name]
-                attrs.append(f"ref: > {ref_table}.{ref_column}")
+                attrs.append(f"ref: > {ref_table}.{_escape_identifier(ref_column)}")
 
             # Default value
             if col.default:
@@ -394,25 +403,15 @@ class DBMLFormatter:
             Dict[str, tuple[Any, Any]]: Mapeo de columna_origen -> (tabla_destino, columna_destino)
         """
         fks = {}
-        table_name = table.name
         table_schema = table.schema if hasattr(table, "schema") else None
+        full_table_name = f"{table_schema}.{table.name}" if table_schema else table.name
 
-        # Construir nombre completo de tabla (schema.nombre o solo nombre)
-        full_table_name = f"{table_schema}.{table_name}" if table_schema else table_name
-
-        # Buscar relaciones en el schema
+        # Solo las FK de una columna que salen de esta misma tabla: se compara el nombre
+        # completo (schema.tabla), nunca solo el de la tabla
         if self.schema and hasattr(self.schema, "relationships"):
             for rel in self.schema.relationships:
-                # Comparar con nombre completo o solo nombre
-                rel_from_table = rel.from_table
-
-                # Comparar si coincide (ya sea con schema o sin)
-                if rel_from_table == full_table_name or rel_from_table.endswith(
-                    f".{table_name}"
-                ):
-                    # Usar el nombre completo de la tabla destino si está disponible
-                    to_table = rel.to_table
-                    fks[rel.from_column] = (to_table, rel.to_column)
+                if rel.from_table == full_table_name and not _is_composite(rel):
+                    fks[rel.from_column] = (rel.to_table, rel.to_column)
 
         return fks
 
@@ -449,9 +448,16 @@ class DBMLFormatter:
         Returns:
             str: Línea DBML de la relación
         """
-        # Determinar el tipo de relación (>, <, -, <>, etc.)
         rel_type = getattr(rel, "relationship_type", ">")
-        return f"Ref: {rel.from_table}.{rel.from_column} {rel_type} {rel.to_table}.{rel.to_column}"
+        columns = getattr(rel, "columns", None) or [rel.from_column]
+        ref_columns = getattr(rel, "ref_columns", None) or [rel.to_column]
+        if len(columns) == 1:
+            source = f"{rel.from_table}.{_escape_identifier(columns[0])}"
+            target = f"{rel.to_table}.{_escape_identifier(ref_columns[0])}"
+        else:
+            source = f"{rel.from_table}.({', '.join(_escape_identifier(c) for c in columns)})"
+            target = f"{rel.to_table}.({', '.join(_escape_identifier(c) for c in ref_columns)})"
+        return f"Ref: {source} {rel_type} {target}"
 
     def save_to_file(self, output_path: str) -> None:
         """

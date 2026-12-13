@@ -21,7 +21,7 @@ import os
 import re
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from scavengr.core.entities import Column, DatabaseSchema, Index, Relationship, Table
 from scavengr.infrastructure.cache import MetadataCache
@@ -353,50 +353,48 @@ class ExtractMetadata:
             for table_info in tables_dict.values()
         ]
 
-        # Crear entidades Relationship
-        # fk_data tiene: [0]constraint_name, [1]table_name, [2]column_name,
-        #                [3]referenced_table, [4]referenced_column
-        # Incluir el schema completo en las referencias para DBML
-        relationships = []
+        # Crear entidades Relationship: una por restricción, con sus columnas en orden.
+        # Cada fila es (constraint, schema, table, column, ref_schema, ref_table,
+        # ref_column, position); las tablas se identifican por (schema, table).
+        grouped: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
         for fk_data in raw_metadata["foreign_keys"]:
-            from_table_name = fk_data[1]
-            to_table_name = fk_data[3]
-            from_column_name = fk_data[2]
-            to_column_name = fk_data[4]
+            constraint, schema_name, table_name, column_name = fk_data[:4]
+            ref_schema, ref_table, ref_column, position = fk_data[4:8]
+            fk_key = (schema_name, table_name, constraint)
+            fk = grouped.setdefault(
+                fk_key,
+                {"to_table": f"{ref_schema}.{ref_table}", "pairs": []},
+            )
+            fk["pairs"].append((position, column_name, ref_column))
 
-            # Buscar el full_table_name con schema para from_table
-            from_table_full = from_table_name
-            for key in tables_dict.keys():
-                if key.endswith(f".{from_table_name}"):
-                    from_table_full = key
-                    break
+        relationships = []
+        for (schema_name, table_name, constraint), fk in grouped.items():
+            pairs = sorted(fk["pairs"], key=lambda pair: pair[0])
+            columns = [pair[1] for pair in pairs]
+            ref_columns = [pair[2] for pair in pairs]
+            from_table_full = f"{schema_name}.{table_name}"
+            to_table_full = fk["to_table"]
 
-            # Buscar el full_table_name con schema para to_table
-            to_table_full = to_table_name
-            for key in tables_dict.keys():
-                if key.endswith(f".{to_table_name}"):
-                    to_table_full = key
-                    break
-
-            # FILTRO: Evitar autorreferencias al mismo endpoint exacto (causa "Two endpoints are the same" en dbdiagram.io)
-            # Solo filtrar cuando TABLA y COLUMNA son EXACTAMENTE iguales: tabla.columna [ref: > tabla.columna]
-            # NOTA: Relaciones jerárquicas válidas (ej. padre_id -> id, vice_departamento -> departamento) se mantienen
-            if (
-                from_table_full == to_table_full
-                and from_column_name.lower() == to_column_name.lower()
-            ):
+            # Una FK de una columna hacia sí misma ("Two endpoints are the same" en
+            # DBML) no se puede escribir. Las jerárquicas (padre_id -> id) sí se mantienen.
+            if from_table_full == to_table_full and [c.lower() for c in columns] == [
+                c.lower() for c in ref_columns
+            ]:
                 logger.warning(
-                    f"Autorreferencia al mismo endpoint exacto ignorada (DBML incompatible): "
-                    f"{from_table_full}.{from_column_name} -> {to_table_full}.{to_column_name}"
+                    f"FK {constraint} omitida: apunta a sus propias columnas "
+                    f"({from_table_full}.{', '.join(columns)}) y DBML no la admite"
                 )
                 continue
 
             relationships.append(
                 Relationship(
                     from_table=from_table_full,
-                    from_column=from_column_name,
+                    from_column=columns[0],
                     to_table=to_table_full,
-                    to_column=to_column_name,
+                    to_column=ref_columns[0],
+                    columns=columns,
+                    ref_columns=ref_columns,
+                    constraint_name=constraint,
                 )
             )
 

@@ -15,8 +15,8 @@ Documentación completa, con la referencia de la API: [scavengr.jsonrivera.dev/d
 
 Scavengr está en alfa. En octubre de 2026 hice una [auditoría técnica](docs/auditoria-tecnica/README.md) con un laboratorio de bases reales y encontré fallos que dan resultados incorrectos sin avisar. Los estoy corrigiendo en la versión 0.0.5. Hasta entonces, ten en cuenta estas limitaciones:
 
-- **Llaves foráneas en PostgreSQL:** pueden salir sin esquema, repetidas o con el esquema equivocado, y las compuestas se multiplican (C2).
-- **Usuario de solo lectura en PostgreSQL:** no ve ninguna PK ni FK y la extracción igual termina en éxito (C3).
+- **Usuario de solo lectura en PostgreSQL:** no ve las PK y la extracción igual termina en éxito (C3). Las FK sí las ve.
+- **Índices:** se asocian a la tabla por su nombre, sin esquema (A2), y los índices por expresión de PostgreSQL salen vacíos (A3). Por eso el parser oficial de DBML rechaza el archivo cuando hay un índice por expresión o dos tablas con el mismo nombre en esquemas distintos; en el laboratorio, el de PostgreSQL y el de SQL Server.
 - **Columnas entre comillas:** `dictionary` y `report` pierden las columnas camelCase que el mismo DBML escribe entre comillas (C4).
 - **`validate`:** aprueba archivos que el parser oficial de DBML rechaza (A4).
 - **Clasificación de sensibilidad:** detecta pocas columnas con datos personales y marca algunas que no lo son (C5).
@@ -81,11 +81,11 @@ Cada comando dice qué hizo en una línea y termina con código 0 si salió bien
 $ scavengr extract -o esquema.dbml
 Configuración cargada desde: .env
 Base de datos: postgresql en localhost:5432
-DBML generado: esquema.dbml (7 tablas, 33 columnas, 6 relaciones, 1,823 bytes)
+DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 1,871 bytes)
 
 $ scavengr validate -i esquema.dbml
 Aviso: Tabla 'ventas.items_hist' no tiene primary key definida
-DBML válido: esquema.dbml (7 tablas, 0 relaciones)
+DBML válido: esquema.dbml (7 tablas, 4 relaciones)
 1 advertencia encontrada (1 tabla sin PK)
 ```
 

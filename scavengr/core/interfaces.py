@@ -60,11 +60,13 @@ class IMetadataScanner(ABC):
         pass
 
     @abstractmethod
-    def get_foreign_keys(self) -> List[Tuple[str, str, str, str]]:
+    def get_foreign_keys(self) -> List[Tuple[Any, ...]]:
         """Obtiene información de claves foráneas.
 
         Returns:
-            List[Tuple]: Lista de tuplas con (table, column, ref_table, ref_column).
+            List[Tuple]: Una fila por columna de cada FK: (constraint, schema, table,
+            column, ref_schema, ref_table, ref_column, position). Las compuestas tienen
+            una fila por columna, ordenadas por ``position``.
         """
         pass
 

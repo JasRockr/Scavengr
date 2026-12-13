@@ -39,6 +39,11 @@ from typing import Any, Dict, Optional
 
 logger = logging.getLogger(__name__)
 
+# Versión de la forma de los metadatos guardados (las tuplas de cada consulta). Una
+# entrada con otra versión no se usa: la versión 2 trae las FK como (constraint, schema,
+# table, column, ref_schema, ref_table, ref_column, position).
+CACHE_FORMAT_VERSION = 2
+
 
 class MetadataCache:
     """Gestiona el caching de metadatos de bases de datos.
@@ -177,6 +182,7 @@ class MetadataCache:
 
             # Agregar timestamp al metadata
             cache_data = {
+                "format_version": CACHE_FORMAT_VERSION,
                 "timestamp": datetime.now().isoformat(),
                 "db_config": {
                     "type": db_config.get("type"),
@@ -256,6 +262,12 @@ class MetadataCache:
             else:  # json
                 with open(cache_path, "r", encoding="utf-8") as f:
                     cache_data = json.load(f)
+
+            if cache_data.get("format_version") != CACHE_FORMAT_VERSION:
+                logger.info(
+                    f"Cache de otra versión de Scavengr ignorado: {cache_path.name}"
+                )
+                return None
 
             # Verificar timestamp y TTL
             cached_time = datetime.fromisoformat(cache_data["timestamp"])

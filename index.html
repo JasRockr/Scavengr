@@ -500,11 +500,11 @@
             <div class="features-grid">
                 <div class="feature-card">
                     <h3>Limitaciones conocidas</h3>
-                    <p>Se ignoran el puerto y el driver configurados; en PostgreSQL, las llaves foráneas pueden salir mal y un usuario de solo lectura no ve PK ni FK; las columnas camelCase se pierden entre pasos; y la clasificación de sensibilidad detecta pocas columnas personales.</p>
+                    <p>En PostgreSQL, un usuario de solo lectura no ve las PK; los índices se asocian a la tabla por su nombre, sin esquema, y los de expresión salen vacíos; <code>validate</code> aprueba DBML que el parser oficial rechaza; las columnas camelCase se pierden entre pasos; y la clasificación de sensibilidad detecta pocas columnas personales.</p>
                 </div>
                 <div class="feature-card">
                     <h3>Cómo lo estoy probando</h3>
-                    <p>Cada arreglo lleva una prueba contra un laboratorio con PostgreSQL, MariaDB y SQL Server reales, y el DBML se valida con el parser oficial. El CI corre en Python 3.11 a 3.14.</p>
+                    <p>Cada arreglo lleva una prueba contra un laboratorio con PostgreSQL, MariaDB y SQL Server reales, y el DBML se valida con el parser oficial. El CI corre en Python 3.11 a 3.14 sobre Linux, Windows y macOS.</p>
                 </div>
                 <div class="feature-card">
                     <h3>Más detalle</h3>

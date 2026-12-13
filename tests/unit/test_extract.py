@@ -307,7 +307,7 @@ class TestExtractMetadata:
                 ("public", "posts", "user_id", "integer", None, None, "NO", None),
             ]
             mock_scanner.get_foreign_keys.return_value = [
-                ("fk_posts_user", "posts", "user_id", "users", "id"),
+                ("fk_posts_user", "public", "posts", "user_id", "public", "users", "id", 1),
             ]
             mock_scanner.get_primary_keys.return_value = [
                 ("public", "users", "id"),
@@ -357,7 +357,7 @@ class TestExtractMetadata:
             ]
             # Autorreferencia inválida: departments.id -> departments.id (mismo endpoint exacto)
             mock_scanner.get_foreign_keys.return_value = [
-                ("fk_self_ref", "departments", "id", "departments", "id"),
+                ("fk_self_ref", "public", "departments", "id", "public", "departments", "id", 1),
             ]
             mock_scanner.get_primary_keys.return_value = [
                 ("public", "departments", "id"),
