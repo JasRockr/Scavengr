@@ -38,7 +38,11 @@ def _odbc_value(value: str) -> str:
 
 
 def _odbc_driver() -> str:
-    import pyodbc
+    try:
+        import pyodbc
+    except ImportError as e:
+        # pyodbc instalado sin la librería del sistema (libodbc.so.2 en Linux)
+        _lab_unavailable(f"falta el driver de mssql: {e}")
 
     configured = os.environ.get("SCAVENGR_LAB_ODBC_DRIVER")
     if configured:
