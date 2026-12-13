@@ -69,12 +69,14 @@ def sample_schema():
     idx_email = Index(
         name="idx_email",
         table="usuarios",
+        schema="public",
         columns=["email"],
         unique=True,
     )
     idx_total = Index(
         name="idx_total",
         table="pedidos",
+        schema="public",
         columns=["total"],
         unique=False,
     )
@@ -361,6 +363,7 @@ class TestDBMLFormatterIndexHandling:
         idx = Index(
             name="idx_test",
             table="users",
+            schema="public",
             columns=["email", "BTREE"],  # MySQL pone tipo en columns
             unique=False,
         )
@@ -383,6 +386,7 @@ class TestDBMLFormatterIndexHandling:
         idx = Index(
             name="PRIMARY",
             table="users",
+            schema="public",
             columns=["BTREE"],  # Solo tiene tipo, sin columnas
             unique=True,
         )
