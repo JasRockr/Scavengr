@@ -19,7 +19,7 @@ Version: 0.0.1
 import logging
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -47,6 +47,8 @@ class ExtractionResult:
         file_size (int): Tamaño del archivo generado en bytes.
         error_message (Optional[str]): Mensaje de error si la extracción falló.
         from_cache (bool): Si los metadatos salieron de la caché y no de la base.
+        warnings (List[str]): Información que no se pudo ver (permisos, tablas sin
+            PK visible…). Vacía si la extracción vio todo lo esperado.
     """
 
     success: bool
@@ -58,6 +60,7 @@ class ExtractionResult:
     file_size: int = 0
     error_message: Optional[str] = None
     from_cache: bool = False
+    warnings: List[str] = field(default_factory=list)
 
 
 class ExtractMetadata:
@@ -198,7 +201,10 @@ class ExtractMetadata:
                 indexes_count=len(schema.indexes),
                 file_size=file_size,
                 from_cache=from_cache,
+                warnings=self._visibility_warnings(raw_metadata, schema),
             )
+            for warning in result.warnings:
+                logger.debug(f"Aviso de visibilidad: {warning}")
 
             logger.info(
                 f"Extracción completada: "
@@ -268,13 +274,50 @@ class ExtractMetadata:
             f"{len(indexes_data)} índices"
         )
 
+        # Lo que el usuario no puede ver; se guarda con los metadatos para que también
+        # se avise cuando salen de la caché
+        visibility_warnings = list(self.scanner.get_visibility_warnings())
+
         return {
             "tables": tables_data,
             "columns": columns_data,
             "foreign_keys": foreign_keys_data,
             "primary_keys": primary_keys_data,
             "indexes": indexes_data,
+            "visibility_warnings": visibility_warnings,
         }
+
+    def _visibility_warnings(
+        self, raw_metadata: Dict[str, Any], schema: DatabaseSchema
+    ) -> List[str]:
+        """Avisos de visibilidad incompleta: nunca un éxito silencioso con datos a medias.
+
+        Args:
+            raw_metadata: Metadatos crudos (con los avisos del escáner).
+            schema: Esquema ya normalizado.
+
+        Returns:
+            List[str]: Avisos para ``ExtractionResult.warnings``.
+        """
+        warnings: List[str] = []
+        if not schema.tables:
+            warnings.append(
+                "No se encontró ninguna tabla: la base está vacía o el usuario no "
+                "tiene permiso para ver sus tablas."
+            )
+        elif not raw_metadata.get("primary_keys"):
+            n = len(schema.tables)
+            sujeto = (
+                "La tabla no tiene"
+                if n == 1
+                else f"Ninguna de las {n} tablas tiene"
+            )
+            warnings.append(
+                f"{sujeto} llave primaria visible: puede que el usuario no tenga "
+                "permiso para ver las restricciones o que la base no las defina."
+            )
+        warnings.extend(raw_metadata.get("visibility_warnings", []))
+        return warnings
 
     def _normalize_to_domain_entities(
         self, raw_metadata: Dict[str, Any]
@@ -316,30 +359,13 @@ class ExtractMetadata:
 
             tables_dict[col_full_table_name]["columns"].append(column)
 
-        # Marcar primary keys
-        # NOTA: Los scanners retornan formatos diferentes:
-        # - MSSQL/MySQL: 2 campos [table_name, column_name]
-        # - PostgreSQL: 3 campos [schema_name, table_name, column_name]
+        # Marcar primary keys: (schema, table, column, position). La tabla se busca por
+        # (schema, table), nunca solo por su nombre
         for pk_data in raw_metadata["primary_keys"]:
-            full_table_name: Optional[str] = None
-            if len(pk_data) == 2:
-                # MSSQL/MySQL format - buscar tabla en cualquier schema
-                table_name = pk_data[0]
-                column_name = pk_data[1]
-                # Buscar la tabla en tables_dict
-                for key in tables_dict.keys():
-                    if key.endswith(f".{table_name}"):
-                        full_table_name = key
-                        break
-            else:
-                # PostgreSQL format
-                schema_name = pk_data[0]
-                table_name = pk_data[1]
-                column_name = pk_data[2]
-                full_table_name = f"{schema_name}.{table_name}"
-
-            if full_table_name and full_table_name in tables_dict:
-                for col in tables_dict[full_table_name]["columns"]:
+            schema_name, table_name, column_name = pk_data[:3]
+            table_info = tables_dict.get(f"{schema_name}.{table_name}")
+            if table_info:
+                for col in table_info["columns"]:
                     if col.name == column_name:
                         col.is_pk = True
 

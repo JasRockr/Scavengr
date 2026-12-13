@@ -97,7 +97,19 @@ Base de datos: postgresql en db.interna:5433
 DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 1,871 bytes)
 ```
 
-Con `--cache`, si los metadatos salen de la caché, el resumen termina en `desde la caché` y no hay conexión a la base. Si la contraseña es de prueba (`root`, `admin`, `password`, `123456` o vacía), sale un aviso antes de conectar.
+Con `--cache`, si los metadatos salen de la caché, el resumen termina en `desde la caché` y no hay conexión a la base.
+
+Si el usuario no puede ver parte de la base, `extract` igual genera el DBML, pero lo avisa antes del resumen en lugar de terminar en un éxito silencioso. Por ejemplo, en SQL Server con un usuario sin el permiso `VIEW DEFINITION`:
+
+```text
+$ scavengr extract --env-file lector.env -o esquema.dbml
+Configuración cargada desde: lector.env
+Base de datos: mssql en localhost:14333
+Aviso: No se ven los valores por defecto de 2 columnas (dbo.clientes.saldo, ventas.pedidos.estado): falta el permiso VIEW DEFINITION. El DBML sale sin esos default.
+DBML generado: esquema.dbml (6 tablas, 21 columnas, 4 relaciones, 1,823 bytes)
+```
+
+También avisa si no ve ninguna tabla o si ninguna tabla tiene llave primaria visible. Si la contraseña es de prueba (`root`, `admin`, `password`, `123456` o vacía), sale un aviso antes de conectar.
 
 | Mensaje | Qué pasó |
 | --- | --- |
@@ -109,7 +121,7 @@ Con `--cache`, si los metadatos salen de la caché, el resumen termina en `desde
 La caché se guarda con pickle en `.scavengr_cache/`, dentro del directorio actual, y vence a las 24 horas. Su clave sale del tipo de base, el host y el nombre de la base; no incluye el puerto ni el usuario, así que dos usuarios con permisos distintos sobre la misma base comparten la caché (hallazgo M3).
 
 !!! warning "Limitaciones conocidas"
-    En PostgreSQL, un usuario que no es dueño de las tablas no ve las PK (C3). Los índices se asocian a la tabla por nombre, sin esquema (A2). Las dos cosas se corrigen en la 0.0.5.
+    Los índices se asocian a la tabla por nombre, sin esquema (A2), y en PostgreSQL los índices por expresión salen vacíos (A3). Las dos cosas se corrigen en la 0.0.5.
 
 ## `validate`
 

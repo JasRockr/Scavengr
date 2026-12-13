@@ -96,22 +96,38 @@ class MetadataScanner(ABC):
             self.cursor.close()
             self.cursor = None
 
+    def get_visibility_warnings(self) -> List[str]:
+        """
+        Avisos sobre información que el usuario no puede ver en la base.
+
+        Cada motor puede detectar sus propios casos (por ejemplo, permisos que ocultan
+        definiciones). La extracción los incluye en ``ExtractionResult.warnings``.
+
+        Returns:
+            List[str]: Avisos; vacía si no se detecta nada oculto.
+        """
+        return []
+
     def get_schema_info(self) -> Dict[str, Any]:
         """
         Obtener información completa del esquema de la base de datos.
 
+        Las tablas se identifican por ``(schema, table)``: dos tablas con el mismo
+        nombre en esquemas distintos son entradas distintas.
+
         Returns:
-            Dict[str, Any]: Diccionario con toda la información del esquema
+            Dict[str, Any]: ``{"tables": [...]}``, una entrada por tabla con su
+            esquema, columnas, PK (en orden), FK (una por restricción) e índices.
         """
         columns = self.get_columns()
         primary_keys = self.get_primary_keys()
         foreign_keys = self.get_foreign_keys()
         indexes = self.get_indexes()
 
-        # Construir estructura de datos organizada por tablas
-        tables = {}
+        tables: Dict[Tuple[str, str], Dict[str, Any]] = {}
 
-        # Procesar columnas
+        # Columnas: (schema, table, column, data_type, max_length, precision,
+        # is_nullable, default)
         for column in columns:
             (
                 schema,
@@ -122,19 +138,19 @@ class MetadataScanner(ABC):
                 precision,
                 is_nullable,
                 default,
-            ) = column
-
-            if table not in tables:
-                tables[table] = {
+            ) = column[:8]
+            entry = tables.setdefault(
+                (schema, table),
+                {
                     "schema": schema,
                     "table": table,
                     "columns": [],
                     "primary_key": [],
                     "foreign_keys": [],
                     "indexes": [],
-                }
-
-            tables[table]["columns"].append(
+                },
+            )
+            entry["columns"].append(
                 {
                     "name": column_name,
                     "data_type": dtype,
@@ -145,33 +161,39 @@ class MetadataScanner(ABC):
                 }
             )
 
-        # Procesar claves primarias
-        for pk_info in primary_keys:
-            if len(pk_info) >= 2:
-                table, column = pk_info[:2]
-                if table in tables:
-                    tables[table]["primary_key"].append(column)
+        # PK: (schema, table, column, position)
+        for schema, table, column_name, _position in sorted(
+            (tuple(pk[:4]) for pk in primary_keys), key=lambda pk: (pk[0], pk[1], pk[3])
+        ):
+            if (schema, table) in tables:
+                tables[(schema, table)]["primary_key"].append(column_name)
 
-        # Procesar claves foráneas: una fila por columna, (constraint, schema, table,
-        # column, ref_schema, ref_table, ref_column, position)
-        for fk_info in foreign_keys:
-            fk_name, schema, table, column, ref_schema, ref_table, ref_column = fk_info[:7]
-            if table in tables and tables[table]["schema"] == schema:
-                tables[table]["foreign_keys"].append(
-                    {
-                        "name": fk_name,
-                        "column": column,
-                        "references_table": f"{ref_schema}.{ref_table}",
-                        "references_column": ref_column,
-                    }
-                )
+        # FK, una por restricción: (constraint, schema, table, column, ref_schema,
+        # ref_table, ref_column, position)
+        grouped: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
+        for fk in sorted(foreign_keys, key=lambda fk: (fk[1], fk[2], fk[0], fk[7])):
+            name, schema, table, column_name, ref_schema, ref_table, ref_column = fk[:7]
+            if (schema, table) not in tables:
+                continue
+            constraint = grouped.get((schema, table, name))
+            if constraint is None:
+                constraint = {
+                    "name": name,
+                    "columns": [],
+                    "references_table": f"{ref_schema}.{ref_table}",
+                    "references_columns": [],
+                }
+                grouped[(schema, table, name)] = constraint
+                tables[(schema, table)]["foreign_keys"].append(constraint)
+            constraint["columns"].append(column_name)
+            constraint["references_columns"].append(ref_column)
 
         # Procesar índices
         for idx_info in indexes:
             if len(idx_info) >= 3:
                 # Adaptamos el formato según el motor de base de datos
-                table = idx_info[1] if len(idx_info) > 1 else None
-                if table and table in tables:
+                key = (idx_info[0], idx_info[1])
+                if key in tables:
                     index_name = idx_info[2]
                     index_data = {"name": index_name}
 
@@ -188,7 +210,7 @@ class MetadataScanner(ABC):
                             if len(idx_info) > 5:
                                 index_data["type"] = idx_info[5]
 
-                    tables[table]["indexes"].append(index_data)
+                    tables[key]["indexes"].append(index_data)
 
         # Construir resultado final
         schema_info = {"tables": [info for info in tables.values()]}

@@ -40,9 +40,10 @@ from typing import Any, Dict, Optional
 logger = logging.getLogger(__name__)
 
 # Versión de la forma de los metadatos guardados (las tuplas de cada consulta). Una
-# entrada con otra versión no se usa: la versión 2 trae las FK como (constraint, schema,
-# table, column, ref_schema, ref_table, ref_column, position).
-CACHE_FORMAT_VERSION = 2
+# entrada con otra versión no se usa. Versión 2: FK como (constraint, schema, table,
+# column, ref_schema, ref_table, ref_column, position). Versión 3: PK como (schema,
+# table, column, position) y avisos de visibilidad del escáner.
+CACHE_FORMAT_VERSION = 3
 
 
 class MetadataCache:
