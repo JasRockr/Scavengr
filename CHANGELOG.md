@@ -20,6 +20,7 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - `scavengr.cli.main` acepta la lista de argumentos (`main(["validate", "-i", "x.dbml"])`), útil para probar la CLI sin un proceso aparte.
 - `Relationship` trae `columns`, `ref_columns` y `constraint_name`: una FK compuesta es una sola relación con sus columnas en orden. `from_column` y `to_column` siguen existiendo y son la primera columna de cada lado.
 - Prueba que mantiene alineada la documentación: falla si el README, `docs/guide/` o la página de inicio anuncian como limitación un hallazgo que el CHANGELOG ya da por corregido. Plantilla de PR con la lista de documentación a revisar.
+- `ExtractionResult.warnings`: lo que la extracción no pudo ver (ninguna tabla visible, ninguna PK visible, avisos del motor). `extract` muestra cada uno como `Aviso:` antes del resumen. Los escáneres exponen `get_visibility_warnings()`; el de SQL Server avisa de los valores por defecto ocultos por falta de `VIEW DEFINITION`.
 
 ### Changed
 
@@ -38,6 +39,9 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - `get_foreign_keys()` de los tres escáneres devuelve una fila por columna de cada FK con la misma forma en todos los motores: `(constraint, schema, table, column, ref_schema, ref_table, ref_column, position)`. Antes eran 5 campos sin esquema (7 y en otro orden en SQL Server).
 - En el DBML, las FK de una columna siguen dentro de la columna (`[ref: > ...]`) y las compuestas van como `Ref: s.t.(a, b) > s.u.(a, b)`, en lugar de una `ref:` por columna.
 - La caché guarda la versión del formato de los metadatos; las entradas creadas por versiones anteriores se ignoran y se vuelve a leer la base.
+- `get_primary_keys()` de los tres escáneres devuelve `(schema, table, column, position)` en todos los motores. Antes eran 3 campos en PostgreSQL y SQL Server y 2, sin esquema, en MySQL.
+- `get_schema_info()` agrupa por `(schema, table)`: dos tablas con el mismo nombre en esquemas distintos ya no se mezclan. Cada FK es una entrada por restricción, con `columns` y `references_columns` en orden (antes, una por columna con `column` y `references_column`) (N14).
+- La versión del formato de la caché pasa a 3; las entradas anteriores se ignoran.
 
 ### Deprecated
 
@@ -67,6 +71,8 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - En SQL Server, `extract` leía la fila de FK con los campos corridos: el nombre de la restricción quedaba como tabla y el esquema como columna (N1).
 - `validate` y `report` contaban 0 relaciones en un DBML con FK dentro de las columnas (`[ref: > ...]`); solo contaban las líneas `Ref:` (N12).
 - `dictionary` asignaba a cada columna de una FK compuesta la primera columna de destino; ahora cada una recibe la suya, y `validate` revisa todas las columnas de la FK.
+- Con un usuario de solo lectura, PostgreSQL no mostraba ninguna PK (`information_schema` oculta las restricciones de las tablas de otro dueño) y la extracción terminaba en éxito. Ahora las PK salen de `pg_constraint` y el usuario `lector` del laboratorio ve las mismas 5 PK que el dueño; si no se ve ninguna, `extract` lo avisa. En MySQL, la PK se asociaba a la tabla solo por su nombre (C3).
+- En SQL Server, un usuario sin `VIEW DEFINITION` extraía sin los valores por defecto de las columnas y nada lo decía. Ahora `extract` avisa y nombra las columnas afectadas (N11).
 
 ## [0.0.4.post1] - 2025-11-20
 

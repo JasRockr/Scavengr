@@ -15,7 +15,6 @@ Documentación completa, con la referencia de la API: [scavengr.jsonrivera.dev/d
 
 Scavengr está en alfa. En octubre de 2026 hice una [auditoría técnica](docs/auditoria-tecnica/README.md) con un laboratorio de bases reales y encontré fallos que dan resultados incorrectos sin avisar. Los estoy corrigiendo en la versión 0.0.5. Hasta entonces, ten en cuenta estas limitaciones:
 
-- **Usuario de solo lectura en PostgreSQL:** no ve las PK y la extracción igual termina en éxito (C3). Las FK sí las ve.
 - **Índices:** se asocian a la tabla por su nombre, sin esquema (A2), y los índices por expresión de PostgreSQL salen vacíos (A3). Por eso el parser oficial de DBML rechaza el archivo cuando hay un índice por expresión o dos tablas con el mismo nombre en esquemas distintos; en el laboratorio, el de PostgreSQL y el de SQL Server.
 - **Columnas entre comillas:** `dictionary` y `report` pierden las columnas camelCase que el mismo DBML escribe entre comillas (C4).
 - **`validate`:** aprueba archivos que el parser oficial de DBML rechaza (A4).
@@ -130,7 +129,7 @@ Crea el archivo `.env` con la plantilla. Si ya existe, pregunta antes de sobresc
 
 Scavengr solo ejecuta consultas de lectura sobre el catálogo del motor, pero no abre la sesión en modo de solo lectura. Usa un usuario sin permisos de escritura.
 
-En PostgreSQL, `information_schema` le oculta las restricciones al usuario que no es dueño de las tablas. Con un usuario que solo tiene `SELECT`, la extracción sale sin PK ni FK (C3). Mientras se corrige, la extracción solo es completa con el dueño de las tablas.
+Un usuario con solo `SELECT` ve las mismas tablas, PK y FK que el dueño: en PostgreSQL se leen del catálogo (`pg_constraint`), que no las oculta. Si algo no se puede ver, `extract` lo dice con un aviso; por ejemplo, en SQL Server, sin el permiso `VIEW DEFINITION` no se ven los valores por defecto de las columnas.
 
 ## Desarrollo
 

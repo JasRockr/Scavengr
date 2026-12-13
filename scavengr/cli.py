@@ -271,6 +271,10 @@ class ScavengrCLI:
         if not result.success:
             return self._fail(result.error_message or "La extracción falló")
 
+        # Lo que no se pudo ver se dice siempre, antes del resumen (C3, N11)
+        for warning in result.warnings:
+            self.console.warning(warning)
+
         origen = ", desde la caché" if result.from_cache else ""
         self.console.success(
             f"DBML generado: {result.output_path} "

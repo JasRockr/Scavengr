@@ -85,20 +85,52 @@ class MSSQLScanner(MetadataScanner):
         """
         return self._execute_query(query)
 
+    def get_visibility_warnings(self) -> List[str]:
+        """
+        Avisa de lo que el usuario no puede ver en SQL Server.
+
+        Sin el permiso ``VIEW DEFINITION``, ``OBJECT_DEFINITION`` devuelve NULL y el
+        ``default`` de la columna se pierde, aunque ``sys.columns`` siga indicando que
+        lo tiene (N11).
+
+        Returns:
+            List[str]: Un aviso por cada tipo de información oculta.
+        """
+        query = """
+        SELECT s.name, t.name, c.name
+        FROM sys.columns c WITH (NOLOCK)
+        JOIN sys.tables t WITH (NOLOCK) ON c.object_id = t.object_id
+        JOIN sys.schemas s WITH (NOLOCK) ON t.schema_id = s.schema_id
+        WHERE c.default_object_id <> 0
+          AND OBJECT_DEFINITION(c.default_object_id) IS NULL
+          AND s.name NOT IN ('sys', 'INFORMATION_SCHEMA')
+        ORDER BY s.name, t.name, c.column_id
+        """
+        hidden = [f"{row[0]}.{row[1]}.{row[2]}" for row in self._execute_query(query)]
+        if not hidden:
+            return []
+        shown = ", ".join(hidden[:10]) + (f" y {len(hidden) - 10} más" if len(hidden) > 10 else "")
+        noun = "columna" if len(hidden) == 1 else "columnas"
+        return [
+            f"No se ven los valores por defecto de {len(hidden)} {noun} ({shown}): "
+            "falta el permiso VIEW DEFINITION. El DBML sale sin esos default."
+        ]
+
     def get_primary_keys(self) -> List[Tuple[Any, ...]]:
         """
         Obtener información de claves primarias en SQL Server.
 
-        Optimización: Usa NOLOCK hints para lecturas no bloqueantes y filtra esquemas del sistema.
-
         Returns:
-            List[Tuple[Any, ...]]: Lista de claves primarias
+            List[Tuple[Any, ...]]: Una fila por columna de cada PK:
+            (schema, table, column, position), con las columnas en el orden de la
+            restricción.
         """
         query = """
         SELECT
             s.name AS schema_name,
             t.name AS table_name,
-            c.name AS column_name
+            c.name AS column_name,
+            ic.key_ordinal AS position
         FROM
             sys.indexes i WITH (NOLOCK)
         JOIN
@@ -345,16 +377,20 @@ class MySQLScanner(MetadataScanner):
         Obtener información de claves primarias en MySQL.
 
         Returns:
-            List[Tuple[Any, ...]]: Lista de claves primarias
+            List[Tuple[Any, ...]]: Una fila por columna de cada PK:
+            (schema, table, column, position), con las columnas en el orden de la
+            restricción.
         """
         query = """
         SELECT
+            TABLE_SCHEMA AS schema_name,
             TABLE_NAME AS table_name,
-            COLUMN_NAME AS column_name
+            COLUMN_NAME AS column_name,
+            ORDINAL_POSITION AS position
         FROM
             INFORMATION_SCHEMA.KEY_COLUMN_USAGE
         WHERE
-            CONSTRAINT_SCHEMA = DATABASE()
+            TABLE_SCHEMA = DATABASE()
             AND CONSTRAINT_NAME = 'PRIMARY'
         ORDER BY
             TABLE_NAME, ORDINAL_POSITION
@@ -473,25 +509,29 @@ class PostgreSQLScanner(MetadataScanner):
         """
         Obtener información de claves primarias en PostgreSQL.
 
+        Lee ``pg_constraint`` y no ``information_schema``: un usuario que no es dueño
+        de las tablas (por ejemplo, uno de solo lectura) no ve sus restricciones en
+        ``information_schema``, pero sí en el catálogo (C3).
+
         Returns:
-            List[Tuple[Any, ...]]: Lista de claves primarias (schema_name, table_name, column_name)
+            List[Tuple[Any, ...]]: Una fila por columna de cada PK:
+            (schema, table, column, position), con las columnas en el orden de la
+            restricción.
         """
         query = """
         SELECT
-            tc.table_schema AS schema_name,
-            tc.table_name,
-            kcu.column_name
-        FROM
-            information_schema.table_constraints tc
-        JOIN
-            information_schema.key_column_usage kcu
-            ON tc.constraint_name = kcu.constraint_name
-            AND tc.table_schema = kcu.table_schema
-        WHERE
-            tc.constraint_type = 'PRIMARY KEY'
-            AND tc.table_schema NOT IN ('pg_catalog', 'information_schema')
-        ORDER BY
-            tc.table_schema, tc.table_name, kcu.ordinal_position
+            ns.nspname AS schema_name,
+            cl.relname AS table_name,
+            a.attname AS column_name,
+            k.ord AS position
+        FROM pg_constraint c
+        JOIN pg_class cl ON cl.oid = c.conrelid
+        JOIN pg_namespace ns ON ns.oid = cl.relnamespace
+        CROSS JOIN LATERAL unnest(c.conkey) WITH ORDINALITY AS k(att, ord)
+        JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.att
+        WHERE c.contype = 'p'
+          AND ns.nspname NOT IN ('pg_catalog', 'information_schema')
+        ORDER BY 1, 2, k.ord
         """
         return self._execute_query(query)
 

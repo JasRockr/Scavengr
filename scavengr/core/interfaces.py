@@ -51,11 +51,12 @@ class IMetadataScanner(ABC):
         pass
 
     @abstractmethod
-    def get_primary_keys(self) -> List[Tuple[str, str]]:
+    def get_primary_keys(self) -> List[Tuple[Any, ...]]:
         """Obtiene información de claves primarias.
 
         Returns:
-            List[Tuple]: Lista de tuplas con (table, column).
+            List[Tuple]: Una fila por columna de cada PK: (schema, table, column,
+            position), con las columnas en el orden de la restricción.
         """
         pass
 
