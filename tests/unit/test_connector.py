@@ -614,6 +614,8 @@ class TestCreateConnector:
         assert "no soportado" in str(exc_info.value).lower()
 
 
+# Obsoleto desde la 0.0.5 (N17); el aviso se comprueba en test_errores_silenciosos.py
+@pytest.mark.filterwarnings("ignore:ConnectionManager est:DeprecationWarning")
 class TestConnectionManager:
     """Tests para ConnectionManager."""
 
