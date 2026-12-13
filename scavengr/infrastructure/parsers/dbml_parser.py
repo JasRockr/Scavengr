@@ -46,6 +46,171 @@ def _split_endpoint(endpoint: str) -> Tuple[str, List[str]]:
     return table, columns
 
 
+# Carácter que reemplaza el contenido de cadenas y comentarios en el texto enmascarado
+_MASK = "\x00"
+
+
+def _mask(text: str) -> str:
+    """
+    Copia de ``text`` del mismo largo con el interior de cadenas y comentarios tapado.
+
+    Las comillas de apertura y cierre se conservan; lo de adentro (también los saltos
+    de línea de una nota ``'''…'''``) pasa a ser ``\\x00``, y los comentarios ``//`` y
+    ``/* */`` enteros también. Así las llaves, corchetes, comas y saltos de línea que
+    quedan visibles son los de la estructura, nunca los de una nota o un default.
+    """
+    out = list(text)
+    i, n = 0, len(text)
+    while i < n:
+        if text.startswith("//", i):
+            end = text.find("\n", i)
+            end = n if end == -1 else end
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            end = n if end == -1 else end + 2
+        elif text.startswith("'''", i):
+            close = text.find("'''", i + 3)
+            close = n - 3 if close == -1 else close
+            for j in range(i + 3, close):
+                out[j] = _MASK
+            i = close + 3
+            continue
+        elif text[i] in "'\"`":
+            quote, j = text[i], i + 1
+            while j < n and text[j] != quote:
+                j += 2 if text[j] == "\\" and quote != "`" else 1
+            for k in range(i + 1, min(j, n)):
+                out[k] = _MASK
+            i = j + 1
+            continue
+        else:
+            i += 1
+            continue
+        for j in range(i, end):
+            out[j] = _MASK
+        i = end
+    return "".join(out)
+
+
+def _closing(masked: str, start: int, open_char: str, close_char: str) -> int:
+    """Posición del cierre que corresponde a la apertura en ``start``; -1 si no hay."""
+    depth = 0
+    for pos in range(start, len(masked)):
+        if masked[pos] == open_char:
+            depth += 1
+        elif masked[pos] == close_char:
+            depth -= 1
+            if depth == 0:
+                return pos
+    return -1
+
+
+def _split_top_level(text: str, masked: str, sep: str = ",") -> List[str]:
+    """Parte ``text`` por ``sep`` fuera de cadenas, paréntesis y corchetes."""
+    parts, depth, last = [], 0, 0
+    for pos, char in enumerate(masked):
+        if char in "([":
+            depth += 1
+        elif char in ")]":
+            depth -= 1
+        elif char == sep and depth == 0:
+            parts.append(text[last:pos])
+            last = pos + 1
+    parts.append(text[last:])
+    return [part.strip() for part in parts if part.strip()]
+
+
+# Nombre de una tabla: identificadores separados por puntos
+_QUALIFIED = re.compile(rf"\s*({_IDENT}(?:\s*\.\s*{_IDENT})*)")
+# Comienzo de una definición de tabla (en el texto enmascarado)
+_TABLE_START = re.compile(r"(?im)^[ \t]*Table[ \t]+")
+
+
+def _iter_tables(content: str) -> List[Tuple[str, str, str]]:
+    """
+    Las tablas del DBML: (nombre, cuerpo, cuerpo enmascarado).
+
+    El nombre une con puntos sus partes sin comillas (``dbo."Order Details"`` ->
+    ``dbo.Order Details``). El cuerpo va hasta la llave que cierra la tabla, saltando
+    los bloques anidados (``indexes { }``, ``Note { }``) y las llaves dentro de cadenas.
+    """
+    masked = _mask(content)
+    tables = []
+    for match in _TABLE_START.finditer(masked):
+        open_pos = masked.find("{", match.end())
+        name_match = _QUALIFIED.match(content, match.end())
+        if open_pos == -1 or not name_match:
+            continue
+        close_pos = _closing(masked, open_pos, "{", "}")
+        if close_pos == -1:
+            continue
+        name = ".".join(_unquote(part) for part in re.findall(_IDENT, name_match.group(1)))
+        tables.append(
+            (name, content[open_pos + 1 : close_pos], masked[open_pos + 1 : close_pos])
+        )
+    return tables
+
+
+def _logical_lines(body: str, masked: str) -> List[Tuple[str, str]]:
+    """Líneas del cuerpo (texto, enmascarado); una nota ``'''…'''`` cuenta como una sola."""
+    lines, last = [], 0
+    for pos, char in enumerate(masked + "\n"):
+        if char == "\n":
+            lines.append((body[last:pos], masked[last:pos]))
+            last = pos + 1
+    return lines
+
+
+def _read_column(line: str, masked: str) -> Optional[Tuple[str, str, List[str]]]:
+    """
+    Separa la definición de una columna: (nombre, tipo, atributos).
+
+    ``"FechaNacimiento" date``, ``u "int(10) unsigned" [not null]``,
+    ``tags text[] [note: 'a, b']``. Devuelve None si la línea no es una columna
+    (``Note: '…'``, una línea vacía o un comentario).
+    """
+    name_match = re.match(r'\s*("[^"]*"|[^\s\[\]":\x00]+)(?=\s)', masked)
+    if not name_match:
+        return None
+    name = _unquote(line[name_match.start(1) : name_match.end(1)])
+    pos = name_match.end()
+    while pos < len(masked) and masked[pos].isspace():
+        pos += 1
+    if pos >= len(masked) or masked[pos] in "[:{":
+        return None
+
+    # Tipo: entre comillas, o hasta un espacio o `[` fuera de paréntesis; `[]` es arreglo
+    start, depth = pos, 0
+    if masked[pos] == '"':
+        pos = masked.index('"', pos + 1) + 1
+        data_type = line[start + 1 : pos - 1]
+    else:
+        while pos < len(masked):
+            char = masked[pos]
+            if char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+            elif depth == 0 and (char.isspace() or char == "["):
+                if masked.startswith("[]", pos):
+                    pos += 2
+                    continue
+                break
+            pos += 1
+        data_type = line[start:pos].strip()
+
+    rest = masked[pos:].lstrip()
+    attributes: List[str] = []
+    if rest.startswith("["):
+        open_pos = masked.index("[", pos)
+        close_pos = _closing(masked, open_pos, "[", "]")
+        if close_pos != -1:
+            attributes = _split_top_level(
+                line[open_pos + 1 : close_pos], masked[open_pos + 1 : close_pos]
+            )
+    return name, data_type, attributes
+
+
 # Lo que sigue a los elementos de un índice: atributos opcionales y un comentario `//`
 _INDEX_TAIL = r"\s*(?:\[(.*)\])?\s*(?://.*)?$"
 
@@ -169,108 +334,88 @@ class DBMLParser:
         Args:
             content: Contenido del archivo DBML
         """
-        # Regex robusto para encontrar bloques de tablas (incluyendo esquema.tabla)
-        table_pattern = r"Table\s+([\w\.]+)\s*\{(.*?)\}"
-        table_matches = re.findall(table_pattern, content, re.DOTALL)
-
-        for table_name, table_content in table_matches:
-            # Crear la tabla
+        for table_name, body, masked in _iter_tables(content):
             table = Table(name=table_name)
-
-            # Parsear columnas con lógica robusta de /src
-            columns = self._parse_columns(table_content, table_name)
-            table.columns = columns
-
-            # Parsear índices
-            indexes = self._parse_indexes(table_content, table_name)
-            table.indexes = indexes
-
-            # Parsear nota de tabla
-            table_note = self._parse_table_note(table_content)
-            table.note = table_note
-
+            column_lines, index_lines = self._split_body(body, masked)
+            table.columns = self._parse_columns(column_lines, table_name)
+            table.indexes = self._parse_indexes(index_lines, table_name)
+            table.note = self._parse_table_note(body)
             self.tables[table_name] = table
 
-    def _parse_columns(self, table_content: str, table_name: str) -> List[Column]:
+    @staticmethod
+    def _split_body(body: str, masked: str) -> Tuple[List[Tuple[str, str]], List[str]]:
         """
-        Parsea las columnas con mejor detección de atributos y referencias.
-        Combina la lógica robusta de ambas versiones.
+        Separa el cuerpo de una tabla en líneas de columnas y líneas del bloque ``indexes``.
+
+        Los demás bloques anidados (``Note { }``, ``checks { }``) se saltan.
+
+        Returns:
+            Tuple: (líneas de columnas como (texto, enmascarado), líneas de índices).
+        """
+        column_lines: List[Tuple[str, str]] = []
+        index_lines: List[str] = []
+        depth, in_indexes = 0, False
+        for line, masked_line in _logical_lines(body, masked):
+            opens, closes = masked_line.count("{"), masked_line.count("}")
+            if depth == 0 and opens:
+                in_indexes = re.match(r"\s*indexes\s*\{", masked_line, re.I) is not None
+            elif depth == 0:
+                column_lines.append((line, masked_line))
+            elif in_indexes and depth == 1 and not closes:
+                index_lines.append(line.strip())
+            depth += opens - closes
+        return column_lines, index_lines
+
+    def _parse_columns(self, lines: List[Tuple[str, str]], table_name: str) -> List[Column]:
+        """
+        Lee las columnas de la tabla, con nombres y tipos entre comillas (C4).
 
         Args:
-            table_content: Contenido de la definición de la tabla
-            table_name: Nombre de la tabla
+            lines: Líneas de columnas (texto, enmascarado), sin los bloques anidados.
+            table_name: Nombre de la tabla, para las referencias a sí misma.
 
         Returns:
             List[Column]: Lista de columnas de la tabla
         """
         columns = []
-        # Patrón robusto para capturar atributos complejos (de /src)
-        column_pattern = r"(\w+)\s+([\w\(\)\,]+)\s*(?:\[(.*?)\])?"
-
-        for line in table_content.split("\n"):
-            line = line.strip()
-            if not line or line.startswith("//"):
+        for line, masked in lines:
+            parsed = _read_column(line, masked)
+            if not parsed:
                 continue
+            name, data_type, attributes = parsed
+            settings = [attr.lower() for attr in attributes]
 
-            # Saltar bloques de índices (se parsean por separado)
-            if line.startswith("indexes"):
-                break
-
-            match = re.match(column_pattern, line)
-            if match:
-                name, data_type, attributes_str = match.groups()
-                attributes_str = attributes_str or ""
-
-                # Parsear atributos individuales
-                attributes = [
-                    attr.strip() for attr in attributes_str.split(",") if attr.strip()
-                ]
-
-                # Extraer referencia si existe (lógica de /src)
-                ref_match = re.search(r'ref:\s*[<>-]*\s*([\w\."]+)', attributes_str)
-                ref_table, ref_column = None, None
+            # Referencia inline: [ref: > schema.tabla.columna]
+            ref_table, ref_column = None, None
+            for attr in attributes:
+                ref_match = re.match(r"(?is)ref\s*:\s*(?:<>|[<>-])?\s*(.+)$", attr)
                 if ref_match:
-                    ref_full = ref_match.group(1).replace('"', "")
-                    if "." in ref_full:
-                        # Manejar referencias con esquema: schema.table.column
-                        parts = ref_full.split(".")
-                        if len(parts) == 3:
-                            # schema.table.column → usar table.column como ref_table
-                            ref_table = f"{parts[0]}.{parts[1]}"
-                            ref_column = parts[2]
-                        elif len(parts) == 2:
-                            # table.column
-                            ref_table, ref_column = parts
-                        else:
-                            # Más de 3 partes o formato inválido, tomar últimos 2
-                            ref_table = ".".join(parts[:-1])
-                            ref_column = parts[-1]
-                    else:
-                        # Auto-referencia
-                        ref_table = table_name
-                        ref_column = ref_full
+                    target_table, target_columns = _split_endpoint(ref_match.group(1))
+                    if target_columns:
+                        ref_table = target_table or table_name
+                        ref_column = target_columns[0]
 
-                column = Column(
-                    name=name.strip(),
-                    type=data_type.strip(),
-                    is_pk="pk" in attributes_str
-                    or "primary key" in attributes_str.lower(),
-                    is_nullable="not null" not in attributes_str.lower(),
+            columns.append(
+                Column(
+                    name=name,
+                    type=data_type,
+                    is_pk="pk" in settings or "primary key" in settings,
+                    is_nullable="not null" not in settings,
                     note=None,
                     ref_table=ref_table,
                     ref_column=ref_column,
                     attributes=attributes,  # Mantenemos para compatibilidad
                 )
-                columns.append(column)
+            )
 
         return columns
 
-    def _parse_indexes(self, table_content: str, table_name: str) -> List[Any]:
+    def _parse_indexes(self, lines: List[str], table_name: str) -> List[Any]:
         """
-        Parsea los bloques de índices en una tabla.
+        Lee las líneas del bloque ``indexes`` de una tabla.
 
         Args:
-            table_content: Contenido de la definición de la tabla
+            lines: Líneas del bloque, sin la apertura ni el cierre.
             table_name: Nombre de la tabla
 
         Returns:
@@ -279,22 +424,8 @@ class DBMLParser:
         from scavengr.core.entities import Index
 
         indexes = []
-        in_indexes_block = False
-
-        for line in table_content.split("\n"):
-            line = line.strip()
-
-            # Detectar inicio de bloque indexes
-            if line.startswith("indexes"):
-                in_indexes_block = True
-                continue
-
-            # Detectar fin de bloque indexes
-            if in_indexes_block and line == "}":
-                break
-
-            # Parsear índice dentro del bloque
-            if in_indexes_block and line and not line.startswith("//"):
+        for line in lines:
+            if line and not line.startswith("//"):
                 # (col1, `expresión`) [type: btree, name: 'idx_name', unique]
                 parsed = _split_index_line(line)
 
@@ -359,7 +490,11 @@ class DBMLParser:
         Args:
             content: Contenido del archivo DBML
         """
+        masked = _mask(content)
         for match in _REF_LINE.finditer(content):
+            # Una línea `Ref:` dentro de una nota no es una referencia
+            if masked[match.start("source")] == _MASK:
+                continue
             from_table, columns = _split_endpoint(match.group("source"))
             to_table, ref_columns = _split_endpoint(match.group("target"))
             if not from_table or not to_table or len(columns) != len(ref_columns):

@@ -73,6 +73,24 @@ def _needs_escaping(identifier: str) -> bool:
     return False
 
 
+def _escape_table_name(full_name: str) -> str:
+    """
+    ``schema.tabla`` con comillas solo en la parte que las necesita.
+
+    A diferencia de las columnas, un nombre de tabla en camelCase no se cita: DBML lo
+    acepta tal cual. Sí se citan los que tienen espacios u otros caracteres, y las
+    palabras reservadas (``dbo."Order Details"``). El esquema es lo que va antes del
+    primer punto, como lo arma ``extract``.
+    """
+    parts = full_name.split(".", 1)
+    return ".".join(
+        _escape_identifier(part)
+        if not re.match(r"^[A-Za-z_]\w*$", part) or _needs_escaping(part.lower())
+        else part
+        for part in parts
+    )
+
+
 def _is_composite(rel: Any) -> bool:
     """True si la relación tiene más de una columna."""
     return len(getattr(rel, "columns", None) or [rel.from_column]) > 1
@@ -282,7 +300,7 @@ class DBMLFormatter:
             if hasattr(table, "schema") and table.schema
             else table.name
         )
-        lines.append(f"Table {table_name} {{")
+        lines.append(f"Table {_escape_table_name(table_name)} {{")
 
         # Obtener foreign keys que apuntan desde esta tabla para agregar refs inline
         table_fks = self._get_table_foreign_keys(table)
@@ -309,7 +327,9 @@ class DBMLFormatter:
             # Foreign Key - Verificar si esta columna es una FK
             if col.name in table_fks:
                 ref_table, ref_column = table_fks[col.name]
-                attrs.append(f"ref: > {ref_table}.{_escape_identifier(ref_column)}")
+                attrs.append(
+                    f"ref: > {_escape_table_name(ref_table)}.{_escape_identifier(ref_column)}"
+                )
 
             # Default value
             if col.default:
@@ -413,12 +433,14 @@ class DBMLFormatter:
         rel_type = getattr(rel, "relationship_type", ">")
         columns = getattr(rel, "columns", None) or [rel.from_column]
         ref_columns = getattr(rel, "ref_columns", None) or [rel.to_column]
+        from_table = _escape_table_name(rel.from_table)
+        to_table = _escape_table_name(rel.to_table)
         if len(columns) == 1:
-            source = f"{rel.from_table}.{_escape_identifier(columns[0])}"
-            target = f"{rel.to_table}.{_escape_identifier(ref_columns[0])}"
+            source = f"{from_table}.{_escape_identifier(columns[0])}"
+            target = f"{to_table}.{_escape_identifier(ref_columns[0])}"
         else:
-            source = f"{rel.from_table}.({', '.join(_escape_identifier(c) for c in columns)})"
-            target = f"{rel.to_table}.({', '.join(_escape_identifier(c) for c in ref_columns)})"
+            source = f"{from_table}.({', '.join(_escape_identifier(c) for c in columns)})"
+            target = f"{to_table}.({', '.join(_escape_identifier(c) for c in ref_columns)})"
         return f"Ref: {source} {rel_type} {target}"
 
     def save_to_file(self, output_path: str) -> None:
