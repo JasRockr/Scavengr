@@ -15,7 +15,7 @@ Documentación completa, con la referencia de la API: [scavengr.jsonrivera.dev/d
 
 Scavengr está en alfa. En octubre de 2026 hice una [auditoría técnica](docs/auditoria-tecnica/README.md) con un laboratorio de bases reales y encontré fallos que dan resultados incorrectos sin avisar. Los estoy corrigiendo en la versión 0.0.5. Hasta entonces, ten en cuenta estas limitaciones:
 
-- **Índices:** se asocian a la tabla por su nombre, sin esquema (A2), y los índices por expresión de PostgreSQL salen vacíos (A3). Por eso el parser oficial de DBML rechaza el archivo cuando hay un índice por expresión o dos tablas con el mismo nombre en esquemas distintos; en el laboratorio, el de PostgreSQL y el de SQL Server.
+- **Índices por expresión en PostgreSQL:** salen vacíos en el DBML (A3), y por eso el parser oficial rechaza el archivo de PostgreSQL. Los de MariaDB y SQL Server ya son válidos.
 - **Columnas entre comillas:** `dictionary` y `report` pierden las columnas camelCase que el mismo DBML escribe entre comillas (C4).
 - **`validate`:** aprueba archivos que el parser oficial de DBML rechaza (A4).
 - **Clasificación de sensibilidad:** detecta pocas columnas con datos personales y marca algunas que no lo son (C5).

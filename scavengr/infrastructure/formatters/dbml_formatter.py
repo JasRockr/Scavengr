@@ -425,15 +425,14 @@ class DBMLFormatter:
         Returns:
             List[Any]: Lista de índices de la tabla
         """
-        table_indexes = []
-        table_name = table.name
+        table_schema = table.schema if hasattr(table, "schema") else None
+        full_table_name = f"{table_schema}.{table.name}" if table_schema else table.name
 
-        # Buscar índices en el schema
+        # Se compara el nombre completo (schema.tabla), nunca solo el de la tabla (A2)
+        table_indexes = []
         if self.schema and hasattr(self.schema, "indexes"):
             for idx in self.schema.indexes:
-                # Comparar solo el nombre de la tabla (sin schema)
-                idx_table = idx.table.split(".")[-1] if "." in idx.table else idx.table
-                if idx_table == table_name:
+                if idx.full_table == full_table_name:
                     table_indexes.append(idx)
 
         return table_indexes

@@ -470,6 +470,7 @@ class ExtractMetadata:
                     Index(
                         name=idx_data[2],
                         table=idx_data[1],
+                        schema=idx_data[0],
                         columns=idx_data[5].split(", ") if idx_data[5] else [],
                         unique=bool(idx_data[4]),
                         index_type=index_type,
@@ -485,6 +486,7 @@ class ExtractMetadata:
                     Index(
                         name=idx_data[2],
                         table=idx_data[1],
+                        schema=idx_data[0],
                         columns=columns,
                         unique=bool(idx_data[4]) if len(idx_data) > 4 else False,
                         index_type=None,  # PostgreSQL type será extraído desde la definición si se necesita
