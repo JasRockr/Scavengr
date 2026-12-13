@@ -266,9 +266,8 @@ class EnvConfigManager:
             #  == 'test_password' or db_config['password'] == ""
             # Validar configuración de BD
             if db_config["password"] in non_secured_pass:
-                warnings.append("Parece estar usando una contraseña de prueba o vacía.")
                 warnings.append(
-                    "Considere usar contraseñas seguras en entornos de producción."
+                    "La contraseña parece de prueba o está vacía; en producción usa una segura."
                 )
 
         except ConfigError as e:
@@ -304,30 +303,3 @@ def get_database_config(env_prefix: str = "DB") -> Dict[str, Any]:
     """
     manager = EnvConfigManager()
     return manager.get_db_config(env_prefix)
-
-
-if __name__ == "__main__":
-    # Ejemplo de uso y validación
-    print("🔧 Scavengr - Gestor de Configuración")
-    print("=" * 50)
-
-    manager: EnvConfigManager = EnvConfigManager()
-    validation: Dict[str, Any] = manager.validate_config()
-
-    if validation["valid"]:
-        print("✅ Configuración válida")
-        config: Dict[str, Any] = manager.get_all_config()
-        print(
-            f"📊 Configuración cargada para: {config['generation']['source_system']['name']}"
-        )
-    else:
-        print("❌ Problemas de configuración:")
-        for issue in validation["issues"]:
-            print(f"   • {issue}")
-
-    if validation["warnings"]:
-        print("\n⚠️  Advertencias:")
-        for warning in validation["warnings"]:
-            print(f"   • {warning}")
-
-    print("\n💡 Para configurar, copie .env.example a .env y edite las variables")

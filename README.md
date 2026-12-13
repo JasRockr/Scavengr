@@ -75,7 +75,21 @@ scavengr dictionary -i esquema.dbml -o dicc.xlsx     # diccionario de datos
 scavengr report -i esquema.dbml -o informe.xlsx      # informe de calidad
 ```
 
-`scavengr <comando> --help` muestra las opciones de cada comando, y `scavengr --verbose <comando>` activa el detalle de depuración.
+Cada comando dice qué hizo en una línea y termina con código 0 si salió bien o 1 si no. Los avisos y errores van a la salida de errores:
+
+```text
+$ scavengr extract -o esquema.dbml
+Configuración cargada desde: .env
+Base de datos: postgresql en localhost:5432
+DBML generado: esquema.dbml (7 tablas, 33 columnas, 6 relaciones, 1,823 bytes)
+
+$ scavengr validate -i esquema.dbml
+Aviso: Tabla 'ventas.items_hist' no tiene primary key definida
+DBML válido: esquema.dbml (7 tablas, 0 relaciones)
+1 advertencia encontrada (1 tabla sin PK)
+```
+
+`scavengr <comando> --help` muestra las opciones de cada comando, y `scavengr --verbose <comando>` muestra el detalle de cada paso. Con `NO_COLOR=1` la salida va sin colores. La guía [Primeros pasos](https://scavengr.jsonrivera.dev/docs/guide/quickstart/) muestra la salida de cada comando, cómo definir las variables en PowerShell, cmd o bash, y cómo probar todo contra el laboratorio de Docker sin una base propia.
 
 ### `extract`
 
@@ -124,7 +138,7 @@ En PostgreSQL, `information_schema` le oculta las restricciones al usuario que n
 git clone https://github.com/JasRockr/Scavengr.git
 cd Scavengr
 python -m venv .venv
-# Windows: .venv\Scripts\Activate.ps1    Linux/macOS: source .venv/bin/activate
+# PowerShell: .venv\Scripts\Activate.ps1   cmd: .venv\Scripts\activate.bat   Linux/macOS: source .venv/bin/activate
 pip install -e ".[dev,postgres,mysql,mssql]"
 pre-commit install
 ```

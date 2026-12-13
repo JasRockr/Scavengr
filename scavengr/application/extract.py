@@ -46,6 +46,7 @@ class ExtractionResult:
         indexes_count (int): Número de índices extraídos.
         file_size (int): Tamaño del archivo generado en bytes.
         error_message (Optional[str]): Mensaje de error si la extracción falló.
+        from_cache (bool): Si los metadatos salieron de la caché y no de la base.
     """
 
     success: bool
@@ -56,6 +57,7 @@ class ExtractionResult:
     indexes_count: int = 0
     file_size: int = 0
     error_message: Optional[str] = None
+    from_cache: bool = False
 
 
 class ExtractMetadata:
@@ -125,40 +127,42 @@ class ExtractMetadata:
             y el mensaje en ``error_message``.
         """
         try:
-            logger.info("[EXTRACT] Iniciando extracción de metadatos...")
+            logger.info("Iniciando extracción de metadatos...")
             logger.debug(
-                f"[DEBUG] Configuración BD: {self.db_config['type']} en {self.db_config['host']}"
+                f"Configuración BD: {self.db_config['type']} en {self.db_config['host']}"
             )
-            logger.debug(f"[DEBUG] Archivo destino: {output_path}")
+            logger.debug(f"Archivo destino: {output_path}")
             logger.debug(
-                f"[DEBUG] Cache: {'habilitado' if self.use_cache else 'deshabilitado'}, "
+                f"Cache: {'habilitado' if self.use_cache else 'deshabilitado'}, "
                 f"Force refresh: {self.force_refresh}"
             )
 
             # Paso 0: Intentar cargar desde cache
             raw_metadata: Optional[Dict[str, Any]] = None
             if self.use_cache and self.cache:
-                logger.debug("[DEBUG] Paso 0: Verificando cache...")
+                logger.debug("Paso 0: Verificando cache...")
                 raw_metadata = self.cache.load(self.db_config, self.force_refresh)
                 if raw_metadata:
                     logger.info(
-                        "[CACHE] Metadatos cargados desde cache (sin conexión a BD)"
+                        "Metadatos cargados desde cache (sin conexión a BD)"
                     )
+
+            from_cache = raw_metadata is not None
 
             # Si no hay cache válido, extraer de BD
             if raw_metadata is None:
                 # Paso 1: Conectar a la base de datos
-                logger.debug("[DEBUG] Paso 1: Conectando a base de datos...")
+                logger.debug("Paso 1: Conectando a base de datos...")
                 self._connect()
-                logger.debug("[DEBUG] Conexión establecida exitosamente")
+                logger.debug("Conexión establecida exitosamente")
 
                 # Paso 2: Extraer metadatos raw
-                logger.debug("[DEBUG] Paso 2: Extrayendo metadatos raw...")
+                logger.debug("Paso 2: Extrayendo metadatos raw...")
                 raw_metadata = self._extract_raw_metadata()
 
                 # Guardar en cache si está habilitado
                 if self.use_cache and self.cache:
-                    logger.debug("[DEBUG] Guardando metadatos en cache...")
+                    logger.debug("Guardando metadatos en cache...")
                     self.cache.save(self.db_config, raw_metadata)
 
             # Contar tablas únicas desde las columnas si no hay tables explícitas
@@ -166,14 +170,14 @@ class ExtractMetadata:
                 set(col[1] for col in raw_metadata.get("columns", []))
             )
             logger.debug(
-                f"[DEBUG] Metadatos procesados: {tables_count} tablas, {len(raw_metadata.get('columns', []))} columnas"
+                f"Metadatos procesados: {tables_count} tablas, {len(raw_metadata.get('columns', []))} columnas"
             )
 
             # Paso 3: Normalizar a entidades de dominio
-            logger.debug("[DEBUG] Paso 3: Normalizando a entidades de dominio...")
+            logger.debug("Paso 3: Normalizando a entidades de dominio...")
             schema = self._normalize_to_domain_entities(raw_metadata)
             logger.debug(
-                f"[DEBUG] Esquema normalizado: {len(schema.tables)} tablas, {sum(len(t.columns) for t in schema.tables)} columnas"
+                f"Esquema normalizado: {len(schema.tables)} tablas, {sum(len(t.columns) for t in schema.tables)} columnas"
             )
 
             # Paso 4: Generar archivo DBML
@@ -193,10 +197,11 @@ class ExtractMetadata:
                 relationships_count=len(schema.relationships),
                 indexes_count=len(schema.indexes),
                 file_size=file_size,
+                from_cache=from_cache,
             )
 
             logger.info(
-                f"[SUCCESS] Extracción completada: "
+                f"Extracción completada: "
                 f"{result.tables_count} tablas, "
                 f"{result.columns_count} columnas, "
                 f"{result.relationships_count} relaciones"
@@ -205,7 +210,7 @@ class ExtractMetadata:
             return result
 
         except Exception as e:
-            logger.error(f"[ERROR] Error en extracción: {str(e)}")
+            logger.debug("Error en extracción", exc_info=True)
             self._disconnect()  # Asegurar desconexión incluso en error
 
             return ExtractionResult(success=False, error_message=str(e))
@@ -216,7 +221,7 @@ class ExtractMetadata:
         Raises:
             ConnectionFailed: Si no se puede establecer la conexión.
         """
-        logger.info(f"[INFO] Conectando a {self.db_config['type']}...")
+        logger.info(f"Conectando a {self.db_config['type']}...")
 
         # Crear conector
         self.connector = create_connector(self.db_config)
@@ -227,7 +232,7 @@ class ExtractMetadata:
         # Crear scanner
         self.scanner = create_scanner(self.connector)
 
-        logger.info("[INFO] Conexión establecida exitosamente")
+        logger.info("Conexión establecida exitosamente")
 
     def _extract_raw_metadata(self) -> Dict[str, Any]:
         """Extrae metadatos raw de la base de datos.
@@ -235,7 +240,7 @@ class ExtractMetadata:
         Returns:
             Dict[str, Any]: Metadatos en formato raw (tuplas).
         """
-        logger.info("[INFO] Extrayendo metadatos...")
+        logger.info("Extrayendo metadatos...")
 
         if not self.scanner:
             raise RuntimeError("Scanner no inicializado")
@@ -256,7 +261,7 @@ class ExtractMetadata:
         )
 
         logger.info(
-            f"[STATS] Encontradas: "
+            f"Encontradas: "
             f"{len(set(col[1] for col in columns_data))} tablas, "
             f"{len(columns_data)} columnas, "
             f"{len(foreign_keys_data)} relaciones, "
@@ -282,7 +287,7 @@ class ExtractMetadata:
         Returns:
             DatabaseSchema: Esquema normalizado con entidades de dominio.
         """
-        logger.info("[INFO] Normalizando metadatos a entidades de dominio...")
+        logger.info("Normalizando metadatos a entidades de dominio...")
 
         # Agrupar columnas por tabla
         tables_dict: Dict[str, Dict[str, Any]] = {}
@@ -381,7 +386,7 @@ class ExtractMetadata:
                 and from_column_name.lower() == to_column_name.lower()
             ):
                 logger.warning(
-                    f"[EXTRACT] Autorreferencia al mismo endpoint exacto ignorada (DBML incompatible): "
+                    f"Autorreferencia al mismo endpoint exacto ignorada (DBML incompatible): "
                     f"{from_table_full}.{from_column_name} -> {to_table_full}.{to_column_name}"
                 )
                 continue
@@ -496,7 +501,7 @@ class ExtractMetadata:
             schema (DatabaseSchema): Esquema normalizado.
             output_path (str): Ruta del archivo de salida.
         """
-        logger.info("[INFO] Generando archivo DBML...")
+        logger.info("Generando archivo DBML...")
 
         # Crear directorio si no existe
         output_dir = os.path.dirname(output_path)
@@ -511,13 +516,13 @@ class ExtractMetadata:
         with open(output_path, "w", encoding="utf-8") as f:
             f.write(dbml_content)
 
-        logger.info(f"[INFO] Archivo DBML guardado: {output_path}")
+        logger.info(f"Archivo DBML guardado: {output_path}")
 
     def _disconnect(self) -> None:
         """Cierra la conexión a la base de datos."""
         if self.connector:
             try:
                 self.connector.close()
-                logger.info("[INFO] Conexión cerrada")
+                logger.info("Conexión cerrada")
             except Exception as e:
-                logger.warning(f"[WARNING] Error al cerrar conexión: {str(e)}")
+                logger.warning(f"Error al cerrar conexión: {str(e)}")

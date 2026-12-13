@@ -17,7 +17,6 @@ Author: Json Rivera
 Date: 2025-11-18
 """
 
-import logging
 import tempfile
 from pathlib import Path
 from unittest import mock
@@ -35,9 +34,6 @@ class TestDictionaryCommand:
     def cli(self):
         """Fixture que proporciona instancia del CLI con logger configurado."""
         cli_instance = cli_module.ScavengrCLI()
-        # Inicializar logger global con NullHandler para evitar warnings
-        cli_module.logger = logging.getLogger("test_cli")
-        cli_module.logger.addHandler(logging.NullHandler())
         return cli_instance
 
     @pytest.fixture
@@ -298,7 +294,7 @@ class TestDictionaryCommand:
                     assert result is False
 
     def test_dictionary_logs_statistics(
-        self, cli, mock_generation_config, mock_dictionary_result_success
+        self, cli, mock_generation_config, mock_dictionary_result_success, capsys
     ):
         """Test que dictionary registra estadísticas correctamente."""
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -331,19 +327,13 @@ class TestDictionaryCommand:
                     mock_use_case = MockGenerateDictionary.return_value
                     mock_use_case.execute.return_value = mock_dictionary_result_success
 
-                    # Capturar logs
-                    with mock.patch.object(cli_module.logger, "info") as mock_logger:
-                        # Ejecutar comando
-                        result = cli.dictionary_command(args)
+                    result = cli.dictionary_command(args)
+                    out = capsys.readouterr().out
 
-                        # Verificar resultado
-                        assert result is True
-
-                        # Verificar que se registraron estadísticas
-                        info_calls = [call[0][0] for call in mock_logger.call_args_list]
-                        assert any("150 entradas" in str(call) for call in info_calls)
-                        assert any("XLSX" in str(call).upper() for call in info_calls)
-                        assert any("45,678 bytes" in str(call) for call in info_calls)
+                    assert result is True
+                    assert "150 entradas" in out
+                    assert "XLSX" in out
+                    assert "45,678 bytes" in out
 
     def test_dictionary_handles_exception(self, cli, mock_generation_config):
         """Test que dictionary maneja excepciones inesperadas correctamente."""

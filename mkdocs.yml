@@ -101,6 +101,7 @@ nav:
   - Inicio: index.md
   - Guía de Uso:
       - Instalación: guide/installation.md
+      - Primeros pasos: guide/quickstart.md
       - Configuración: guide/configuration.md
       - Comandos CLI: guide/commands.md
   - API Reference:

@@ -225,7 +225,7 @@ class MSSQLConnector(DatabaseConnector):
 
             return self.connection
         except mssql_errors as e:
-            raise ConnectionFailed(f"Error al conectar a SQL Server: {e}") from e
+            raise ConnectionFailed(f"No se pudo conectar a SQL Server: {e}") from e
 
 
 class MySQLConnector(DatabaseConnector):
@@ -259,7 +259,7 @@ class MySQLConnector(DatabaseConnector):
             )
             return self.connection
         except mysql_errors as e:
-            raise ConnectionFailed(f"Error al conectar a MySQL: {e}") from e
+            raise ConnectionFailed(f"No se pudo conectar a MySQL: {e}") from e
 
 
 class PostgreSQLConnector(DatabaseConnector):
@@ -295,7 +295,7 @@ class PostgreSQLConnector(DatabaseConnector):
             )
             return self.connection
         except pgsql_errors as e:
-            raise ConnectionFailed(f"Error al conectar a PostgreSQL: {e}") from e
+            raise ConnectionFailed(f"No se pudo conectar a PostgreSQL: {e}") from e
 
 
 def create_connector(config: Dict[str, Any]) -> DatabaseConnector:

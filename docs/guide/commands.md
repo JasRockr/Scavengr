@@ -5,8 +5,50 @@ Opciones globales, antes del comando:
 | Opción | Qué hace |
 | --- | --- |
 | `-v`, `--version` | Muestra la versión |
-| `--verbose` | Activa el detalle de depuración |
+| `--verbose` | Muestra el detalle de cada paso, con fecha, nivel y módulo |
 | `-h`, `--help` | Muestra la ayuda; `scavengr <comando> --help` la de cada comando |
+
+## Salida y colores
+
+Cada comando muestra lo que hace y un resumen al terminar. Los resultados van a la salida estándar; los avisos (`Aviso: …`) y los errores (`Error: …`) van a la salida de errores. El código de salida es 0 si el comando terminó bien y 1 si no.
+
+Los colores se activan solos en una terminal y se apagan al redirigir la salida a un archivo o a otro programa. Para cambiarlo:
+
+| Variable | Efecto |
+| --- | --- |
+| `NO_COLOR` | Con cualquier valor, sin colores. Gana a las otras dos |
+| `SCAVENGR_FORCE_COLOR` | `1` fuerza los colores y `0` los apaga |
+| `FORCE_COLOR` | Con cualquier valor, fuerza los colores |
+
+=== "Windows (PowerShell)"
+
+    ```powershell
+    $env:NO_COLOR = "1"                    # para toda la sesión
+    Remove-Item Env:NO_COLOR               # volver a los colores
+    ```
+
+=== "Windows (cmd)"
+
+    ```bat
+    set NO_COLOR=1
+    set NO_COLOR=
+    ```
+
+=== "Linux / macOS"
+
+    ```bash
+    NO_COLOR=1 scavengr validate -i esquema.dbml   # solo para este comando
+    export NO_COLOR=1                              # para toda la sesión
+    ```
+
+Con `--verbose`, además del resumen sale el detalle de cada paso por la salida de errores, con este formato:
+
+```text
+2026-12-12 16:57:03,170 INFO    scavengr.application.validate: Validando archivo: esquema.dbml
+2026-12-12 16:57:03,171 INFO    scavengr.application.validate: Archivo parseado exitosamente
+```
+
+En una consola de Windows que no usa UTF-8, los caracteres que la consola no puede mostrar salen como `?` en lugar de detener el comando.
 
 ## `init`
 
@@ -15,6 +57,18 @@ Crea el archivo `.env` con la plantilla de configuración. Si ya existe, pregunt
 | Opción | Qué hace |
 | --- | --- |
 | `--global` | Lo crea en `~/.scavengr.env` en vez del directorio actual |
+
+```text
+$ scavengr init
+Configuración local creada: C:\proyectos\mi-bd\.env
+
+Próximos pasos:
+   1. Edite el archivo .env en este directorio
+   2. Configure sus credenciales de base de datos
+   3. Ejecute: scavengr extract -o mi-esquema.dbml
+```
+
+Si el archivo ya existe, pregunta `¿Sobrescribir? (y/N)`; con cualquier respuesta que no sea `y` o `s`, lo deja como está y termina con código 0.
 
 ## `extract`
 
@@ -33,6 +87,24 @@ scavengr extract --env-file prod.env -o esquema-prod.dbml
 scavengr extract --cache -o esquema.dbml
 scavengr extract --cache --force-refresh -o esquema.dbml
 ```
+
+Salida:
+
+```text
+$ scavengr extract --env-file prod.env -o esquema.dbml
+Configuración cargada desde: prod.env
+Base de datos: postgresql en db.interna:5433
+DBML generado: esquema.dbml (7 tablas, 33 columnas, 6 relaciones, 1,823 bytes)
+```
+
+Con `--cache`, si los metadatos salen de la caché, el resumen termina en `desde la caché` y no hay conexión a la base. Si la contraseña es de prueba (`root`, `admin`, `password`, `123456` o vacía), sale un aviso antes de conectar.
+
+| Mensaje | Qué pasó |
+| --- | --- |
+| `Error: No existe el archivo de configuración: prod.env` | La ruta de `--env-file` está mal. No se busca otro archivo |
+| `Error: La variable de entorno requerida 'DB_TYPE' no está configurada.` | No hay configuración: ni `.env` ni variables del proceso. Usa `scavengr init` o `--env-file` |
+| `Error: Valor inválido para DB_PORT: '54x3'. Debe ser un número.` | `DB_PORT` no es un número |
+| `Error: No se pudo conectar a PostgreSQL: …` | El servidor no responde en ese host y puerto, o rechazó el usuario. El resto del mensaje es el del driver |
 
 La caché se guarda con pickle en `.scavengr_cache/`, dentro del directorio actual, y vence a las 24 horas. Su clave sale del tipo de base, el host y el nombre de la base; no incluye el puerto ni el usuario, así que dos usuarios con permisos distintos sobre la misma base comparten la caché (hallazgo M3).
 
@@ -55,7 +127,24 @@ Comprueba que:
 
 También avisa de patrones típicos de cada motor: índices de MySQL sin columnas, identificadores camelCase y tipos con espacios en PostgreSQL, y referencias de una columna a sí misma en SQL Server.
 
-Las tablas sin PK y los patrones de cada motor son advertencias; el comando termina bien aunque las haya. No es una validación completa del formato DBML: puede aprobar archivos que el parser oficial rechaza (A4).
+Salida con advertencias (código 0):
+
+```text
+$ scavengr validate -i esquema.dbml
+Aviso: Tabla 'ventas.items_hist' no tiene primary key definida
+DBML válido: esquema.dbml (7 tablas, 0 relaciones)
+1 advertencia encontrada (1 tabla sin PK)
+```
+
+Salida con errores (código 1):
+
+```text
+$ scavengr validate -i roto.dbml
+Error: Relación referencia tabla origen inexistente: 'pedidos'
+Error: DBML inválido: roto.dbml (1 error)
+```
+
+Las tablas sin PK y los patrones de cada motor son advertencias; el comando termina bien aunque las haya. Las relaciones que el DBML declara dentro de cada columna (`[ref: > …]`) todavía no se cuentan en el resumen (N12). No es una validación completa del formato DBML: puede aprobar archivos que el parser oficial rechaza (A4).
 
 ## `dictionary`
 
@@ -72,6 +161,15 @@ scavengr dictionary -i esquema.dbml -o diccionario.xlsx
 scavengr dictionary -i esquema.dbml -o diccionario.csv
 scavengr dictionary -i esquema.dbml -o salida.txt -f json
 ```
+
+Salida:
+
+```text
+$ scavengr dictionary -i esquema.dbml -o diccionario.xlsx
+Diccionario generado: diccionario.xlsx (30 entradas, EXCEL, 9,570 bytes)
+```
+
+Si `-o` apunta a una carpeta donde no se puede escribir, falla antes de leer el DBML: `Error: No se puede escribir en …`.
 
 Los 19 campos de cada fila:
 
@@ -105,6 +203,13 @@ scavengr report -i esquema.dbml -o informe.xlsx
 scavengr report -i esquema.dbml -o informe.json
 ```
 
+Salida:
+
+```text
+$ scavengr report -i esquema.dbml -o informe.xlsx
+Informe generado: informe.xlsx (XLSX, 7 tablas, 30 columnas, calidad 51.83%)
+```
+
 Contenido:
 
 - **Resumen General:** tablas, columnas, relaciones, PK, FK, nulos.
@@ -116,6 +221,8 @@ Contenido:
 En Excel, cada punto es una hoja. El JSON trae además el análisis de relaciones y de normalización. No hay salida CSV: con `-o informe.csv` el archivo se escribe en JSON.
 
 ## Flujo completo
+
+La guía [Primeros pasos](quickstart.md) recorre este flujo con la salida de cada paso y cómo ejecutarlo en cada sistema.
 
 ```bash
 scavengr init

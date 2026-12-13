@@ -11,6 +11,55 @@ scavengr init --global   # crea ~/.scavengr.env
 
 Si el archivo ya existe, `init` pregunta antes de sobrescribirlo. También puedes copiar [`.env.example`](https://github.com/JasRockr/Scavengr/blob/main/.env.example) del repositorio.
 
+El archivo puede estar en UTF-8, con o sin BOM, o en UTF-16, que es lo que escribe `echo … > .env` en Windows PowerShell 5.1. Si está en otra codificación, `extract` falla con un mensaje que lo dice.
+
+## Sin archivo: variables del proceso
+
+También puedes definir las variables en la consola. Duran lo que dure la sesión:
+
+=== "Windows (PowerShell)"
+
+    ```powershell
+    $env:DB_TYPE = "postgresql"
+    $env:DB_HOST = "localhost"
+    $env:DB_PORT = "5432"
+    $env:DB_NAME = "mi_bd"
+    $env:DB_USER = "lector"
+    $env:DB_PASSWORD = "mi-contraseña"
+    scavengr extract -o esquema.dbml
+    ```
+
+=== "Windows (cmd)"
+
+    ```bat
+    set DB_TYPE=postgresql
+    set DB_HOST=localhost
+    set DB_PORT=5432
+    set DB_NAME=mi_bd
+    set DB_USER=lector
+    set "DB_PASSWORD=mi-contraseña"
+    scavengr extract -o esquema.dbml
+    ```
+
+=== "Linux / macOS"
+
+    ```bash
+    export DB_TYPE=postgresql DB_HOST=localhost DB_PORT=5432 DB_NAME=mi_bd DB_USER=lector
+    export DB_PASSWORD='mi-contraseña'
+    scavengr extract -o esquema.dbml
+    ```
+
+Sin archivos `.env`, `extract` lo dice en la primera línea:
+
+```text
+$ scavengr extract -o esquema.dbml
+Configuración: variables del proceso (no hay archivos .env)
+Base de datos: postgresql en localhost:5432
+DBML generado: esquema.dbml (7 tablas, 33 columnas, 6 relaciones, 1,823 bytes)
+```
+
+En cmd, escribe `set "VARIABLE=valor"` con comillas cuando el valor lleva `&`, `|`, `<`, `>` o `^`; en PowerShell y en bash, usa comillas simples si lleva `$`.
+
 ## Variables
 
 | Variable | Obligatoria | Para qué sirve |
@@ -66,6 +115,6 @@ Cada comando usa solo su archivo, aunque en el directorio haya un `.env` o tenga
 
 ## Si no conecta
 
-1. Mira la línea `Configuración cargada desde:` que muestra `extract`: ahí ves qué archivos se leyeron, del de más prioridad al de menos. Recuerda que las variables del proceso ganan a todos ellos si no usas `--env-file`.
+1. Mira la primera línea que muestra `extract`: `Configuración cargada desde:` lista los archivos que se leyeron, del de más prioridad al de menos, y `Configuración: variables del proceso` indica que no se leyó ninguno. Recuerda que las variables del proceso ganan a todos ellos si no usas `--env-file`.
 2. Confirma que el servidor responde en `DB_PORT`, o en el puerto por defecto del motor si no lo definiste.
 3. En SQL Server, confirma que el driver de `DB_DRIVER` está instalado (en Python: `import pyodbc; pyodbc.drivers()`). Si el error habla del certificado, revisa `DB_ENCRYPT` y `DB_TRUST_SERVER_CERTIFICATE`.

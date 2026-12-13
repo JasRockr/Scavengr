@@ -7,14 +7,36 @@ Gracias por el interés. Antes de un cambio grande, abre un [issue](https://gith
 ```bash
 git clone https://github.com/<tu-usuario>/Scavengr.git
 cd Scavengr
-python -m venv .venv
-.venv\Scripts\Activate.ps1          # Windows (PowerShell)
-source .venv/bin/activate           # Linux/macOS
-pip install -e ".[dev,postgres,mysql,mssql]"
-pre-commit install
 ```
 
-Necesitas Python 3.11 o superior. Para las pruebas contra bases reales, también Docker y Node.js.
+=== "Windows (PowerShell)"
+
+    ```powershell
+    py -m venv .venv
+    .venv\Scripts\Activate.ps1
+    pip install -e ".[dev,postgres,mysql,mssql]"
+    pre-commit install
+    ```
+
+=== "Windows (cmd)"
+
+    ```bat
+    py -m venv .venv
+    .venv\Scripts\activate.bat
+    pip install -e ".[dev,postgres,mysql,mssql]"
+    pre-commit install
+    ```
+
+=== "Linux / macOS"
+
+    ```bash
+    python3 -m venv .venv
+    source .venv/bin/activate
+    pip install -e ".[dev,postgres,mysql,mssql]"
+    pre-commit install
+    ```
+
+Necesitas Python 3.11 o superior. Para las pruebas contra bases reales, también Docker (en Windows, Docker Desktop) y Node.js. Los comandos de las secciones siguientes son iguales en las tres consolas.
 
 ## Pruebas
 
@@ -27,7 +49,32 @@ pytest tests/integration -m lab -q                             # contra el labor
 
 El laboratorio (`tests/lab`) levanta PostgreSQL 16 en el puerto 5433, MariaDB 10.11 en el 3307 y SQL Server 2022 en el 14333, con esquemas pensados para reproducir los hallazgos de la auditoría. Sus credenciales son públicas y solo sirven para el laboratorio.
 
+Si Docker no está corriendo, las pruebas del laboratorio se marcan como omitidas en lugar de fallar. SQL Server no carga su esquema al arrancar; la primera vez, o después de recrear el contenedor:
+
+```bash
+docker compose -f tests/lab/docker-compose.yml exec -T mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "Scavengr_Lab_2026!" -i /lab/mssql.sql
+```
+
 Las pruebas nuevas van en `tests/unit/` o `tests/integration/`. Las que necesitan el laboratorio llevan el marcador `lab`.
+
+### Probar la CLI
+
+`scavengr.cli.main` recibe los argumentos como lista y devuelve el código de salida, así que una prueba de la CLI no necesita abrir otro proceso. Con `capsys` se revisa lo que ve la persona: los resultados en `out` y los avisos y errores en `err`.
+
+```python
+from scavengr import cli
+
+def test_validate_avisa_tablas_sin_pk(capsys, tmp_path):
+    dbml = tmp_path / "e.dbml"
+    dbml.write_text("Table t {\n  a int\n}\n", encoding="utf-8")
+
+    assert cli.main(["validate", "-i", str(dbml)]) == 0
+    salida = capsys.readouterr()
+    assert "no tiene primary key" in salida.err
+    assert "DBML válido" in salida.out
+```
+
+Para lo que depende de la consola (codificación, colores), ejecuta `python -m scavengr` en un subproceso con el entorno que quieras reproducir; por ejemplo, `PYTHONIOENCODING=cp1252` simula la consola clásica de Windows. Hay ejemplos en `tests/unit/test_cli_salida.py`.
 
 ## Estilo y revisiones
 

@@ -16,6 +16,8 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - Workflow `docs.yml`: arma la documentación con `mkdocs build --strict` en cada PR y publica el sitio en GitHub Pages al fusionar en `main` (la página de inicio en `/` y MkDocs en `/docs/`).
 - Extra `docs` con las dependencias de la documentación: `pip install -e ".[docs]"`.
 - `DB_ENCRYPT` y `DB_TRUST_SERVER_CERTIFICATE`, opcionales, para el cifrado de la conexión a SQL Server. Sin definirlas, decide el driver ODBC (A6).
+- `ExtractionResult.from_cache` indica si los metadatos salieron de la caché; `extract` lo muestra en el resumen.
+- `scavengr.cli.main` acepta la lista de argumentos (`main(["validate", "-i", "x.dbml"])`), útil para probar la CLI sin un proceso aparte.
 
 ### Changed
 
@@ -28,10 +30,13 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - Los conectores lanzan `ConnectionFailed` cuando no pueden conectar y `ProcessingError` cuando falla una consulta, en lugar de `Exception`; el error del driver queda en `__cause__`. `ConfigError` hereda ahora de `ScavengrError`, y las dos se importan también desde `scavengr.utils`. Quien capturaba `Exception` no nota el cambio (M1).
 - **Cambio de comportamiento:** con `--env-file` solo se lee ese archivo; las variables del proceso completan lo que no defina. Sin `--env-file`, la precedencia es variables del proceso > `.env.local` > `.env` > `~/.scavengr.env`, combinada variable por variable. Antes `~/.scavengr.env` pisaba al `--env-file` y a las variables del proceso (A1).
 - `EnvConfigManager` lee los `.env` sin escribir en `os.environ` y expone `loaded_files`; `extract` muestra qué archivos cargó. Un `--env-file` que no existe y un `DB_PORT` no numérico dan `ConfigError`; antes se buscaba otro archivo o se usaba el puerto por defecto en silencio. Los `.env` en UTF-16, como los que escribe `echo … > .env` en Windows PowerShell 5.1, se leen; uno en otra codificación da `ConfigError` en lugar de `UnicodeDecodeError` (A1).
+- Salida de la CLI: cada mensaje sale una vez, sin fecha ni módulo; con `--verbose` se ve el detalle de cada paso con fecha, nivel y módulo. Los resultados van a stdout y los avisos y errores a stderr. Los colores respetan `NO_COLOR`, `FORCE_COLOR` y `SCAVENGR_FORCE_COLOR`, se apagan al redirigir la salida y en Windows se activan en la consola clásica. La ayuda ya no lleva emojis.
+- La librería no imprime ni configura el logging global: el paquete registra un `NullHandler`, los mensajes ya no llevan prefijos como `[INFO]` o `[ERROR]`, y lo que ya viaja en el resultado de un caso de uso (`error_message`, `issues`) se registra en DEBUG para no repetirse. `setup_logging` configura solo el logger `scavengr` (antes el raíz), escribe en stderr y no reemplaza `sys.stdout` (M1).
 
 ### Deprecated
 
 - Las claves `DB_PORT` y `DB_DRIVER` en el diccionario de configuración que recibe el conector. La configuración normalizada usa `port` y `driver`; las claves viejas siguen funcionando con un `DeprecationWarning`. Las variables de entorno `DB_PORT` y `DB_DRIVER` no cambian.
+- `scavengr.utils.provide_user_feedback`: la librería no escribe en la consola. Sigue funcionando con un `DeprecationWarning`.
 
 ### Removed
 
@@ -47,6 +52,8 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - El docstring de `ValidationError` documentaba un parámetro que la clase no declara, y eso rompía el build de la documentación.
 - Los conectores ignoraban `DB_PORT` y `DB_DRIVER`: se conectaban al puerto por defecto del motor, aunque ahí hubiera otra base, y en SQL Server siempre con el driver `SQL Server`. Ahora los dos llegan al driver, y en SQL Server el puerto va en `SERVER=host,puerto` (C1).
 - En SQL Server, un `;`, `=` o llave en la contraseña, el usuario, la base o el host cortaba la cadena ODBC: el usuario `lector` con contraseña `Lect0r!;x=1` no podía entrar, y un valor como `x;Trusted_Connection=yes` añadía atributos a la conexión. Ahora esos valores van escapados entre llaves (A6).
+- En una consola Windows con cp1252, `scavengr --help` y la ayuda de `extract`, `validate`, `report` e `init` terminaban con `UnicodeEncodeError` por los emojis y las flechas. La ayuda ya no los usa, y lo que la consola no puede mostrar sale como `?` (N2).
+- `EnvConfigManager` imprimía en la consola al cargarse, y la ayuda de configuración salía aunque las variables vinieran del proceso (M1).
 
 ## [0.0.4.post1] - 2025-11-20
 

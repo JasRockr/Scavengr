@@ -16,7 +16,6 @@ Author: Json Rivera
 Date: 2025-11-18
 """
 
-import logging
 import tempfile
 from pathlib import Path
 from unittest import mock
@@ -34,9 +33,6 @@ class TestReportCommand:
     def cli(self):
         """Fixture que proporciona instancia del CLI con logger configurado."""
         cli_instance = cli_module.ScavengrCLI()
-        # Inicializar logger global con NullHandler para evitar warnings
-        cli_module.logger = logging.getLogger("test_cli")
-        cli_module.logger.addHandler(logging.NullHandler())
         return cli_instance
 
     @pytest.fixture
@@ -114,7 +110,7 @@ class TestReportCommand:
             # Verificar que retorna False
             assert result is False
 
-    def test_report_logs_statistics(self, cli, mock_report_result_success):
+    def test_report_logs_statistics(self, cli, mock_report_result_success, capsys):
         """Test que report registra estadísticas correctamente."""
         with tempfile.TemporaryDirectory() as tmpdir:
             input_file = Path(tmpdir) / "test_schema.dbml"
@@ -136,19 +132,13 @@ class TestReportCommand:
                 mock_use_case = MockGenerateReport.return_value
                 mock_use_case.execute.return_value = mock_report_result_success
 
-                # Capturar logs
-                with mock.patch.object(cli_module.logger, "info") as mock_logger:
-                    # Ejecutar comando
-                    result = cli.report_command(args)
+                result = cli.report_command(args)
+                out = capsys.readouterr().out
 
-                    # Verificar resultado
-                    assert result is True
-
-                    # Verificar que se registraron estadísticas
-                    info_calls = [call[0][0] for call in mock_logger.call_args_list]
-                    assert any("25 tablas" in str(call) for call in info_calls)
-                    assert any("350 columnas" in str(call) for call in info_calls)
-                    assert any("85.5%" in str(call) for call in info_calls)
+                assert result is True
+                assert "25 tablas" in out
+                assert "350 columnas" in out
+                assert "85.5%" in out
 
     def test_report_handles_generation_failure(self, cli, mock_report_result_failure):
         """Test que report maneja errores de generación correctamente."""
@@ -271,7 +261,7 @@ class TestReportCommand:
                 assert result is True
                 assert mock_report_result_success.format == "json"
 
-    def test_report_quality_score_logging(self, cli, mock_report_result_success):
+    def test_report_quality_score_logging(self, cli, mock_report_result_success, capsys):
         """Test que report registra el quality score correctamente."""
         with tempfile.TemporaryDirectory() as tmpdir:
             input_file = Path(tmpdir) / "test_schema.dbml"
@@ -293,17 +283,8 @@ class TestReportCommand:
                 mock_use_case = MockGenerateReport.return_value
                 mock_use_case.execute.return_value = mock_report_result_success
 
-                # Capturar logs
-                with mock.patch.object(cli_module.logger, "info") as mock_logger:
-                    # Ejecutar comando
-                    result = cli.report_command(args)
+                result = cli.report_command(args)
+                out = capsys.readouterr().out
 
-                    # Verificar resultado
-                    assert result is True
-
-                    # Verificar que se registró el quality score
-                    info_calls = [call[0][0] for call in mock_logger.call_args_list]
-                    assert any(
-                        "Score de calidad" in str(call) and "85.5%" in str(call)
-                        for call in info_calls
-                    )
+                assert result is True
+                assert "calidad 85.5%" in out

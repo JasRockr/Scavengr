@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-🗃️ Scavengr CLI - "Descubre lo que tus bases esconden."
+Scavengr CLI - "Descubre lo que tus bases esconden."
 ===============================================
 
 CLI principal para Scavengr, proporciona comandos intuitivos para:
@@ -11,11 +11,11 @@ CLI principal para Scavengr, proporciona comandos intuitivos para:
 - Crear informes de análisis
 
 Comandos disponibles (orden lógico de uso):
-- scavengr init [--global]                      → configurar entorno inicial
-- scavengr extract -o <output>                  → extraer metadatos y generar DBML
-- scavengr validate -i <dbml>                   → validar DBML existente
-- scavengr dictionary -i <dbml> -o <outputd>    → exportar diccionario
-- scavengr report -i <dbml> -o <output>         → generar informe analítico
+- scavengr init [--global]                    # configurar entorno inicial
+- scavengr extract -o <output>                # extraer metadatos y generar DBML
+- scavengr validate -i <dbml>                 # validar DBML existente
+- scavengr dictionary -i <dbml> -o <output>   # exportar diccionario
+- scavengr report -i <dbml> -o <output>       # generar informe analítico
 
 Author: Json Rivera
 Date: 2025-10-09
@@ -26,7 +26,7 @@ import logging
 import os
 import sys
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 # Importar versión dinámica de setuptools-scm
 try:
@@ -36,20 +36,22 @@ except ImportError:
 
 # Importar utilidades centralizadas
 from scavengr.utils import (
+    ColorFormatter,
     Commands,
+    ConfigError,
     Formats,
     ProcessingError,
-    ScavengrError,
-    provide_user_feedback,
-    setup_logging,
+    supports_color,
     validate_file_exists,
     validate_input_file_format,
     validate_output_format,
     validate_write_permissions,
 )
 
-# Agregar el directorio actual al path para importaciones
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+logger = logging.getLogger(__name__)
+
+# Con --verbose, los logs de la librería salen con fecha, nivel y módulo
+VERBOSE_LOG_FORMAT = "%(asctime)s %(levelname)-7s %(name)s: %(message)s"
 
 
 # ===================================================================
@@ -64,12 +66,104 @@ class ScavengrHelpFormatter(argparse.RawDescriptionHelpFormatter):
 
 
 # ===================================================================
-# LAZY LOADING DE MÓDULOS PESADOS
+# SALIDA A CONSOLA
 # ===================================================================
 
 
-# Configuración de logging: se inicializa en main() según argumentos
-logger: Optional[logging.Logger] = None
+class Console:
+    """Salida de la CLI para la persona que la usa.
+
+    Los resultados van a stdout y los avisos y errores a stderr, cada mensaje una sola
+    vez. El color se decide por stream con `supports_color` (``NO_COLOR``,
+    ``FORCE_COLOR``, ``SCAVENGR_FORCE_COLOR`` y si hay terminal).
+    """
+
+    GREEN = "\033[32m"
+    YELLOW = "\033[33m"
+    RED = "\033[31m"
+    BOLD = "\033[1m"
+    RESET = "\033[0m"
+
+    def __init__(self, color_out: bool = False, color_err: bool = False) -> None:
+        self.color_out = color_out
+        self.color_err = color_err
+
+    def _write(self, stream: Any, text: str, style: str, color: bool) -> None:
+        stream.write(f"{style}{text}{self.RESET}\n" if color and style else f"{text}\n")
+        stream.flush()
+
+    def info(self, message: str) -> None:
+        """Mensaje informativo (stdout, sin color)."""
+        self._write(sys.stdout, message, "", self.color_out)
+
+    def success(self, message: str) -> None:
+        """Resultado de un comando que terminó bien (stdout, en verde)."""
+        self._write(sys.stdout, message, self.GREEN, self.color_out)
+
+    def warning(self, message: str) -> None:
+        """Aviso que no detiene el comando (stderr, en amarillo)."""
+        self._write(sys.stderr, f"Aviso: {message}", self.YELLOW, self.color_err)
+
+    def error(self, message: str) -> None:
+        """Error (stderr, en rojo)."""
+        self._write(
+            sys.stderr, f"Error: {message.rstrip()}", self.BOLD + self.RED, self.color_err
+        )
+
+
+class _ConsoleLogHandler(logging.Handler):
+    """Lleva los avisos y errores de la librería a la consola, con el mismo formato."""
+
+    def __init__(self, console: Console) -> None:
+        super().__init__(level=logging.WARNING)
+        self.console = console
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            message = record.getMessage()
+            if record.levelno >= logging.ERROR:
+                self.console.error(message)
+            else:
+                self.console.warning(message)
+        except Exception:
+            self.handleError(record)
+
+
+def _configure_logging(verbose: bool, console: Console) -> None:
+    """Conecta los logs del paquete `scavengr` a la consola.
+
+    Sin --verbose solo se muestran avisos y errores, como mensajes de la CLI. Con
+    --verbose sale todo, con fecha, nivel y módulo, por stderr.
+    """
+    package = logging.getLogger("scavengr")
+    for old in [h for h in package.handlers if getattr(h, "_scavengr_cli", False)]:
+        package.removeHandler(old)
+
+    handler: logging.Handler
+    if verbose:
+        handler = logging.StreamHandler(sys.stderr)
+        handler.setFormatter(
+            ColorFormatter(fmt=VERBOSE_LOG_FORMAT, use_color=console.color_err)
+        )
+        handler.setLevel(logging.DEBUG)
+        package.setLevel(logging.DEBUG)
+    else:
+        handler = _ConsoleLogHandler(console)
+        package.setLevel(logging.WARNING)
+    setattr(handler, "_scavengr_cli", True)  # marca para reemplazarlo en otra ejecución
+    package.addHandler(handler)
+
+
+def _ensure_encodable_streams() -> None:
+    """En una consola que no es UTF-8 (cp1252 en Windows), reemplaza lo que no se puede
+    escribir en lugar de abortar con UnicodeEncodeError (N2)."""
+    for stream in (sys.stdout, sys.stderr):
+        encoding = (getattr(stream, "encoding", None) or "").lower().replace("-", "")
+        if encoding != "utf8" and hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(errors="replace")
+            except (ValueError, OSError):
+                pass
 
 
 # ===================================================================
@@ -77,83 +171,91 @@ logger: Optional[logging.Logger] = None
 # ===================================================================
 
 
+def _plural(count: int, singular: str, plural: str) -> str:
+    """``1 tabla`` / ``2 tablas``."""
+    return f"{count} {singular if count == 1 else plural}"
+
+
 class ScavengrCLI:
     """Clase principal del CLI de Scavengr"""
 
-    def __init__(self) -> None:
+    def __init__(self, console: Optional[Console] = None) -> None:
         self.version: str = __version__
+        self.console: Console = console or Console()
+
+    def _fail(self, message: str) -> bool:
+        """Muestra un error y deja el detalle (traza) para --verbose."""
+        self.console.error(message)
+        logger.debug("Detalle del error", exc_info=True)
+        return False
 
     def extract_command(self, args: argparse.Namespace) -> bool:
         """Comando para extraer metadatos y generar DBML usando caso de uso."""
-        if logger is None:
-            return False
+        from scavengr.config.env_config import EnvConfigManager
 
         try:
-            logger.info("[EXTRACT] Iniciando extracción de metadatos...")
-
-            # Cargar configuración
-            from scavengr.config.env_config import EnvConfigManager
-
             env_manager: EnvConfigManager = EnvConfigManager(
                 getattr(args, "env_file", None)
             )
-            if env_manager.loaded_files:
-                logger.info(
-                    f"[INFO] Configuración cargada desde: {', '.join(env_manager.loaded_files)}"
-                )
-            else:
-                logger.info("[INFO] Configuración: variables del proceso (no hay archivos .env)")
+        except Exception as e:
+            return self._fail(str(e))
 
-            # Validar configuración
+        if env_manager.loaded_files:
+            self.console.info(
+                f"Configuración cargada desde: {', '.join(env_manager.loaded_files)}"
+            )
+        else:
+            self.console.info("Configuración: variables del proceso (no hay archivos .env)")
+
+        try:
             validation: Dict[str, Any] = env_manager.validate_config()
             if not validation["valid"]:
-                logger.error("[ERROR] Configuración inválida:")
                 for issue in validation["issues"]:
-                    logger.error(f"  - {issue}")
+                    self.console.error(issue)
+                if not env_manager.loaded_files:
+                    self.console.info(
+                        "Crea un archivo de configuración con 'scavengr init' "
+                        "o indica uno con --env-file."
+                    )
                 return False
 
-            if validation["warnings"]:
-                for warning in validation["warnings"]:
-                    logger.warning(f"[WARNING] {warning}")
+            for warning in validation["warnings"]:
+                self.console.warning(warning)
 
             db_config: Dict[str, Any] = env_manager.get_db_config()
             generation_config: Dict[str, Any] = env_manager.get_generation_config()
+        except ConfigError as e:
+            return self._fail(str(e))
 
-            logger.info(f"[INFO] Sistema: {generation_config['source_system']['name']}")
-            logger.info(
-                f"[INFO] BD configurada: {db_config['type']} en {db_config['host']}"
+        logger.debug(f"Sistema: {generation_config['source_system']['name']}")
+
+        # Determinar archivo de salida
+        output_file: str = (
+            args.output or f"{generation_config['file_prefix']}_extracted.dbml"
+        )
+
+        # Validar flags de cache
+        use_cache: bool = getattr(args, "cache", False)
+        force_refresh: bool = getattr(args, "force_refresh", False)
+
+        if force_refresh and not use_cache:
+            self.console.warning("--force-refresh requiere --cache; se activa la caché.")
+            use_cache = True
+
+        if use_cache:
+            self.console.info(
+                "Caché activada: se descarta la guardada y se vuelve a leer la base"
+                if force_refresh
+                else "Caché activada (24 horas)"
             )
 
-            # Determinar archivo de salida
-            output_file: str = (
-                args.output or f"{generation_config['file_prefix']}_extracted.dbml"
-            )
+        port = f":{db_config['port']}" if db_config.get("port") else ""
+        # Con --cache puede no haber conexión; el resultado dice de dónde salió
+        self.console.info(
+            f"Base de datos: {db_config['type']} en {db_config['host']}{port}"
+        )
 
-            # Validar flags de cache
-            use_cache: bool = getattr(args, "cache", False)
-            force_refresh: bool = getattr(args, "force_refresh", False)
-
-            if force_refresh and not use_cache:
-                logger.warning(
-                    "[WARNING] --force-refresh requiere --cache, habilitando cache automáticamente"
-                )
-                use_cache = True
-
-            # Log de configuración de cache
-            if use_cache:
-                if force_refresh:
-                    logger.info("[CACHE] Cache habilitado con forzado de refresco")
-                else:
-                    logger.info("[CACHE] Cache habilitado (TTL: 24h)")
-            else:
-                logger.debug("[CACHE] Cache deshabilitado")
-
-            # Feedback al usuario
-            provide_user_feedback(
-                f"Conectando a {db_config['type']} en {db_config['host']}", "info"
-            )
-
-            # Ejecutar caso de uso
+        try:
             from scavengr.application import ExtractionResult, ExtractMetadata
 
             use_case: ExtractMetadata = ExtractMetadata(
@@ -163,34 +265,21 @@ class ScavengrCLI:
                 force_refresh=force_refresh,
             )
             result: ExtractionResult = use_case.execute(output_file)
-
-            # Procesar resultado
-            if result.success:
-                provide_user_feedback(
-                    f"Esquema extraído exitosamente: {result.tables_count} tablas procesadas",
-                    "success",
-                )
-                logger.info(
-                    f"[SUCCESS] Extracción completada: {result.output_path} "
-                    f"({result.file_size:,} bytes)"
-                )
-                logger.info(
-                    f"[STATS] {result.tables_count} tablas, "
-                    f"{result.columns_count} columnas, "
-                    f"{result.relationships_count} relaciones"
-                )
-                return True
-            else:
-                logger.error(f"[ERROR] Error en extracción: {result.error_message}")
-                provide_user_feedback(f"Error: {result.error_message}", "error")
-                return False
-
         except Exception as e:
-            logger.error(f"[ERROR] Error en extracción: {str(e)}")
-            provide_user_feedback(f"Error inesperado: {str(e)}", "error")
-            return False
+            return self._fail(f"La extracción falló: {e}")
 
-    def _categorize_warnings(self, warnings: list) -> str:
+        if not result.success:
+            return self._fail(result.error_message or "La extracción falló")
+
+        origen = ", desde la caché" if result.from_cache else ""
+        self.console.success(
+            f"DBML generado: {result.output_path} "
+            f"({result.tables_count} tablas, {result.columns_count} columnas, "
+            f"{result.relationships_count} relaciones, {result.file_size:,} bytes{origen})"
+        )
+        return True
+
+    def _categorize_warnings(self, warnings: list[Any]) -> str:
         """
         Categoriza los warnings y genera un resumen.
 
@@ -233,123 +322,74 @@ class ScavengrCLI:
         # Construir resumen
         parts = []
         if categories["sin_pk"] > 0:
-            parts.append(f"{categories['sin_pk']} tablas sin PK")
+            parts.append(_plural(categories["sin_pk"], "tabla sin PK", "tablas sin PK"))
         if categories["mysql_btree"] > 0:
-            parts.append(f"{categories['mysql_btree']} indices BTREE sin columnas")
+            parts.append(_plural(categories["mysql_btree"], "índice BTREE sin columnas", "índices BTREE sin columnas"))
         if categories["mysql_primary"] > 0:
-            parts.append(f"{categories['mysql_primary']} indices PRIMARY sin columnas")
+            parts.append(_plural(categories["mysql_primary"], "índice PRIMARY sin columnas", "índices PRIMARY sin columnas"))
         if categories["pg_camelcase"] > 0:
-            parts.append(f"{categories['pg_camelcase']} identificadores CamelCase")
+            parts.append(_plural(categories["pg_camelcase"], "identificador CamelCase", "identificadores CamelCase"))
         if categories["pg_tipos_espacios"] > 0:
-            parts.append(f"{categories['pg_tipos_espacios']} tipos con espacios")
+            parts.append(_plural(categories["pg_tipos_espacios"], "tipo con espacios", "tipos con espacios"))
         if categories["mssql_autoreference"] > 0:
-            parts.append(f"{categories['mssql_autoreference']} auto-referencias")
+            parts.append(_plural(categories["mssql_autoreference"], "autorreferencia", "autorreferencias"))
         if categories["sin_tablas"] > 0:
             parts.append("esquema vacío")
         if categories["sin_columnas"] > 0:
-            parts.append(f"{categories['sin_columnas']} tablas sin columnas")
+            parts.append(_plural(categories["sin_columnas"], "tabla sin columnas", "tablas sin columnas"))
 
+        total = _plural(len(warnings), "advertencia encontrada", "advertencias encontradas")
         if not parts:
-            return f"{len(warnings)} advertencias encontradas"
+            return total
 
-        return f"{len(warnings)} advertencias encontradas ({', '.join(parts)})"
+        return f"{total} ({', '.join(parts)})"
 
     def validate_command(self, args: argparse.Namespace) -> bool:
         """Comando para validar archivos DBML usando caso de uso."""
-        if logger is None:
-            return False
-
         try:
-            logger.info(f"[VALIDATE] Validando archivo DBML: {args.input}")
-
-            # Validar que el archivo existe
             input_path: Path = validate_file_exists(args.input, "Archivo DBML")
-            provide_user_feedback(f"Validando: {input_path}", "info")
 
-            # Ejecutar caso de uso
             from scavengr.application import ValidateDBML, ValidationResult
 
             use_case: ValidateDBML = ValidateDBML()
             result: ValidationResult = use_case.execute(str(input_path))
-
-            # Procesar resultado
-            if result.is_valid:
-                logger.info("[SUCCESS] Archivo DBML válido")
-                logger.info(
-                    f"[STATS] {result.tables_count} tablas, "
-                    f"{result.relationships_count} relaciones"
-                )
-                provide_user_feedback(
-                    f"Validación exitosa: {result.tables_count} tablas encontradas",
-                    "success",
-                )
-
-                # Mostrar advertencias si las hay
-                if result.has_warnings():
-                    logger.warning(
-                        f"[WARNING] {len(result.get_warnings())} advertencias encontradas:"
-                    )
-                    for warning in result.get_warnings():
-                        logger.warning(f"  - {warning.message}")
-
-                    # Generar resumen de categorías de warnings
-                    warning_summary = self._categorize_warnings(result.get_warnings())
-                    if warning_summary:
-                        provide_user_feedback(warning_summary, "warning")
-
-                return True
-            else:
-                logger.error("[ERROR] Archivo DBML inválido")
-                logger.error(f"[ERROR] {len(result.get_errors())} errores encontrados:")
-
-                # Mostrar errores
-                for error in result.get_errors():
-                    error_msg = error.message
-                    if error.line:
-                        error_msg = f"Línea {error.line}: {error_msg}"
-                    logger.error(f"  - {error_msg}")
-                    provide_user_feedback(error_msg, "error")
-
-                return False
-
         except Exception as e:
-            logger.error(f"[ERROR] Error al validar DBML: {str(e)}")
-            provide_user_feedback(f"Error inesperado: {str(e)}", "error")
+            return self._fail(str(e))
+
+        if not result.is_valid:
+            for error in result.get_errors():
+                message = error.message
+                if error.line:
+                    message = f"Línea {error.line}: {message}"
+                self.console.error(message)
+            errores = _plural(len(result.get_errors()), "error", "errores")
+            self.console.error(f"DBML inválido: {input_path} ({errores})")
             return False
+
+        for warning in result.get_warnings():
+            self.console.warning(warning.message)
+
+        self.console.success(
+            f"DBML válido: {input_path} "
+            f"({result.tables_count} tablas, {result.relationships_count} relaciones)"
+        )
+        if result.has_warnings():
+            self.console.info(self._categorize_warnings(result.get_warnings()))
+        return True
 
     def dictionary_command(self, args: argparse.Namespace) -> bool:
         """Comando para generar diccionarios de datos usando caso de uso."""
-        if logger is None:
-            return False
-
         try:
-            logger.info(f"[DICTIONARY] Generando diccionario desde: {args.input}")
-
-            # Validar archivo de entrada
             input_path: Path = validate_input_file_format(args.input)
-            provide_user_feedback(
-                f"Archivo de entrada validado: {input_path}", "success"
-            )
-
-            # Validar permisos de escritura
             try:
-                output_path: Path = validate_write_permissions(args.output)
-                provide_user_feedback(
-                    f"Permisos de escritura verificados: {output_path.parent}", "info"
-                )
+                validate_write_permissions(args.output)
             except Exception as e:
-                provide_user_feedback(
-                    f"No se puede escribir en: {args.output}. Detalle: {str(e)}",
-                    "error",
-                )
-                logger.error(f"[ERROR] Permisos de escritura: {str(e)}")
-                return False
+                return self._fail(f"No se puede escribir en {args.output}: {e}")
 
-            # Determinar formato de salida
             output_format: str = validate_output_format(args.output, args.format)
-            logger.info(f"[INFO] Formato de salida: {output_format.upper()}")
+            logger.debug(f"Formato de salida: {output_format}")
 
-            # Cargar configuración para contexto
+            # Configuración solo para el contexto del diccionario (nombre del sistema)
             from scavengr.config.env_config import EnvConfigManager
 
             env_manager: EnvConfigManager = EnvConfigManager(
@@ -357,7 +397,6 @@ class ScavengrCLI:
             )
             generation_config: Dict[str, Any] = env_manager.get_generation_config()
 
-            # Ejecutar caso de uso
             from scavengr.application import DictionaryResult, GenerateDictionary
 
             use_case: GenerateDictionary = GenerateDictionary(config=generation_config)
@@ -366,81 +405,44 @@ class ScavengrCLI:
                 output_path=args.output,
                 output_format=output_format,
             )
-
-            # Procesar resultado
-            if result.success:
-                logger.info(f"[SUCCESS] Diccionario generado: {result.output_path}")
-                logger.info(
-                    f"[STATS] {result.entries_count} entradas, "
-                    f"formato {result.format.upper()}, "
-                    f"{result.file_size:,} bytes"
-                )
-                provide_user_feedback(
-                    f"Diccionario generado exitosamente: {result.entries_count} entradas",
-                    "success",
-                )
-                return True
-            else:
-                logger.error(
-                    f"[ERROR] Error generando diccionario: {result.error_message}"
-                )
-                provide_user_feedback(f"Error: {result.error_message}", "error")
-                return False
-
         except Exception as e:
-            logger.error(f"[ERROR] Error al generar diccionario: {str(e)}")
-            provide_user_feedback(f"Error inesperado: {str(e)}", "error")
-            return False
+            return self._fail(str(e))
+
+        if not result.success:
+            return self._fail(f"No se pudo generar el diccionario: {result.error_message}")
+
+        self.console.success(
+            f"Diccionario generado: {result.output_path} "
+            f"({result.entries_count} entradas, {result.format.upper()}, "
+            f"{result.file_size:,} bytes)"
+        )
+        return True
 
     def report_command(self, args: argparse.Namespace) -> bool:
         """Comando para generar informes avanzados usando caso de uso."""
-        if logger is None:
-            return False
-
         try:
-            logger.info(f"[REPORT] Generando informe desde: {args.input}")
-
-            # Validar que el archivo existe
             input_path: Path = validate_file_exists(args.input, "Archivo DBML")
-            provide_user_feedback(f"Generando informe desde: {input_path}", "info")
 
-            # Ejecutar caso de uso
             from scavengr.application import GenerateReport, ReportResult
 
             use_case: GenerateReport = GenerateReport(version=self.version)
             result: ReportResult = use_case.execute(str(input_path), args.output)
-
-            # Procesar resultado
-            if result.success:
-                logger.info(f"[SUCCESS] Informe generado: {result.output_path}")
-                logger.info(
-                    f"[STATS] {result.tables_analyzed} tablas, "
-                    f"{result.columns_analyzed} columnas analizadas"
-                )
-                logger.info(f"[STATS] Score de calidad: {result.quality_score}%")
-                provide_user_feedback(
-                    f"Informe generado exitosamente: formato {result.format.upper()}",
-                    "success",
-                )
-                return True
-            else:
-                logger.error(f"[ERROR] Error generando informe: {result.error_message}")
-                provide_user_feedback(f"Error: {result.error_message}", "error")
-                return False
-
         except Exception as e:
-            logger.error(f"[ERROR] Error al generar informe: {str(e)}")
-            provide_user_feedback(f"Error inesperado: {str(e)}", "error")
-            return False
+            return self._fail(str(e))
+
+        if not result.success:
+            return self._fail(result.error_message or "No se pudo generar el informe")
+
+        self.console.success(
+            f"Informe generado: {result.output_path} "
+            f"({result.format.upper()}, {result.tables_analyzed} tablas, "
+            f"{result.columns_analyzed} columnas, calidad {result.quality_score}%)"
+        )
+        return True
 
     def init_command(self, args: argparse.Namespace) -> bool:
         """Comando para inicializar configuración de Scavengr."""
-        if logger is None:
-            return False
-
         try:
-            logger.info("[INIT] Inicializando configuración de Scavengr...")
-
             # Determinar ruta del archivo .env
             if args.global_config:
                 env_path: str = os.path.expanduser("~/.scavengr.env")
@@ -452,16 +454,16 @@ class ScavengrCLI:
             # Verificar si ya existe
             if os.path.exists(env_path):
                 response: str = input(
-                    f"⚠️  Ya existe configuración {config_type} en {env_path}. ¿Sobrescribir? (y/N): "
+                    f"Ya existe una configuración {config_type} en {env_path}. ¿Sobrescribir? (y/N): "
                 )
                 if response.lower() not in ["y", "yes", "sí", "s"]:
-                    logger.info("[CANCELLED] Inicialización cancelada por el usuario")
+                    self.console.info("Inicialización cancelada; el archivo no cambió.")
                     return True
 
             # Contenido del archivo .env de ejemplo
             env_content: str = """
 # ====================================================================
-# 🗃️ SCAVENGR - CONFIGURACIÓN DE VARIABLES DE ENTORNO
+# SCAVENGR - CONFIGURACIÓN DE VARIABLES DE ENTORNO
 # ====================================================================
 
 # CONFIGURACIÓN DE BASE DE DATOS (REQUERIDA)
@@ -492,27 +494,19 @@ OUTPUT_FILE_PREFIX=diccionario_datos
             # Escribir archivo
             with open(env_path, "w", encoding="utf-8") as f:
                 f.write(env_content)
-
-            logger.info(f"[SUCCESS] Configuración {config_type} creada: {env_path}")
-            provide_user_feedback(
-                f"Configuración {config_type} creada exitosamente", "success"
-            )
-
-            print()
-            print("📝 Próximos pasos:")
-            if config_type == "global":
-                print(f"   1. Edite el archivo: {env_path}")
-            else:
-                print("   1. Edite el archivo .env en este directorio")
-            print("   2. Configure sus credenciales de base de datos")
-            print("   3. Ejecute: scavengr extract -o mi-esquema.dbml")
-
-            return True
-
         except Exception as e:
-            logger.error(f"[ERROR] Error al inicializar configuración: {str(e)}")
-            provide_user_feedback(f"Error inesperado: {str(e)}", "error")
-            return False
+            return self._fail(f"No se pudo crear la configuración: {e}")
+
+        self.console.success(f"Configuración {config_type} creada: {env_path}")
+        self.console.info("")
+        self.console.info("Próximos pasos:")
+        if config_type == "global":
+            self.console.info(f"   1. Edite el archivo: {env_path}")
+        else:
+            self.console.info("   1. Edite el archivo .env en este directorio")
+        self.console.info("   2. Configure sus credenciales de base de datos")
+        self.console.info("   3. Ejecute: scavengr extract -o mi-esquema.dbml")
+        return True
 
 
 def setup_argument_parser() -> argparse.ArgumentParser:
@@ -558,7 +552,7 @@ PARA MÁS INFORMACIÓN:
 
     parser: argparse.ArgumentParser = argparse.ArgumentParser(
         prog="scavengr",
-        description="🗃️ Scavengr - Descubre lo que tus bases esconden",
+        description="Scavengr - Descubre lo que tus bases esconden",
         epilog=examples,
         formatter_class=ScavengrHelpFormatter,
     )
@@ -575,7 +569,7 @@ PARA MÁS INFORMACIÓN:
     parser.add_argument(
         "--verbose",
         action="store_true",
-        help="Habilita el modo detallado (DEBUG) para el logging.",
+        help="Muestra el detalle de cada paso, con fecha, nivel y módulo.",
     )
 
     # Subcommands
@@ -610,14 +604,14 @@ SISTEMA DE CACHÉ:
     --force-refresh      Invalida caché existente (requiere --cache)
 
   Primer uso:
-    1. scavengr extract --cache -o schema.dbml  → Extrae y guarda en caché
-    2. scavengr extract --cache -o schema.dbml  → Lee desde caché (rápido)
+    1. scavengr extract --cache -o schema.dbml  # Extrae y guarda en caché
+    2. scavengr extract --cache -o schema.dbml  # Lee desde caché (rápido)
     3. Si BD cambia: --force-refresh para actualizar
 
 SALIDA:
   - Archivo DBML con tablas, columnas, relaciones e índices
-  - Log detallado con conteo de metadatos extraídos
-  - Mensaje de caché: [CACHE HIT] o [CACHE MISS] (si --cache activo)
+  - Resumen con el conteo de tablas, columnas y relaciones, y si salió de la caché
+  - Con --verbose, el detalle de cada paso
         """,
         formatter_class=ScavengrHelpFormatter,
     )
@@ -652,11 +646,11 @@ EJEMPLOS:
   scavengr --verbose validate -i esquema.dbml     # Con detalles de cada validación
 
 VALIDACIONES REALIZADAS:
-  ✓ Existencia y permisos del archivo
-  ✓ Que el archivo se pueda parsear
-  ✓ Tablas con columnas y llave primaria
-  ✓ Relaciones que apuntan a tablas y columnas existentes
-  ✓ Patrones por motor (índices sin columnas, camelCase, tipos con espacios)
+  - Existencia y permisos del archivo
+  - Que el archivo se pueda parsear
+  - Tablas con columnas y llave primaria
+  - Relaciones que apuntan a tablas y columnas existentes
+  - Patrones por motor (índices sin columnas, camelCase, tipos con espacios)
 
   No es una validación completa del formato DBML.
 
@@ -720,18 +714,18 @@ EJEMPLOS:
   scavengr --verbose report -i esquema.dbml -o reporte.xlsx  # Con detalles
 
 ANÁLISIS INCLUIDO:
-  📊 Score de calidad (4 dimensiones):
+  Score de calidad (4 dimensiones):
     - Completitud
     - Integridad referencial
     - Consistencia de nombres
     - Documentación
 
-  📈 Estadísticas:
+  Estadísticas:
     - Distribución de tipos de datos
     - Relaciones
     - Sensibilidad de las columnas
 
-  💡 Recomendaciones
+  Recomendaciones
 
 SALIDA:
   - .xlsx: Excel de 5 hojas (Resumen General, Calidad de Datos,
@@ -768,9 +762,9 @@ NOTAS:
   - Precedencia: variables del proceso > .env.local > .env > ~/.scavengr.env
 
 SEGURIDAD:
-  ⚠️  El archivo .env contiene credenciales - NUNCA lo debes incluir en commits con Git
-  ✓ Se proporciona plantilla con valores seguros por defecto
-  ✓ Se recomienda chmod 600 ~/.scavengr.env (Habilita solo lectura/escritura al usuario)
+  - El archivo .env contiene credenciales: nunca lo incluyas en commits de Git
+  - La plantilla trae valores de ejemplo, sin credenciales reales
+  - Se recomienda chmod 600 ~/.scavengr.env (lectura y escritura solo para tu usuario)
         """,
         formatter_class=ScavengrHelpFormatter,
     )
@@ -784,13 +778,16 @@ SEGURIDAD:
     return parser
 
 
-def execute_command(command: str, args: argparse.Namespace) -> bool:
+def execute_command(
+    command: str, args: argparse.Namespace, console: Optional[Console] = None
+) -> bool:
     """
     Dispatcher de comandos - ejecuta el comando correspondiente.
 
     Args:
         command: Nombre del comando a ejecutar
         args: Argumentos parseados
+        console: Salida a usar (por defecto, sin color)
 
     Returns:
         bool: True si el comando se ejecutó exitosamente
@@ -798,7 +795,7 @@ def execute_command(command: str, args: argparse.Namespace) -> bool:
     Raises:
         ProcessingError: Si hay error en el procesamiento
     """
-    cli: ScavengrCLI = ScavengrCLI()
+    cli: ScavengrCLI = ScavengrCLI(console)
 
     command_map: Dict[str, Any] = {
         Commands.EXTRACT: cli.extract_command,
@@ -818,37 +815,38 @@ def execute_command(command: str, args: argparse.Namespace) -> bool:
     return result
 
 
-def main() -> int:
-    """Función principal del CLI - simplificada y modular."""
-    parser: argparse.ArgumentParser = setup_argument_parser()
-    args: argparse.Namespace = parser.parse_args()
+def main(argv: Optional[List[str]] = None) -> int:
+    """Punto de entrada de la CLI.
 
-    # Configurar logging según el argumento verbose
-    global logger
-    if args.verbose:
-        logger = setup_logging(verbose=True)
-        logger.info("Modo detallado (DEBUG) activado")
-        logger.debug(f"Argumentos parseados: {vars(args)}")
-    else:
-        logger = setup_logging(verbose=False)
+    Args:
+        argv: Argumentos (sin el nombre del programa). Por defecto, los de ``sys.argv``.
+
+    Returns:
+        int: Código de salida (0 = éxito, 1 = error).
+    """
+    _ensure_encodable_streams()
+    parser: argparse.ArgumentParser = setup_argument_parser()
+    args: argparse.Namespace = parser.parse_args(argv)
+
+    console = Console(
+        color_out=supports_color(sys.stdout), color_err=supports_color(sys.stderr)
+    )
+    _configure_logging(args.verbose, console)
+    logger.debug(f"Argumentos: {vars(args)}")
 
     if not args.command:
         parser.print_help()
         return 1
 
-    # Ejecutar comando usando el dispatcher
     try:
-        success: bool = execute_command(args.command, args)
+        success: bool = execute_command(args.command, args, console)
         return 0 if success else 1
-
     except KeyboardInterrupt:
-        logger.info("[CANCELLED] Operacion cancelada por el usuario")
-        return 1
-    except ScavengrError as e:
-        logger.error(f"[ERROR] {str(e)}")
+        console.error("Operación cancelada por el usuario")
         return 1
     except Exception as e:
-        logger.error(f"[ERROR] Error inesperado: {str(e)}")
+        console.error(str(e))
+        logger.debug("Detalle del error", exc_info=True)
         return 1
 
 

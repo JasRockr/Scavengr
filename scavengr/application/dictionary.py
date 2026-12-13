@@ -124,35 +124,35 @@ class GenerateDictionary:
             ValueError: Si el formato de salida no es soportado.
         """
         try:
-            logger.info(f"[DICTIONARY] Generando diccionario desde: {input_path}")
-            logger.debug(f"[DEBUG] Formato de salida: {output_format.upper()}")
-            logger.debug(f"[DEBUG] Archivo destino: {output_path}")
+            logger.info(f"Generando diccionario desde: {input_path}")
+            logger.debug(f"Formato de salida: {output_format.upper()}")
+            logger.debug(f"Archivo destino: {output_path}")
 
             # Paso 1: Validar archivo de entrada
-            logger.debug("[DEBUG] Paso 1: Validando archivo de entrada...")
+            logger.debug("Paso 1: Validando archivo de entrada...")
             if not os.path.exists(input_path):
                 raise FileNotFoundError(f"Archivo no encontrado: {input_path}")
             logger.debug(
-                f"[DEBUG] Archivo DBML válido: {os.path.getsize(input_path)} bytes"
+                f"Archivo DBML válido: {os.path.getsize(input_path)} bytes"
             )
 
             # Paso 2: Parsear DBML
-            logger.debug("[DEBUG] Paso 2: Parseando archivo DBML...")
+            logger.debug("Paso 2: Parseando archivo DBML...")
             schema = self._parse_dbml(input_path)
             logger.debug(
-                f"[DEBUG] Esquema parseado: {len(schema.tables)} tablas encontradas"
+                f"Esquema parseado: {len(schema.tables)} tablas encontradas"
             )
 
             # Paso 3: Generar entradas del diccionario
-            logger.debug("[DEBUG] Paso 3: Generando entradas del diccionario...")
+            logger.debug("Paso 3: Generando entradas del diccionario...")
             entries = self._generate_dictionary_entries(schema)
             logger.debug(
-                f"[DEBUG] Diccionario generado: {len(entries)} entradas procesadas"
+                f"Diccionario generado: {len(entries)} entradas procesadas"
             )
 
             # Paso 4: Exportar a formato deseado
             logger.debug(
-                f"[DEBUG] Paso 4: Exportando a formato {output_format.upper()}..."
+                f"Paso 4: Exportando a formato {output_format.upper()}..."
             )
             self._export_dictionary(entries, output_path, output_format)
 
@@ -168,14 +168,14 @@ class GenerateDictionary:
             )
 
             logger.info(
-                f"[SUCCESS] Diccionario generado: "
+                f"Diccionario generado: "
                 f"{result.entries_count} entradas en formato {output_format}"
             )
 
             return result
 
         except Exception as e:
-            logger.error(f"[ERROR] Error generando diccionario: {str(e)}")
+            logger.debug("Error generando diccionario", exc_info=True)
 
             return DictionaryResult(success=False, error_message=str(e))
 
@@ -188,7 +188,7 @@ class GenerateDictionary:
         Returns:
             DatabaseSchema: Esquema parseado.
         """
-        logger.info("[INFO] Parseando archivo DBML...")
+        logger.info("Parseando archivo DBML...")
 
         # Instanciar parser con la ruta del archivo
         parser = DBMLParser(file_path)
@@ -203,7 +203,7 @@ class GenerateDictionary:
         )
 
         logger.info(
-            f"[INFO] Parseado exitoso: "
+            f"Parseado exitoso: "
             f"{len(schema.tables)} tablas, "
             f"{len(schema.relationships)} relaciones"
         )
@@ -221,7 +221,7 @@ class GenerateDictionary:
         Returns:
             List[Dict[str, Any]]: Lista de entradas del diccionario.
         """
-        logger.info("[INFO] Generando entradas del diccionario...")
+        logger.info("Generando entradas del diccionario...")
 
         entries = []
 
@@ -243,7 +243,7 @@ class GenerateDictionary:
                 )
                 entries.append(entry)
 
-        logger.info(f"[INFO] Generadas {len(entries)} entradas")
+        logger.info(f"Generadas {len(entries)} entradas")
 
         return entries
 
@@ -447,7 +447,7 @@ class GenerateDictionary:
             output_path (str): Ruta del archivo de salida.
             output_format (str): Formato de salida.
         """
-        logger.info(f"[INFO] Exportando a formato {output_format}...")
+        logger.info(f"Exportando a formato {output_format}...")
 
         # Crear directorio si no existe
         output_dir = os.path.dirname(output_path)
@@ -458,4 +458,4 @@ class GenerateDictionary:
         writer = OutputWriter(output_path, output_format)
         writer.write(entries)
 
-        logger.info(f"[INFO] Diccionario exportado: {output_path}")
+        logger.info(f"Diccionario exportado: {output_path}")
