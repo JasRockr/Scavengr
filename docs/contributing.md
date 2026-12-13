@@ -92,7 +92,8 @@ Para lo que depende de la consola (codificación, colores), ejecuta `python -m s
 - Mensajes con [Conventional Commits](https://www.conventionalcommits.org/es/): `fix(scanner): …`, `docs: …`. Si el cambio corrige un hallazgo de la auditoría, pon su ID al final: `[C2]`.
 - Cada arreglo de un hallazgo lleva primero una prueba que falla contra el laboratorio y después el arreglo.
 - Para fusionar en `main` tienen que pasar los checks `test`, `lint`, `security` y `docs`.
-- Si cambias el comportamiento, actualiza el README, `docs/` y el CHANGELOG en el mismo PR.
+- Si cambias el comportamiento, actualiza el README, `docs/` y el CHANGELOG en el mismo PR. La plantilla del PR trae la lista de lo que hay que revisar.
+- En el CHANGELOG, un hallazgo corregido se cita entre paréntesis: `(C2)`. Si el arreglo es parcial, `(C5 parcial)`. `tests/unit/test_docs_alineadas.py` falla si el README, `docs/guide/` o la página de inicio (`index.html`) siguen anunciando como limitación un hallazgo que el CHANGELOG da por corregido, o si el README y `index.html` no listan los mismos abiertos. En `index.html`, esa lista va en el atributo `data-hallazgos` de la tarjeta "Limitaciones conocidas".
 
 ## Documentación
 

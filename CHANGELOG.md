@@ -19,6 +19,7 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - `ExtractionResult.from_cache` indica si los metadatos salieron de la caché; `extract` lo muestra en el resumen.
 - `scavengr.cli.main` acepta la lista de argumentos (`main(["validate", "-i", "x.dbml"])`), útil para probar la CLI sin un proceso aparte.
 - `Relationship` trae `columns`, `ref_columns` y `constraint_name`: una FK compuesta es una sola relación con sus columnas en orden. `from_column` y `to_column` siguen existiendo y son la primera columna de cada lado.
+- Prueba que mantiene alineada la documentación: falla si el README, `docs/guide/` o la página de inicio anuncian como limitación un hallazgo que el CHANGELOG ya da por corregido. Plantilla de PR con la lista de documentación a revisar.
 
 ### Changed
 

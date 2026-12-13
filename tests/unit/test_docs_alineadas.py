@@ -1,0 +1,67 @@
+"""La documentación pública no anuncia como limitación lo que ya se corrigió.
+
+Un hallazgo de la auditoría (C1, A2, M3, N12…) está corregido cuando el CHANGELOG de la
+versión en curso lo cita entre paréntesis, así: `(C2)`. Un arreglo parcial se escribe
+`(C5 parcial)` y no cuenta como cerrado.
+
+- Ningún hallazgo corregido aparece en el README, en `index.html` ni en `docs/guide/`.
+- La sección "Estado del proyecto" del README y la tarjeta de limitaciones de `index.html`
+  (atributo `data-hallazgos`) listan los mismos hallazgos abiertos.
+"""
+
+import re
+from pathlib import Path
+
+import pytest
+
+RAIZ = Path(__file__).resolve().parents[2]
+ID = re.compile(r"\b([CAMN]\d{1,2})\b")
+CERRADO = re.compile(r"\(([CAMN]\d{1,2})\)")
+
+
+def _leer(ruta):
+    return (RAIZ / ruta).read_text(encoding="utf-8")
+
+
+def _cerrados():
+    changelog = _leer("CHANGELOG.md")
+    inicio = changelog.index("## [Unreleased]")
+    fin = changelog.index("\n## [", inicio + 1)
+    return set(CERRADO.findall(changelog[inicio:fin]))
+
+
+def _estado_readme():
+    readme = _leer("README.md")
+    inicio = readme.index("## Estado del proyecto")
+    fin = readme.index("\n## ", inicio + 1)
+    return set(ID.findall(readme[inicio:fin]))
+
+
+def _tarjeta_index():
+    match = re.search(r'data-hallazgos="([^"]*)"', _leer("index.html"))
+    assert match, "index.html: falta data-hallazgos en la tarjeta de limitaciones conocidas"
+    return set(match.group(1).split())
+
+
+PUBLICOS = ["README.md", "index.html", *sorted(p.relative_to(RAIZ).as_posix() for p in (RAIZ / "docs/guide").glob("*.md"))]
+
+
+@pytest.mark.parametrize("ruta", PUBLICOS)
+def test_no_anuncia_hallazgos_corregidos(ruta):
+    texto = _leer(ruta)
+    vistos = {}
+    for match in ID.finditer(texto):
+        vistos.setdefault(match.group(1), texto[: match.start()].count("\n") + 1)
+    corregidos = {hallazgo: linea for hallazgo, linea in vistos.items() if hallazgo in _cerrados()}
+    assert not corregidos, (
+        f"{ruta} menciona hallazgos que el CHANGELOG da por corregidos (hallazgo: línea): {corregidos}"
+    )
+
+
+def test_readme_e_index_listan_los_mismos_abiertos():
+    readme, index = _estado_readme(), _tarjeta_index()
+    assert readme == index, f"Solo en el README: {sorted(readme - index)}; solo en index.html: {sorted(index - readme)}"
+
+
+def test_los_abiertos_no_estan_cerrados():
+    assert not (_tarjeta_index() & _cerrados())
