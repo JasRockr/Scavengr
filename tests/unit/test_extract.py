@@ -89,7 +89,7 @@ class TestExtractMetadata:
 
         # Mock get_primary_keys() - formato: [schema, table, column] para PostgreSQL
         scanner.get_primary_keys.return_value = [
-            ("public", "users", "id"),
+            ("public", "users", "id", 1),
         ]
 
         # Mock get_indexes() - formato: [schema, table, index_name, index_def, is_unique]
@@ -167,9 +167,9 @@ class TestExtractMetadata:
                 ),
             ]
             mock_scanner.get_foreign_keys.return_value = []
-            # MySQL usa formato de 2 campos: [table, column]
+            # (schema, table, column, position), igual en los tres motores
             mock_scanner.get_primary_keys.return_value = [
-                ("users", "id"),
+                ("test_db", "users", "id", 1),
             ]
             # MySQL usa formato de 6 campos: [schema, table, index_name, index_type, is_unique, columns]
             mock_scanner.get_indexes.return_value = [
@@ -216,9 +216,9 @@ class TestExtractMetadata:
                 ),
             ]
             mock_scanner.get_foreign_keys.return_value = []
-            # MSSQL usa formato de 2 campos: [table, column]
+            # (schema, table, column, position), igual en los tres motores
             mock_scanner.get_primary_keys.return_value = [
-                ("employees", "EmployeeID"),
+                ("dbo", "employees", "EmployeeID", 1),
             ]
             # MSSQL usa formato de 6 campos
             mock_scanner.get_indexes.return_value = [
@@ -310,8 +310,8 @@ class TestExtractMetadata:
                 ("fk_posts_user", "public", "posts", "user_id", "public", "users", "id", 1),
             ]
             mock_scanner.get_primary_keys.return_value = [
-                ("public", "users", "id"),
-                ("public", "posts", "id"),
+                ("public", "users", "id", 1),
+                ("public", "posts", "id", 1),
             ]
             mock_scanner.get_indexes.return_value = []
 
@@ -360,7 +360,7 @@ class TestExtractMetadata:
                 ("fk_self_ref", "public", "departments", "id", "public", "departments", "id", 1),
             ]
             mock_scanner.get_primary_keys.return_value = [
-                ("public", "departments", "id"),
+                ("public", "departments", "id", 1),
             ]
             mock_scanner.get_indexes.return_value = []
 
@@ -496,7 +496,7 @@ class TestExtractMetadata:
             ]
             mock_scanner.get_foreign_keys.return_value = []
             mock_scanner.get_primary_keys.return_value = [
-                ("public", "users", "id"),
+                ("public", "users", "id", 1),
             ]
             mock_scanner.get_indexes.return_value = [
                 (
@@ -550,7 +550,7 @@ class TestExtractMetadata:
                 ("test_db", "users", "id", "int", None, None, "NO", None),
             ]
             mock_scanner.get_foreign_keys.return_value = []
-            mock_scanner.get_primary_keys.return_value = [("users", "id")]
+            mock_scanner.get_primary_keys.return_value = [("test_db", "users", "id", 1)]
             # MySQL retorna tipos como '1', '2', 'BTREE', 'HASH'
             mock_scanner.get_indexes.return_value = [
                 ("test_db", "users", "idx1", "1", True, "id"),  # '1' -> 'btree'

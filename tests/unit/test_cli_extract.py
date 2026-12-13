@@ -55,6 +55,7 @@ class TestExtractCommand:
         result.output_path = "/tmp/test_extracted.dbml"
         result.file_size = 1024
         result.from_cache = False
+        result.warnings = []
         return result
 
     @pytest.fixture

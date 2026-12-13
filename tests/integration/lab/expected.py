@@ -30,3 +30,26 @@ COMPUESTA = {
     "mssql": ("ventas.items_hist", "ventas.items"),
     "mariadb": ("scv.items_hist", "scv.items"),
 }
+
+# PK de cada tabla que la tiene: tabla -> columnas en el orden de la restricción
+PKS = {
+    "postgres": {
+        "public.clientes": ("id",),
+        "ventas.pedidos": ("id",),
+        "ventas.items": ("pedido_id", "linea"),
+        "rrhh.clientes": ("codigo",),
+        "rrhh.empleados": ("id",),
+    },
+    "mssql": {
+        "dbo.clientes": ("id",),
+        "ventas.pedidos": ("id",),
+        "ventas.items": ("pedido_id", "linea"),
+        "rrhh.clientes": ("codigo",),
+        "rrhh.empleados": ("id",),
+    },
+    "mariadb": {
+        "scv.clientes": ("id",),
+        "scv.pedidos": ("id",),
+        "scv.items": ("pedido_id", "linea"),
+    },
+}
