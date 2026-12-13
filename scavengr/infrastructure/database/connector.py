@@ -98,6 +98,17 @@ class DatabaseConnector:
         self.config = config
         self.connection: Optional[Any] = None
         self.cursor: Optional[Any] = None
+        # True si la sesión quedó en modo de solo lectura (lo impone el motor)
+        self.read_only: bool = False
+        # Avisos de seguridad de la sesión (por ejemplo, si no se pudo abrir en solo lectura)
+        self.session_warnings: List[str] = []
+
+    def _read_only_failed(self, error: Exception) -> None:
+        """Registra que la sesión no quedó en solo lectura, para avisarlo."""
+        self.read_only = False
+        self.session_warnings.append(
+            f"No se pudo abrir la sesión en modo de solo lectura ({error}). Scavengr solo ejecuta consultas de lectura sobre el catálogo y no modifica datos; aun así, usa un usuario sin permisos de escritura."
+        )
 
     def connect(self) -> Optional[Any]:
         """
@@ -257,9 +268,18 @@ class MySQLConnector(DatabaseConnector):
                 user=self.config["user"],
                 password=self.config["password"],
             )
-            return self.connection
         except mysql_errors as e:
             raise ConnectionFailed(f"No se pudo conectar a MySQL: {e}") from e
+
+        # Sesión de solo lectura: cualquier escritura falla, aunque el usuario pueda (N15)
+        try:
+            cursor = self.connection.cursor()
+            cursor.execute("SET SESSION TRANSACTION READ ONLY")
+            cursor.close()
+            self.read_only = True
+        except mysql_errors as e:
+            self._read_only_failed(e)
+        return self.connection
 
 
 class PostgreSQLConnector(DatabaseConnector):
@@ -293,9 +313,16 @@ class PostgreSQLConnector(DatabaseConnector):
                 user=self.config["user"],
                 password=self.config["password"],
             )
-            return self.connection
         except pgsql_errors as e:
             raise ConnectionFailed(f"No se pudo conectar a PostgreSQL: {e}") from e
+
+        # Sesión de solo lectura: cualquier escritura falla, aunque el usuario pueda (N15)
+        try:
+            self.connection.set_session(readonly=True)
+            self.read_only = True
+        except pgsql_errors as e:
+            self._read_only_failed(e)
+        return self.connection
 
 
 def create_connector(config: Dict[str, Any]) -> DatabaseConnector:

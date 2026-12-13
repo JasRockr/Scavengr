@@ -108,6 +108,16 @@ class MetadataScanner(ABC):
         """
         return []
 
+    def get_security_warnings(self) -> List[str]:
+        """
+        Avisos de seguridad sobre la conexión, como un usuario con permisos de escritura
+        en un motor que no permite abrir la sesión en solo lectura.
+
+        Returns:
+            List[str]: Avisos; vacía si no hay nada que advertir.
+        """
+        return []
+
     def get_schema_info(self) -> Dict[str, Any]:
         """
         Obtener información completa del esquema de la base de datos.

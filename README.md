@@ -127,7 +127,7 @@ Crea el archivo `.env` con la plantilla. Si ya existe, pregunta antes de sobresc
 
 ## Permisos en la base de datos
 
-Scavengr solo ejecuta consultas de lectura sobre el catálogo del motor, pero no abre la sesión en modo de solo lectura. Usa un usuario sin permisos de escritura.
+Scavengr solo ejecuta consultas de lectura sobre el catálogo del motor. En PostgreSQL y MySQL/MariaDB abre la sesión en modo de solo lectura, así que no puede escribir aunque el usuario tenga permisos. SQL Server no tiene ese modo: si el usuario puede escribir, `extract` lo avisa. En cualquier motor, lo recomendable es un usuario sin permisos de escritura.
 
 Un usuario con solo `SELECT` ve las mismas tablas, PK y FK que el dueño: en PostgreSQL se leen del catálogo (`pg_constraint`), que no las oculta. Si algo no se puede ver, `extract` lo dice con un aviso; por ejemplo, en SQL Server, sin el permiso `VIEW DEFINITION` no se ven los valores por defecto de las columnas.
 

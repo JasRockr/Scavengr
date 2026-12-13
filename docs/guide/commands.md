@@ -109,7 +109,38 @@ Aviso: No se ven los valores por defecto de 2 columnas (dbo.clientes.saldo, vent
 DBML generado: esquema.dbml (6 tablas, 21 columnas, 4 relaciones, 1,823 bytes)
 ```
 
-También avisa si no ve ninguna tabla o si ninguna tabla tiene llave primaria visible. Si la contraseña es de prueba (`root`, `admin`, `password`, `123456` o vacía), sale un aviso antes de conectar.
+También avisa si no ve ninguna tabla o si ninguna tabla tiene llave primaria visible.
+
+### Seguridad de la conexión
+
+Scavengr solo ejecuta consultas de lectura sobre el catálogo y no modifica datos. En PostgreSQL y MySQL/MariaDB, además, abre la sesión en modo de solo lectura, así que una escritura fallaría aunque el usuario tuviera permisos; `extract` lo confirma con una línea:
+
+```text
+$ scavengr extract --env-file pg.env -o esquema.dbml
+Configuración cargada desde: pg.env
+Base de datos: postgresql en localhost:5433
+Sesión de solo lectura: Scavengr no puede modificar la base.
+DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 1,871 bytes)
+```
+
+SQL Server no permite abrir la sesión en solo lectura. Si el usuario puede escribir, `extract` termina con un aviso de seguridad en un recuadro, al final de la salida para que no se pierda:
+
+```text
+$ scavengr extract --env-file sa.env -o esquema.dbml
+Configuración cargada desde: sa.env
+Base de datos: mssql en localhost:14333
+DBML generado: esquema.dbml (6 tablas, 21 columnas, 4 relaciones, 1,861 bytes)
++==============================================================================+
+| AVISO DE SEGURIDAD                                                           |
+|                                                                              |
+| El usuario de la conexión puede escribir en la base (INSERT, UPDATE, DELETE, |
+| ALTER, CREATE TABLE). Scavengr solo ejecuta consultas de lectura sobre el    |
+| catálogo y no modifica datos, pero SQL Server no permite abrir la sesión en  |
+| modo de solo lectura. Usa un usuario de solo lectura (db_datareader).        |
++==============================================================================+
+```
+
+El mismo recuadro aparece si un servidor PostgreSQL o MySQL no acepta el modo de solo lectura. Con `--cache`, si los metadatos salen de la caché no hay conexión, así que no se muestra ninguno de los dos mensajes. Si la contraseña es de prueba (`root`, `admin`, `password`, `123456` o vacía), sale un aviso antes de conectar.
 
 | Mensaje | Qué pasó |
 | --- | --- |

@@ -25,6 +25,7 @@ import argparse
 import logging
 import os
 import sys
+import textwrap
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
@@ -103,6 +104,23 @@ class Console:
     def warning(self, message: str) -> None:
         """Aviso que no detiene el comando (stderr, en amarillo)."""
         self._write(sys.stderr, f"Aviso: {message}", self.YELLOW, self.color_err)
+
+    def security(self, messages: List[str]) -> None:
+        """Avisos de seguridad en un recuadro (stderr), para que no se pierdan.
+
+        Solo usa caracteres ASCII en el marco, así se ve igual en cualquier consola.
+        """
+        width = 76
+        border = "+" + "=" * (width + 2) + "+"
+        lines = [border, f"| {'AVISO DE SEGURIDAD':<{width}} |", f"| {'':<{width}} |"]
+        for index, message in enumerate(messages):
+            if index:
+                lines.append(f"| {'':<{width}} |")
+            for chunk in textwrap.wrap(message, width) or [""]:
+                lines.append(f"| {chunk:<{width}} |")
+        lines.append(border)
+        for line in lines:
+            self._write(sys.stderr, line, self.BOLD + self.RED, self.color_err)
 
     def error(self, message: str) -> None:
         """Error (stderr, en rojo)."""
@@ -271,6 +289,11 @@ class ScavengrCLI:
         if not result.success:
             return self._fail(result.error_message or "La extracción falló")
 
+        if result.read_only_session:
+            self.console.info(
+                "Sesión de solo lectura: Scavengr no puede modificar la base."
+            )
+
         # Lo que no se pudo ver se dice siempre, antes del resumen (C3, N11)
         for warning in result.warnings:
             self.console.warning(warning)
@@ -281,6 +304,11 @@ class ScavengrCLI:
             f"({result.tables_count} tablas, {result.columns_count} columnas, "
             f"{result.relationships_count} relaciones, {result.file_size:,} bytes{origen})"
         )
+
+        # Los riesgos de seguridad van al final, en un recuadro, para que sea lo último
+        # que se lee (N15)
+        if result.security_warnings:
+            self.console.security(result.security_warnings)
         return True
 
     def _categorize_warnings(self, warnings: list[Any]) -> str:
