@@ -92,15 +92,9 @@ class TestExtractMetadata:
             ("public", "users", "id", 1),
         ]
 
-        # Mock get_indexes() - formato: [schema, table, index_name, index_def, is_unique]
+        # Mock get_indexes() - (schema, table, index, type, is_unique, columns, is_expression)
         scanner.get_indexes.return_value = [
-            (
-                "public",
-                "users",
-                "idx_users_email",
-                "CREATE INDEX idx_users_email ON public.users USING btree (email)",
-                True,
-            ),
+            ("public", "users", "idx_users_email", "btree", True, ["email"], [False]),
         ]
 
         return scanner
@@ -171,9 +165,9 @@ class TestExtractMetadata:
             mock_scanner.get_primary_keys.return_value = [
                 ("test_db", "users", "id", 1),
             ]
-            # MySQL usa formato de 6 campos: [schema, table, index_name, index_type, is_unique, columns]
+            # (schema, table, index, type, is_unique, columns, is_expression)
             mock_scanner.get_indexes.return_value = [
-                ("test_db", "users", "PRIMARY", "BTREE", True, "id"),
+                ("test_db", "users", "idx_id", "btree", True, ["id"], [False]),
             ]
 
             with mock.patch(
@@ -220,9 +214,9 @@ class TestExtractMetadata:
             mock_scanner.get_primary_keys.return_value = [
                 ("dbo", "employees", "EmployeeID", 1),
             ]
-            # MSSQL usa formato de 6 campos
+            # (schema, table, index, type, is_unique, columns, is_expression)
             mock_scanner.get_indexes.return_value = [
-                ("dbo", "employees", "PK_employees", "CLUSTERED", True, "EmployeeID"),
+                ("dbo", "employees", "IX_employees", "nonclustered", True, ["FirstName"], [False]),
             ]
 
             with mock.patch(
@@ -499,27 +493,9 @@ class TestExtractMetadata:
                 ("public", "users", "id", 1),
             ]
             mock_scanner.get_indexes.return_value = [
-                (
-                    "public",
-                    "users",
-                    "idx_email",
-                    "CREATE INDEX idx_email ON public.users USING btree (email)",
-                    True,
-                ),
-                (
-                    "public",
-                    "users",
-                    "idx_username",
-                    "CREATE INDEX idx_username ON public.users USING btree (username)",
-                    False,
-                ),
-                (
-                    "public",
-                    "users",
-                    "idx_email_username",
-                    "CREATE INDEX idx_email_username ON public.users USING btree (email, username)",
-                    False,
-                ),
+                ("public", "users", "idx_email", "btree", True, ["email"], [False]),
+                ("public", "users", "idx_username", "btree", False, ["username"], [False]),
+                ("public", "users", "idx_email_username", "btree", False, ["email", "username"], [False, False]),
             ]
 
             with mock.patch(
@@ -551,18 +527,11 @@ class TestExtractMetadata:
             ]
             mock_scanner.get_foreign_keys.return_value = []
             mock_scanner.get_primary_keys.return_value = [("test_db", "users", "id", 1)]
-            # MySQL retorna tipos como '1', '2', 'BTREE', 'HASH'
+            # El escáner ya entrega el tipo en minúsculas; DBML solo admite btree y hash
             mock_scanner.get_indexes.return_value = [
-                ("test_db", "users", "idx1", "1", True, "id"),  # '1' -> 'btree'
-                (
-                    "test_db",
-                    "users",
-                    "idx2",
-                    "BTREE",
-                    False,
-                    "id",
-                ),  # 'BTREE' -> 'btree'
-                ("test_db", "users", "idx3", "2", False, "id"),  # '2' -> 'hash'
+                ("test_db", "users", "idx1", "btree", True, ["id"], [False]),
+                ("test_db", "users", "idx2", "hash", False, ["id"], [False]),
+                ("test_db", "users", "idx3", "fulltext", False, ["id"], [False]),
             ]
 
             with mock.patch(
@@ -580,6 +549,11 @@ class TestExtractMetadata:
 
                 assert result.success is True
                 assert result.indexes_count == 3
+                with open(output_path, encoding="utf-8") as f:
+                    dbml = f.read()
+                assert "(id) [type: btree, unique, name: 'idx1']" in dbml
+                assert "(id) [type: hash, name: 'idx2']" in dbml
+                assert "(id) [name: 'idx3']" in dbml
 
     def test_extract_closes_connection_on_error(
         self, db_config_postgresql, generation_config

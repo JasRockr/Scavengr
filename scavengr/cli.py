@@ -370,8 +370,7 @@ class ScavengrCLI:
         """
         categories = {
             "sin_pk": 0,
-            "mysql_btree": 0,
-            "mysql_primary": 0,
+            "indice_sin_columnas": 0,
             "pg_camelcase": 0,
             "pg_tipos_espacios": 0,
             "mssql_autoreference": 0,
@@ -383,10 +382,8 @@ class ScavengrCLI:
             msg = warning.message.lower()
             if "no tiene primary key" in msg:
                 categories["sin_pk"] += 1
-            elif "btree sin columnas" in msg:
-                categories["mysql_btree"] += 1
-            elif "primary sin columnas" in msg:
-                categories["mysql_primary"] += 1
+            elif "índice sin columnas" in msg:
+                categories["indice_sin_columnas"] += 1
             elif "camelcase" in msg:
                 categories["pg_camelcase"] += 1
             elif "tipo con espacios" in msg:
@@ -402,10 +399,8 @@ class ScavengrCLI:
         parts = []
         if categories["sin_pk"] > 0:
             parts.append(_plural(categories["sin_pk"], "tabla sin PK", "tablas sin PK"))
-        if categories["mysql_btree"] > 0:
-            parts.append(_plural(categories["mysql_btree"], "índice BTREE sin columnas", "índices BTREE sin columnas"))
-        if categories["mysql_primary"] > 0:
-            parts.append(_plural(categories["mysql_primary"], "índice PRIMARY sin columnas", "índices PRIMARY sin columnas"))
+        if categories["indice_sin_columnas"] > 0:
+            parts.append(_plural(categories["indice_sin_columnas"], "índice sin columnas", "índices sin columnas"))
         if categories["pg_camelcase"] > 0:
             parts.append(_plural(categories["pg_camelcase"], "identificador CamelCase", "identificadores CamelCase"))
         if categories["pg_tipos_espacios"] > 0:

@@ -43,7 +43,9 @@ logger = logging.getLogger(__name__)
 # 2: FK como (constraint, schema, table, column, ref_schema, ref_table, ref_column, position).
 # 3: PK como (schema, table, column, position) y avisos de visibilidad del escáner.
 # 4: clave con puerto y usuario, y datos de la conexión (sin contraseña) en la entrada.
-CACHE_FORMAT_VERSION = 4
+# 5: índices como (schema, table, index, type, is_unique, columns, is_expression) y
+#    tipos de columna completos en MySQL y SQL Server.
+CACHE_FORMAT_VERSION = 5
 
 # Nombre de un archivo de la caché: 32 hexadecimales y la extensión del formato
 _CACHE_FILE = re.compile(r"^[0-9a-f]{32}\.(json|pkl)$")

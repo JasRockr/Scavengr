@@ -45,7 +45,7 @@ class TestValidateCommand:
         warning1.message = "Tabla 'audit_log' parece temporal"
 
         warning2 = mock.Mock()
-        warning2.message = "Índice BTREE sin columnas especificadas"
+        warning2.message = "Índice sin columnas en tabla 'productos': DBML no lo admite; revisa su definición en la base"
 
         result = mock.Mock()
         result.is_valid = True

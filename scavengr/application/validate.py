@@ -408,11 +408,10 @@ class ValidateDBML:
         """Valida problemas de calidad de generación DBML.
 
         Detecta problemas que serán "arreglados" automáticamente durante la generación:
-        1. MySQL: Índices BTREE sin columnas especificadas
-        2. MySQL: Índices PRIMARY sin columnas
-        3. MSSQL: Autoreferences al mismo endpoint
-        4. PostgreSQL: Identificadores CamelCase sin escapar
-        5. PostgreSQL: Tipos con espacios sin normalizar
+        1. Índices sin columnas (DBML no los admite)
+        2. MSSQL: Autoreferences al mismo endpoint
+        3. PostgreSQL: Identificadores CamelCase sin escapar
+        4. PostgreSQL: Tipos con espacios sin normalizar
 
         Args:
             schema (DatabaseSchema): Esquema a validar.
@@ -424,9 +423,8 @@ class ValidateDBML:
 
         # Agrupar columnas por tabla para análisis más eficiente
         for table in schema.tables:
-            # Detectar problemas MySQL con índices
-            mysql_issues = self._detect_mysql_index_issues(table)
-            issues.extend(mysql_issues)
+            # Índices sin columnas
+            issues.extend(self._detect_empty_indexes(table))
 
             # Detectar problemas PostgreSQL
             pgsql_issues = self._detect_postgresql_issues(table)
@@ -438,54 +436,27 @@ class ValidateDBML:
 
         return issues
 
-    def _detect_mysql_index_issues(self, table: Table) -> List[ValidationIssue]:
-        """Detecta problemas de índices en MySQL.
+    def _detect_empty_indexes(self, table: Table) -> List[ValidationIssue]:
+        """Avisa de los índices sin columnas: DBML no los admite, sea cual sea el motor.
 
         Args:
             table (Table): Tabla a analizar.
 
         Returns:
-            List[ValidationIssue]: Lista de problemas de índices.
+            List[ValidationIssue]: Un aviso por índice sin columnas.
         """
-        issues: List[ValidationIssue] = []
-
-        # Verificar si es tabla MySQL (por convención de nombre o metadata)
-        if not self._is_mysql_table(table):
-            return issues
-
-        # Verificar índices sin columnas
-        if hasattr(table, "indexes"):
-            for index in table.indexes:
-                index_type = (getattr(index, "index_type", None) or "").upper()
-                columns = getattr(index, "columns", [])
-
-                # BTREE sin columnas
-                if index_type in ["BTREE", "B-TREE"] and not columns:
-                    issues.append(
-                        ValidationIssue(
-                            severity="warning",
-                            message=(
-                                f"[MySQL] Indice BTREE sin columnas en tabla '{table.name}' "
-                                "sera inferida automaticamente durante generacion"
-                            ),
-                            context=f"Indice: {getattr(index, 'name', 'sin nombre')}",
-                        )
-                    )
-
-                # PRIMARY sin columnas
-                if index_type == "PRIMARY" and not columns:
-                    issues.append(
-                        ValidationIssue(
-                            severity="warning",
-                            message=(
-                                f"[MySQL] Indice PRIMARY sin columnas en tabla '{table.name}' "
-                                "agregara todas las columnas PK automaticamente"
-                            ),
-                            context=f"Tabla: {table.name}",
-                        )
-                    )
-
-        return issues
+        return [
+            ValidationIssue(
+                severity="warning",
+                message=(
+                    f"Índice sin columnas en tabla '{table.name}': DBML no lo admite; "
+                    "revisa su definición en la base"
+                ),
+                context=f"Indice: {index.name or 'sin nombre'}",
+            )
+            for index in table.indexes
+            if not index.columns
+        ]
 
     def _detect_postgresql_issues(self, table: Table) -> List[ValidationIssue]:
         """Detecta problemas de PostgreSQL.
@@ -579,33 +550,6 @@ class ValidateDBML:
                     )
 
         return issues
-
-    def _is_mysql_table(self, table: Table) -> bool:
-        """Verifica si la tabla proviene de MySQL.
-
-        Args:
-            table: Tabla a verificar.
-
-        Returns:
-            bool: True si es tabla MySQL.
-        """
-        # Heurística: Verificar metadatos o nombre de tabla
-        metadata = getattr(table, "metadata", {})
-        engine = (
-            metadata.get("engine", "").lower() if isinstance(metadata, dict) else ""
-        )
-
-        if "mysql" in engine or "innodb" in engine or "myisam" in engine:
-            return True
-
-        # Por defecto, si tiene índices BTREE o PRIMARY, probablemente es MySQL
-        if hasattr(table, "indexes"):
-            for index in table.indexes:
-                index_type = (getattr(index, "index_type", None) or "").upper()
-                if index_type in ["BTREE", "HASH", "FULLTEXT", "SPATIAL", "PRIMARY"]:
-                    return True
-
-        return False
 
     def _is_postgresql_table(self, table: Table) -> bool:
         """Verifica si la tabla proviene de PostgreSQL.

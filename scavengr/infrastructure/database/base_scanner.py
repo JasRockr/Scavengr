@@ -15,6 +15,50 @@ from typing import Any, Dict, List, Optional, Tuple
 from scavengr.infrastructure.database.connector import DatabaseConnector
 
 
+def group_index_rows(rows: List[Tuple[Any, ...]]) -> List[Tuple[Any, ...]]:
+    """
+    Agrupa en un índice por tupla las filas que el motor devuelve por columna.
+
+    Args:
+        rows: Una fila por elemento del índice:
+            (schema, table, index, type, is_unique, position, column, expression).
+            ``column`` es None cuando el elemento es una expresión.
+
+    Returns:
+        List[Tuple[Any, ...]]: (schema, table, index, type, is_unique, columns,
+        is_expression), con ``columns`` en el orden del índice y el tipo en minúsculas.
+        Los índices salen en el orden en que aparecen por primera vez.
+    """
+    grouped: Dict[Tuple[Any, Any, Any], Dict[str, Any]] = {}
+    for schema, table, name, index_type, is_unique, position, column, expression in rows:
+        entry = grouped.setdefault(
+            (schema, table, name),
+            {
+                "type": index_type.lower() if index_type else None,
+                "unique": bool(is_unique),
+                "items": [],
+            },
+        )
+        is_expression = column is None
+        entry["items"].append((position, expression if is_expression else column, is_expression))
+
+    result: List[Tuple[Any, ...]] = []
+    for (schema, table, name), entry in grouped.items():
+        items = sorted(entry["items"], key=lambda item: item[0])
+        result.append(
+            (
+                schema,
+                table,
+                name,
+                entry["type"],
+                entry["unique"],
+                [item[1] for item in items],
+                [item[2] for item in items],
+            )
+        )
+    return result
+
+
 class MetadataScanner(ABC):
     """Clase abstracta base para escaneo de metadata en bases de datos."""
 
@@ -85,8 +129,13 @@ class MetadataScanner(ABC):
         """
         Obtener información de índices.
 
+        Las PK no se incluyen: el DBML ya las marca en la columna.
+
         Returns:
-            List[Tuple[Any, ...]]: Lista de tuplas con información de índices
+            List[Tuple[Any, ...]]: Un índice por tupla:
+                (schema, table, index, type, is_unique, columns, is_expression).
+                ``columns`` va en el orden del índice; cada elemento es un nombre de
+                columna o, si su ``is_expression`` es True, una expresión.
         """
         pass
 
@@ -198,29 +247,18 @@ class MetadataScanner(ABC):
             constraint["columns"].append(column_name)
             constraint["references_columns"].append(ref_column)
 
-        # Procesar índices
-        for idx_info in indexes:
-            if len(idx_info) >= 3:
-                # Adaptamos el formato según el motor de base de datos
-                key = (idx_info[0], idx_info[1])
-                if key in tables:
-                    index_name = idx_info[2]
-                    index_data = {"name": index_name}
-
-                    # Si hay información adicional disponible
-                    if len(idx_info) > 3:
-                        if isinstance(idx_info[3], str) and idx_info[3].startswith(
-                            "CREATE"
-                        ):
-                            # PostgreSQL
-                            index_data["definition"] = idx_info[3]
-                        elif len(idx_info) > 4:
-                            # MySQL y otros
-                            index_data["columns"] = idx_info[4]
-                            if len(idx_info) > 5:
-                                index_data["type"] = idx_info[5]
-
-                    tables[key]["indexes"].append(index_data)
+        # Índices: (schema, table, index, type, is_unique, columns, is_expression)
+        for schema, table, name, index_type, is_unique, idx_columns, is_expression in indexes:
+            if (schema, table) in tables:
+                tables[(schema, table)]["indexes"].append(
+                    {
+                        "name": name,
+                        "type": index_type,
+                        "unique": is_unique,
+                        "columns": list(idx_columns),
+                        "is_expression": list(is_expression),
+                    }
+                )
 
         # Construir resultado final
         schema_info = {"tables": [info for info in tables.values()]}
