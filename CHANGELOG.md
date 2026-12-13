@@ -23,6 +23,7 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - `ExtractionResult.warnings`: lo que la extracción no pudo ver (ninguna tabla visible, ninguna PK visible, avisos del motor). `extract` muestra cada uno como `Aviso:` antes del resumen. Los escáneres exponen `get_visibility_warnings()`; el de SQL Server avisa de los valores por defecto ocultos por falta de `VIEW DEFINITION`.
 - `ExtractionResult.security_warnings` y `ExtractionResult.read_only_session`: los riesgos de seguridad de la conexión van aparte de los avisos de visibilidad, y el resultado dice si la sesión quedó en solo lectura. `extract` confirma la sesión de solo lectura con una línea y muestra los avisos de seguridad en un recuadro al final. Los conectores exponen `read_only` y `session_warnings`, y los escáneres `get_security_warnings()`.
 - Comando `scavengr cache`: `info` muestra dónde está la caché, cuánto ocupa y cada entrada (base, usuario, antigüedad, si sigue vigente); `clear` la borra con confirmación (`--yes` la omite) y `clear --expired` borra solo lo vencido. También muestran y borran la caché `.scavengr_cache/` que versiones anteriores dejaban en el directorio de trabajo. En la librería, `MetadataCache` gana `list_entries()`, `prune()` y `clear(expired_only=True)`, y `default_cache_dir()` da la carpeta.
+- `DictionaryResult.warnings`: campos del diccionario que no se pudieron calcular, agrupados por campo y error, con las columnas afectadas. `dictionary` los muestra como `Aviso:`.
 
 ### Changed
 
@@ -51,6 +52,7 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - Las claves `DB_PORT` y `DB_DRIVER` en el diccionario de configuración que recibe el conector. La configuración normalizada usa `port` y `driver`; las claves viejas siguen funcionando con un `DeprecationWarning`. Las variables de entorno `DB_PORT` y `DB_DRIVER` no cambian.
 - `scavengr.utils.provide_user_feedback`: la librería no escribe en la consola. Sigue funcionando con un `DeprecationWarning`.
 - `MetadataCache(serialization="pickle")`: cargar un pickle puede ejecutar código. Sigue funcionando con un `DeprecationWarning`; el formato por defecto es JSON.
+- `ConfigManager` y `ConnectionManager`: envoltorios de la interfaz anterior sin uso interno. Usa `EnvConfigManager(...).get_db_config()` y `create_connector`. Siguen funcionando con un `DeprecationWarning`.
 
 ### Removed
 
@@ -81,6 +83,8 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - `mypy scavengr` (modo estricto) termina sin errores, con o sin los drivers de base de datos instalados.
 - La clave de la caché no incluía el puerto ni el usuario: dos instancias en el mismo host, o un administrador y un usuario de solo lectura de la misma base, compartían la caché. Además se guardaba con pickle en el directorio de trabajo, las entradas vencidas no se borraban nunca y `MetadataCache.clear()` borraba cualquier archivo de la carpeta, no solo los suyos (M3).
 - Comentarios `# nosec` con texto libre en `scanners.py` y `metadata_cache.py`: bandit tomaba cada palabra como el ID de una regla y llenaba la salida de avisos.
+- `dictionary` dejaba vacíos la máscara, los criterios de calidad o el tipo de relación de una columna cuando el servicio que los calcula fallaba, sin avisar. Ahora el campo queda vacío pero el resultado lo dice (N16).
+- `ConfigManager` se tragaba los errores de configuración (`load_config` devolvía `{}`, `get_available_connections` devolvía `[]`) y `get_db_config` los convertía en `KeyError`; ahora lanzan `ConfigError`. `validate_connection_config` exigía claves `DB_TYPE`, `DB_NAME`… que la configuración normalizada no tiene, así que rechazaba toda configuración real: ahora acepta `type`, `host`, `name`, `user` y `password` (y los nombres antiguos) (N17).
 
 ## [0.0.4.post1] - 2025-11-20
 

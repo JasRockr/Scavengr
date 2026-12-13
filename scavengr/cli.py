@@ -490,6 +490,10 @@ class ScavengrCLI:
         if not result.success:
             return self._fail(f"No se pudo generar el diccionario: {result.error_message}")
 
+        # Campos que no se pudieron calcular: el diccionario sale, pero no en silencio (N16)
+        for warning in result.warnings:
+            self.console.warning(warning)
+
         self.console.success(
             f"Diccionario generado: {result.output_path} "
             f"({result.entries_count} entradas, {result.format.upper()}, "
