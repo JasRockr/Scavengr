@@ -16,6 +16,7 @@ Comandos disponibles (orden lógico de uso):
 - scavengr validate -i <dbml>                 # validar DBML existente
 - scavengr dictionary -i <dbml> -o <output>   # exportar diccionario
 - scavengr report -i <dbml> -o <output>       # generar informe analítico
+- scavengr cache info | clear                 # ver o vaciar la caché de metadatos
 
 Author: Json Rivera
 Date: 2025-10-09
@@ -192,6 +193,52 @@ def _ensure_encodable_streams() -> None:
 def _plural(count: int, singular: str, plural: str) -> str:
     """``1 tabla`` / ``2 tablas``."""
     return f"{count} {singular if count == 1 else plural}"
+
+
+def _size(size_bytes: int) -> str:
+    """``1.2 KB`` / ``3.4 MB``."""
+    if size_bytes < 1024:
+        return f"{size_bytes} bytes"
+    if size_bytes < 1024 * 1024:
+        return f"{size_bytes / 1024:.1f} KB"
+    return f"{size_bytes / (1024 * 1024):.1f} MB"
+
+
+def _describe_entry(entry: Dict[str, Any]) -> str:
+    """Una línea por entrada de la caché: base, antigüedad y estado."""
+    db = entry.get("db")
+    if db:
+        port = f":{db['port']}" if db.get("port") else ""
+        user = f" ({db['user']})" if db.get("user") else ""
+        name = f"{db.get('type')} {db.get('host')}{port}/{db.get('name')}{user}"
+    else:
+        name = entry.get("format") or Path(entry["path"]).name
+    age = entry.get("age_hours")
+    if age is None:
+        when = "fecha desconocida"
+    elif age < 1:
+        when = f"hace {max(1, round(age * 60))} min"
+    else:
+        when = f"hace {round(age)} h"
+    state = "vigente" if entry.get("is_valid") else "vencida"
+    return f"{name}  {when}  {state}  {_size(entry['size_bytes'])}"
+
+
+def _legacy_cache() -> Optional[Any]:
+    """La caché de versiones anteriores (``.scavengr_cache/`` en el directorio actual)."""
+    from scavengr.infrastructure.cache import MetadataCache
+
+    path = Path.cwd() / ".scavengr_cache"
+    if not path.is_dir():
+        return None
+    return MetadataCache(cache_dir=str(path))
+
+
+def _remove_if_empty(path: Path) -> None:
+    try:
+        path.rmdir()
+    except OSError:
+        pass  # quedan archivos que no son de la caché: no se tocan
 
 
 class ScavengrCLI:
@@ -472,6 +519,71 @@ class ScavengrCLI:
         )
         return True
 
+    def cache_command(self, args: argparse.Namespace) -> bool:
+        """Comando para ver y vaciar la caché de metadatos."""
+        from scavengr.infrastructure.cache import MetadataCache
+
+        try:
+            cache = MetadataCache()
+            entries = cache.list_entries()
+            legacy = _legacy_cache()
+            legacy_entries = legacy.list_entries() if legacy else []
+        except Exception as e:
+            return self._fail(f"No se pudo leer la caché: {e}")
+
+        if args.cache_action == "info":
+            self.console.info(f"Caché: {cache.cache_dir}")
+            if not entries:
+                self.console.info("La caché está vacía.")
+            else:
+                total = sum(entry["size_bytes"] for entry in entries)
+                self.console.info(
+                    f"{_plural(len(entries), 'entrada', 'entradas')}, {_size(total)}"
+                )
+                for entry in entries:
+                    self.console.info(f"  {_describe_entry(entry)}")
+            if legacy_entries:
+                self.console.info(
+                    f"Hay {_plural(len(legacy_entries), 'archivo', 'archivos')} de una "
+                    f"caché anterior en {legacy.cache_dir if legacy else ''} (de una "
+                    "versión que la guardaba en el directorio de trabajo). "
+                    "'scavengr cache clear' también los borra."
+                )
+            return True
+
+        # clear
+        if args.expired:
+            deleted = cache.clear(expired_only=True)
+            self.console.success(
+                f"Se borraron {_plural(deleted, 'entrada vencida', 'entradas vencidas')} "
+                "de la caché."
+            )
+            return True
+
+        count = len(entries) + len(legacy_entries)
+        if not count:
+            self.console.info("La caché está vacía; no hay nada que borrar.")
+            return True
+        if not args.yes:
+            size = sum(e["size_bytes"] for e in entries + legacy_entries)
+            try:
+                response = input(
+                    f"¿Borrar {_plural(count, 'entrada', 'entradas')} ({_size(size)}) "
+                    "de la caché? (y/N): "
+                )
+            except EOFError:
+                response = ""
+            if response.strip().lower() not in ("y", "yes", "s", "sí", "si"):
+                self.console.info("No se borró nada.")
+                return True
+        deleted = cache.clear() + (legacy.clear() if legacy else 0)
+        if legacy:
+            _remove_if_empty(legacy.cache_dir)
+        self.console.success(
+            f"Se borraron {_plural(deleted, 'entrada', 'entradas')} de la caché."
+        )
+        return True
+
     def init_command(self, args: argparse.Namespace) -> bool:
         """Comando para inicializar configuración de Scavengr."""
         try:
@@ -626,10 +738,10 @@ EJEMPLOS:
 
 SISTEMA DE CACHÉ:
   Características:
-    • Serialización: pickle
-    • Vence a las 24 horas
-    • Ubicación: .scavengr_cache/ en el directorio actual (auto-creado)
-    • Clave: hash de type + host + name (no incluye puerto ni usuario)
+    • Formato: JSON (solo la estructura de la base; nunca filas ni contraseñas)
+    • Vence a las 24 horas; lo vencido se borra solo al guardar otra entrada
+    • Ubicación: la carpeta de caché del usuario (scavengr cache info la muestra)
+    • Una entrada por tipo + host + puerto + base + usuario
 
   Flags:
     --cache              Habilita caché de metadatos
@@ -659,7 +771,7 @@ SALIDA:
     extract_parser.add_argument(
         "--cache",
         action="store_true",
-        help="Guarda los metadatos en .scavengr_cache/ y los reutiliza durante 24 horas",
+        help="Guarda los metadatos en la caché del usuario y los reutiliza durante 24 horas (ver 'scavengr cache')",
     )
     extract_parser.add_argument(
         "--force-refresh",
@@ -775,6 +887,41 @@ SALIDA:
     )
 
     # Comando init (nuevo)
+    cache_parser: argparse.ArgumentParser = subparsers.add_parser(
+        "cache",
+        help="Ver o vaciar la caché de metadatos de extract --cache",
+        description="Muestra o borra la caché de metadatos que crea 'extract --cache'",
+        epilog="""
+EJEMPLOS:
+  scavengr cache info                 # Dónde está, cuánto ocupa y qué contiene
+  scavengr cache clear                # Borra todo (pide confirmación)
+  scavengr cache clear --yes          # Borra todo sin preguntar (para scripts)
+  scavengr cache clear --expired      # Borra solo lo vencido (no pregunta)
+
+UBICACIÓN:
+  Windows: %LOCALAPPDATA%\\Scavengr\\Cache
+  Linux:   ~/.cache/scavengr (o $XDG_CACHE_HOME/scavengr)
+  macOS:   ~/Library/Caches/Scavengr
+  SCAVENGR_CACHE_DIR la cambia.
+
+  La caché guarda solo la estructura de la base (tablas, columnas, restricciones,
+  índices), nunca valores de las filas ni contraseñas. Las entradas vencen a las
+  24 horas y se borran solas al guardar otra.
+        """,
+        formatter_class=ScavengrHelpFormatter,
+    )
+    cache_actions: Any = cache_parser.add_subparsers(
+        dest="cache_action", required=True, metavar="{info,clear}"
+    )
+    cache_actions.add_parser("info", help="Muestra dónde está la caché y qué contiene")
+    clear_parser = cache_actions.add_parser("clear", help="Borra la caché")
+    clear_parser.add_argument(
+        "--expired", action="store_true", help="Borra solo las entradas vencidas"
+    )
+    clear_parser.add_argument(
+        "-y", "--yes", action="store_true", help="No pide confirmación"
+    )
+
     init_parser: argparse.ArgumentParser = subparsers.add_parser(
         "init",
         help="Inicializar configuración de Scavengr (crear .env)",
@@ -836,6 +983,7 @@ def execute_command(
         Commands.DICTIONARY: cli.dictionary_command,
         Commands.REPORT: cli.report_command,
         "init": cli.init_command,
+        "cache": cli.cache_command,
     }
 
     command_func: Optional[Callable[[argparse.Namespace], bool]] = command_map.get(

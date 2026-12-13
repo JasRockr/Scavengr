@@ -78,7 +78,7 @@ Lee tablas, columnas, tipos, PK, FK e índices de la base configurada y escribe 
 | --- | --- |
 | `-o`, `--output` | Archivo de salida. Sin esta opción usa `<OUTPUT_FILE_PREFIX>_extracted.dbml` |
 | `--env-file` | Archivo `.env` que quieres usar; con él no se leen los otros `.env` (ver [Configuración](configuration.md#que-archivo-gana)) |
-| `--cache` | Guarda los metadatos y los reutiliza durante 24 horas |
+| `--cache` | Guarda los metadatos en la caché del usuario y los reutiliza durante 24 horas (ver [`cache`](#cache)) |
 | `--force-refresh` | Con `--cache`, descarta lo guardado y vuelve a leer la base |
 
 ```bash
@@ -149,10 +149,45 @@ El mismo recuadro aparece si un servidor PostgreSQL o MySQL no acepta el modo de
 | `Error: Valor inválido para DB_PORT: '54x3'. Debe ser un número.` | `DB_PORT` no es un número |
 | `Error: No se pudo conectar a PostgreSQL: …` | El servidor no responde en ese host y puerto, o rechazó el usuario. El resto del mensaje es el del driver |
 
-La caché se guarda con pickle en `.scavengr_cache/`, dentro del directorio actual, y vence a las 24 horas. Su clave sale del tipo de base, el host y el nombre de la base; no incluye el puerto ni el usuario, así que dos usuarios con permisos distintos sobre la misma base comparten la caché (hallazgo M3).
+La caché guarda en JSON solo la estructura de la base (tablas, columnas, restricciones e índices), nunca valores de las filas ni contraseñas. Hay una entrada por tipo de base, host, puerto, base y usuario, así que el administrador y un usuario de solo lectura no comparten caché. Cada entrada vence a las 24 horas, y las vencidas se borran solas al guardar otra. Dónde vive y cómo vaciarla está en [`cache`](#cache).
 
 !!! warning "Limitaciones conocidas"
     Los índices se asocian a la tabla por nombre, sin esquema (A2), y en PostgreSQL los índices por expresión salen vacíos (A3). Las dos cosas se corrigen en la 0.0.5.
+
+## `cache`
+
+Muestra o borra la caché que crea `extract --cache`.
+
+| Acción | Qué hace |
+| --- | --- |
+| `info` | Dónde está la caché, cuánto ocupa y una línea por entrada: base, usuario, antigüedad y si sigue vigente |
+| `clear` | Borra todas las entradas. Pide confirmación; `--yes` (o `-y`) la omite, para scripts |
+| `clear --expired` | Borra solo las entradas vencidas, sin preguntar |
+
+```text
+$ scavengr cache info
+Caché: C:\Users\ana\AppData\Local\Scavengr\Cache
+3 entradas, 10.3 KB
+  mssql localhost:14333/scv (sa)  hace 1 min  vigente  2.9 KB
+  postgresql localhost:5433/scv (lector)  hace 1 min  vigente  3.7 KB
+  postgresql localhost:5433/scv (postgres)  hace 1 min  vigente  3.7 KB
+
+$ scavengr cache clear
+¿Borrar 3 entradas (10.3 KB) de la caché? (y/N): y
+Se borraron 3 entradas de la caché.
+```
+
+La caché vive en la carpeta de caché del usuario:
+
+| Sistema | Carpeta |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\Scavengr\Cache` |
+| Linux | `$XDG_CACHE_HOME/scavengr`, o `~/.cache/scavengr` |
+| macOS | `~/Library/Caches/Scavengr` |
+
+La variable `SCAVENGR_CACHE_DIR` la cambia. En Linux y macOS, la carpeta y los archivos solo los puede leer tu usuario. `clear` solo borra archivos de la caché: si en esa carpeta hay otro archivo, no lo toca.
+
+Las versiones anteriores guardaban la caché en `.scavengr_cache/`, dentro del directorio de trabajo. Si ejecutas `cache info` o `cache clear` en un directorio que la tiene, también la muestran y la borran.
 
 ## `validate`
 

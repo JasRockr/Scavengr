@@ -499,7 +499,7 @@ class PostgreSQLScanner(MetadataScanner):
         Returns:
             List[Tuple[Any, ...]]: Lista de columnas con sus propiedades
         """
-        # nosec B608 - F-string usa solo constantes PostgreSQLOIDs (hardcoded), no user input
+        # El f-string solo interpola constantes de PostgreSQLOIDs, nunca datos externos
         query = f"""
         SELECT
             n.nspname AS schema_name,
@@ -533,7 +533,7 @@ class PostgreSQLScanner(MetadataScanner):
             AND n.nspname NOT IN ('pg_catalog', 'information_schema', 'pg_toast')
         ORDER BY
             n.nspname, c.relname, a.attnum
-        """  # nosec
+        """  # nosec B608
         return self._execute_query(query)
 
     def get_primary_keys(self) -> List[Tuple[Any, ...]]:

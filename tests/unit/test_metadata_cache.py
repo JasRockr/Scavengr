@@ -58,7 +58,7 @@ class TestMetadataCache:
 
         assert cache.cache_dir == temp_cache_dir
         assert cache.ttl == timedelta(hours=24)
-        assert cache.serialization == "pickle"
+        assert cache.serialization == "json"
         assert temp_cache_dir.exists()
 
     def test_initialization_custom(self, temp_cache_dir: Path) -> None:
@@ -106,7 +106,8 @@ class TestMetadataCache:
         sample_metadata: Dict[str, Any],
     ) -> None:
         """Test guardar y cargar con formato pickle."""
-        cache = MetadataCache(cache_dir=str(temp_cache_dir), serialization="pickle")
+        with pytest.warns(DeprecationWarning, match="pickle"):
+            cache = MetadataCache(cache_dir=str(temp_cache_dir), serialization="pickle")
 
         # Guardar
         result = cache.save(sample_db_config, sample_metadata)
@@ -240,7 +241,7 @@ class TestMetadataCache:
         assert "timestamp" in info
         assert "age_hours" in info
         assert info["is_valid"] is True
-        assert info["serialization"] == "pickle"
+        assert info["serialization"] == "json"
         assert info["size_bytes"] > 0
 
     def test_get_cache_info_nonexistent(
@@ -259,7 +260,8 @@ class TestMetadataCache:
         sample_metadata: Dict[str, Any],
     ) -> None:
         """Test que archivo pickle tiene estructura correcta."""
-        cache = MetadataCache(cache_dir=str(temp_cache_dir), serialization="pickle")
+        with pytest.warns(DeprecationWarning, match="pickle"):
+            cache = MetadataCache(cache_dir=str(temp_cache_dir), serialization="pickle")
 
         cache.save(sample_db_config, sample_metadata)
 
@@ -331,15 +333,15 @@ class TestMetadataCache:
         cache_key = cache._generate_cache_key(sample_db_config)
         cache_path = cache._get_cache_path(cache_key)
 
-        with open(cache_path, "rb") as f:
-            cache_data = pickle.load(f)
+        cache_data = json.loads(cache_path.read_text(encoding="utf-8"))
 
         # Verificar que solo contiene campos no sensibles
         stored_config = cache_data["db_config"]
         assert stored_config["type"] == "postgresql"
         assert stored_config["host"] == "localhost"
         assert stored_config["name"] == "test_db"
-        assert "user" not in stored_config  # No debe guardar credenciales
+        # El usuario identifica la entrada (M3); la contraseña nunca se guarda
+        assert stored_config["user"] == "test_user"
         assert "password" not in stored_config
 
 
@@ -350,7 +352,8 @@ class TestVersionDelFormato:
         import pickle
         from datetime import datetime
 
-        cache = MetadataCache(cache_dir=str(tmp_path), serialization="pickle")
+        with pytest.warns(DeprecationWarning, match="pickle"):
+            cache = MetadataCache(cache_dir=str(tmp_path), serialization="pickle")
         config = {"type": "postgresql", "host": "h", "name": "n"}
         path = cache._get_cache_path(cache._generate_cache_key(config))
         # Así guardaba la versión anterior: FK de 5 campos y sin versión de formato
@@ -361,7 +364,8 @@ class TestVersionDelFormato:
         assert cache.load(config) is None
 
     def test_cache_de_la_version_actual_se_usa(self, tmp_path: Path) -> None:
-        cache = MetadataCache(cache_dir=str(tmp_path), serialization="pickle")
+        with pytest.warns(DeprecationWarning, match="pickle"):
+            cache = MetadataCache(cache_dir=str(tmp_path), serialization="pickle")
         config = {"type": "postgresql", "host": "h", "name": "n"}
         datos = {"foreign_keys": [("fk", "s", "t", "c", "s", "u", "id", 1)]}
 
