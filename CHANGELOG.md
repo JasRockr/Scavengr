@@ -10,7 +10,7 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 
 - Laboratorio de bases de datos en `tests/lab`: PostgreSQL 16, MariaDB 10.11 y SQL Server 2022 con Docker Compose, en puertos no estándar (5433, 3307 y 14333) y con un rol `lector` de solo lectura. Incluye `@dbml/core` para validar el DBML con el parser oficial.
 - Pruebas de integración contra el laboratorio (`pytest -m lab`).
-- CI en GitHub Actions (`ci.yml`): `lint` (ruff), `security` (bandit y pip-audit), pruebas en Python 3.11–3.14 sobre Ubuntu y en 3.14 sobre Windows, y pruebas del laboratorio en 3.11 y 3.14.
+- CI en GitHub Actions (`ci.yml`): `lint` (ruff), `security` (bandit y pip-audit), pruebas en Python 3.11–3.14 sobre Ubuntu y en 3.14 sobre Windows y macOS, y pruebas del laboratorio en 3.11 y 3.14.
 - Dependabot semanal para pip, GitHub Actions y npm del laboratorio.
 - La auditoría técnica, en `docs/auditoria-tecnica/`.
 - Workflow `docs.yml`: arma la documentación con `mkdocs build --strict` en cada PR y publica el sitio en GitHub Pages al fusionar en `main` (la página de inicio en `/` y MkDocs en `/docs/`).

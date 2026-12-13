@@ -18,7 +18,7 @@ El ruleset no exige PR ni aprobaciones, pero un push directo también tiene que 
 | --- | --- |
 | `lint` | `ruff check scavengr tests` con las reglas de errores reales de `pyproject.toml`. El informe de estilo y mypy se muestra, pero no bloquea |
 | `security` | `bandit -r scavengr -ll` y `pip-audit` sobre las dependencias instaladas |
-| `test` | Pasa solo si pasaron todas las combinaciones de `unit` (Python 3.11–3.14 en Ubuntu y 3.14 en Windows) y de `lab` (Python 3.11 y 3.14 contra el laboratorio de `tests/lab`) |
+| `test` | Pasa solo si pasaron todas las combinaciones de `unit` (Python 3.11–3.14 en Ubuntu y 3.14 en Windows y macOS) y de `lab` (Python 3.11 y 3.14 contra el laboratorio de `tests/lab`) |
 | `docs` | `mkdocs build --strict`: la documentación se arma sin avisos (enlaces rotos, docstrings que no coinciden con la firma) |
 
 Si se agrega, quita o renombra un job de `ci.yml` o de `docs.yml`, hay que revisar que estos nombres sigan coincidiendo con los del ruleset; si no, ningún PR se podrá fusionar.
