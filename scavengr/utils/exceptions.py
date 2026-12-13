@@ -61,8 +61,8 @@ class InvalidFormatError(ScavengrError):
         self.format_provided = format_provided
         self.valid_formats = valid_formats
         super().__init__(
-            f"Formato no soportado: {format_provided}. "
-            f"Formatos validos: {', '.join(valid_formats)}"
+            f"Formato no soportado: {format_provided or '(sin extensión)'}. "
+            f"Formatos válidos: {', '.join(valid_formats)}"
         )
 
 

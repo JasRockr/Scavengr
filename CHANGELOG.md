@@ -32,6 +32,7 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - `EnvConfigManager` lee los `.env` sin escribir en `os.environ` y expone `loaded_files`; `extract` muestra qué archivos cargó. Un `--env-file` que no existe y un `DB_PORT` no numérico dan `ConfigError`; antes se buscaba otro archivo o se usaba el puerto por defecto en silencio. Los `.env` en UTF-16, como los que escribe `echo … > .env` en Windows PowerShell 5.1, se leen; uno en otra codificación da `ConfigError` en lugar de `UnicodeDecodeError` (A1).
 - Salida de la CLI: cada mensaje sale una vez, sin fecha ni módulo; con `--verbose` se ve el detalle de cada paso con fecha, nivel y módulo. Los resultados van a stdout y los avisos y errores a stderr. Los colores respetan `NO_COLOR`, `FORCE_COLOR` y `SCAVENGR_FORCE_COLOR`, se apagan al redirigir la salida y en Windows se activan en la consola clásica. La ayuda ya no lleva emojis.
 - La librería no imprime ni configura el logging global: el paquete registra un `NullHandler`, los mensajes ya no llevan prefijos como `[INFO]` o `[ERROR]`, y lo que ya viaja en el resultado de un caso de uso (`error_message`, `issues`) se registra en DEBUG para no repetirse. `setup_logging` configura solo el logger `scavengr` (antes el raíz), escribe en stderr y no reemplaza `sys.stdout` (M1).
+- **Cambio de comportamiento:** `dictionary -o x.xls` ya no se acepta: el archivo que se genera es `.xlsx`, y con extensión `.xls` Excel avisa que el formato no coincide. Usa `.xlsx` (N13).
 
 ### Deprecated
 
@@ -54,6 +55,8 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - En SQL Server, un `;`, `=` o llave en la contraseña, el usuario, la base o el host cortaba la cadena ODBC: el usuario `lector` con contraseña `Lect0r!;x=1` no podía entrar, y un valor como `x;Trusted_Connection=yes` añadía atributos a la conexión. Ahora esos valores van escapados entre llaves (A6).
 - En una consola Windows con cp1252, `scavengr --help` y la ayuda de `extract`, `validate`, `report` e `init` terminaban con `UnicodeEncodeError` por los emojis y las flechas. La ayuda ya no los usa, y lo que la consola no puede mostrar sale como `?` (N2).
 - `EnvConfigManager` imprimía en la consola al cargarse, y la ayuda de configuración salía aunque las variables vinieran del proceso (M1).
+- `report` escribía JSON con cualquier extensión que no fuera `.xlsx` (`-o informe.csv` daba un JSON llamado `.csv`), y sin openpyxl escribía JSON dentro del `.xlsx`. Ahora solo acepta `.xlsx` y `.json`; con otra extensión, o sin openpyxl, falla sin escribir nada (N6).
+- El JSON de `dictionary` llevaba BOM, que el estándar JSON (RFC 8259) no permite y que hace fallar a lectores como `json.load` con UTF-8. Ahora va en UTF-8 sin BOM; el CSV lo conserva porque Excel lo necesita para los acentos (N10).
 
 ## [0.0.4.post1] - 2025-11-20
 

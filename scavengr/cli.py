@@ -682,9 +682,9 @@ CAMPOS GENERADOS (19):
   FUENTE_CAPTURA, MODULO, SENSIBILIDAD, OBSERVACIONES
 
 FORMATOS SOPORTADOS:
-  .xlsx/.xls - Excel con formato y colores
-  .csv       - CSV separado por comas
-  .json      - JSON
+  .xlsx - Excel con formato y colores
+  .csv  - CSV separado por comas, en UTF-8 con BOM para que Excel lea los acentos
+  .json - JSON en UTF-8
   Con -f se fija el formato sin importar la extensión.
         """,
         formatter_class=ScavengrHelpFormatter,
@@ -730,7 +730,8 @@ ANÁLISIS INCLUIDO:
 SALIDA:
   - .xlsx: Excel de 5 hojas (Resumen General, Calidad de Datos,
     Tipos de Datos, Seguridad, Recomendaciones)
-  - Cualquier otra extensión: JSON
+  - .json: JSON
+  Con otra extensión, el comando falla sin escribir nada.
         """,
         formatter_class=ScavengrHelpFormatter,
     )
@@ -738,7 +739,7 @@ SALIDA:
         "-i", "--input", required=True, help="Ruta al archivo DBML de entrada"
     )
     report_parser.add_argument(
-        "-o", "--output", required=True, help="Ruta del archivo de informe de salida"
+        "-o", "--output", required=True, help="Archivo de informe: .xlsx o .json"
     )
 
     # Comando init (nuevo)

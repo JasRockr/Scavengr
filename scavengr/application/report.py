@@ -26,6 +26,7 @@ from typing import Any, Dict, Optional
 from scavengr.core.entities import DatabaseSchema
 from scavengr.core.services import StatisticsAnalyzerService
 from scavengr.infrastructure.parsers import DBMLParser
+from scavengr.utils.exceptions import InvalidFormatError
 
 logger = logging.getLogger(__name__)
 
@@ -91,12 +92,20 @@ class GenerateReport:
         Returns:
             ReportResult: Resultado de la operación con estadísticas.
 
-        Raises:
-            FileNotFoundError: Si el archivo DBML no existe.
-            ValueError: Si el formato de salida no es soportado.
+        Los errores no se lanzan: llegan con ``success=False`` y el mensaje en
+        ``error_message``. Solo se aceptan las extensiones ``.xlsx`` y ``.json``; con
+        cualquier otra no se escribe nada.
         """
         try:
             logger.info(f"Iniciando generación de informe desde: {input_path}")
+
+            # El formato se decide antes de cualquier trabajo: una extensión que no es
+            # .xlsx ni .json no debe terminar en un archivo con otro contenido (N6)
+            try:
+                output_format = self._detect_output_format(output_path)
+            except InvalidFormatError as e:
+                logger.debug(str(e))
+                return ReportResult(success=False, error_message=str(e))
 
             # Validar archivo de entrada
             if not os.path.exists(input_path):
@@ -121,8 +130,7 @@ class GenerateReport:
             # Crear directorio de salida si no existe
             self._ensure_output_directory(output_path)
 
-            # Determinar formato y generar archivo
-            output_format = self._detect_output_format(output_path)
+            # Generar archivo
             success = self._write_report_file(
                 output_path, output_format, metadata, advanced_stats
             )
@@ -230,9 +238,15 @@ class GenerateReport:
 
         Returns:
             Formato detectado ('xlsx' o 'json').
+
+        Raises:
+            InvalidFormatError: Si la extensión no es ``.xlsx`` ni ``.json``.
         """
         output_ext = Path(output_path).suffix.lower()
-        return "xlsx" if output_ext == ".xlsx" else "json"
+        formats = {".xlsx": "xlsx", ".json": "json"}
+        if output_ext not in formats:
+            raise InvalidFormatError(output_ext, list(formats))
+        return formats[output_ext]
 
     def _write_report_file(
         self,
@@ -401,10 +415,11 @@ class GenerateReport:
             return True
 
         except ImportError:
-            logger.warning(
-                "openpyxl no disponible, generando JSON como fallback"
+            # Sin openpyxl no hay .xlsx; escribir JSON con ese nombre sería mentir (N6)
+            logger.error(
+                "No se puede generar el Excel: falta openpyxl (pip install openpyxl)"
             )
-            return self._write_json_report(output_path, metadata, stats)
+            return False
         except Exception as e:
             logger.error(f"Error generando Excel: {str(e)}")
             return False

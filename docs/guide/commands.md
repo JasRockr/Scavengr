@@ -154,7 +154,7 @@ Genera el diccionario de datos: una fila por columna.
 | --- | --- |
 | `-i`, `--input` | Archivo DBML |
 | `-o`, `--output` | Archivo de salida |
-| `-f`, `--format` | `excel`, `csv` o `json`. Sin esta opción sale de la extensión: `.xlsx`/`.xls`, `.csv` o `.json` |
+| `-f`, `--format` | `excel`, `csv` o `json`. Sin esta opción sale de la extensión: `.xlsx`, `.csv` o `.json` |
 
 ```bash
 scavengr dictionary -i esquema.dbml -o diccionario.xlsx
@@ -169,7 +169,14 @@ $ scavengr dictionary -i esquema.dbml -o diccionario.xlsx
 Diccionario generado: diccionario.xlsx (30 entradas, EXCEL, 9,570 bytes)
 ```
 
-Si `-o` apunta a una carpeta donde no se puede escribir, falla antes de leer el DBML: `Error: No se puede escribir en …`.
+Si `-o` apunta a una carpeta donde no se puede escribir, falla antes de leer el DBML: `Error: No se puede escribir en …`. Con una extensión que no es `.xlsx`, `.csv` ni `.json` también falla sin escribir nada; `.xls` no se acepta porque el archivo que se genera es `.xlsx`:
+
+```text
+$ scavengr dictionary -i esquema.dbml -o diccionario.xls
+Error: Formato no soportado: .xls. Formatos válidos: csv (.csv), excel (.xlsx), json (.json)
+```
+
+El CSV va en UTF-8 con BOM, que es lo que Excel necesita para mostrar bien los acentos. El JSON va en UTF-8 sin BOM, como pide el estándar; cualquier programa lo lee sin pasos extra.
 
 Los 19 campos de cada fila:
 
@@ -196,7 +203,7 @@ Genera un informe de calidad del esquema.
 | Opción | Qué hace |
 | --- | --- |
 | `-i`, `--input` | Archivo DBML |
-| `-o`, `--output` | Archivo de salida: `.xlsx` para Excel; cualquier otra extensión, JSON |
+| `-o`, `--output` | Archivo de salida: `.xlsx` para Excel o `.json`. Con otra extensión, el comando falla sin escribir nada |
 
 ```bash
 scavengr report -i esquema.dbml -o informe.xlsx
@@ -218,7 +225,12 @@ Contenido:
 - **Seguridad:** distribución de sensibilidad y campos críticos.
 - **Recomendaciones.**
 
-En Excel, cada punto es una hoja. El JSON trae además el análisis de relaciones y de normalización. No hay salida CSV: con `-o informe.csv` el archivo se escribe en JSON.
+En Excel, cada punto es una hoja. El JSON trae además el análisis de relaciones y de normalización. No hay salida CSV:
+
+```text
+$ scavengr report -i esquema.dbml -o informe.csv
+Error: Formato no soportado: .csv. Formatos válidos: .xlsx, .json
+```
 
 ## Flujo completo
 

@@ -30,7 +30,7 @@ class OutputWriter:
         self,
         output_path: str,
         output_format: str,
-        encoding: Optional[str] = "utf-8-sig",
+        encoding: Optional[str] = None,
     ):
         """
         Inicializar el escritor de salida.
@@ -38,10 +38,14 @@ class OutputWriter:
         Args:
             output_path: Ruta del archivo de salida
             output_format: Formato de salida (csv, json, excel)
-            encoding: Codificación del archivo
+            encoding: Codificación del archivo. Por defecto, CSV en UTF-8 con BOM (sin
+                él, Excel lee mal los acentos) y JSON en UTF-8 sin BOM, como exige el
+                RFC 8259.
         """
         self.output_path = output_path
         self.output_format = output_format
+        if encoding is None:
+            encoding = "utf-8-sig" if output_format == "csv" else "utf-8"
         self.encoding = encoding
 
     def _validate_output_permissions(self) -> None:

@@ -114,13 +114,13 @@ Genera una fila por columna con 19 campos: `TABLA`, `NOMBRE_DATO`, `TIPO_DE_DATO
 
 La sensibilidad va de `BAJO` a `CRÍTICO` (`BAJO`, `MEDIO`, `ALTO`, `CRÍTICO`) y se decide por el nombre de la columna; Scavengr no lee los datos.
 
-El formato sale de la extensión de `-o` (`.xlsx`, `.xls`, `.csv` o `.json`), o lo fijas con `-f excel|csv|json`.
+El formato sale de la extensión de `-o` (`.xlsx`, `.csv` o `.json`), o lo fijas con `-f excel|csv|json`. El CSV va con BOM para que Excel lea bien los acentos; el JSON, sin BOM.
 
 ### `report`
 
 Genera un informe con el resumen del esquema, una puntuación de calidad (completitud, integridad referencial, consistencia de nombres y documentación), la distribución de tipos, las relaciones, la sensibilidad y recomendaciones.
 
-Con `-o informe.xlsx` sale un Excel de 5 hojas: Resumen General, Calidad de Datos, Tipos de Datos, Seguridad y Recomendaciones. Con cualquier otra extensión sale JSON; incluso con `.csv`, el contenido es JSON.
+Con `-o informe.xlsx` sale un Excel de 5 hojas: Resumen General, Calidad de Datos, Tipos de Datos, Seguridad y Recomendaciones. Con `-o informe.json` sale JSON. Con otra extensión, el comando falla sin escribir nada.
 
 ### `init`
 
