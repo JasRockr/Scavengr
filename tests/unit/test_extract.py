@@ -558,7 +558,7 @@ class TestExtractMetadata:
                     dbml = f.read()
                 assert "(id) [type: btree, unique, name: 'idx1']" in dbml
                 assert "(id) [type: hash, name: 'idx2']" in dbml
-                assert "(id) [name: 'idx3']" in dbml
+                assert "(id) [name: 'idx3', note: 'tipo en la base: fulltext']" in dbml
 
     def test_extract_closes_connection_on_error(
         self, db_config_postgresql, generation_config

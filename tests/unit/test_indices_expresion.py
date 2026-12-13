@@ -105,7 +105,9 @@ class TestDbml:
         btree = Index(table="pedidos", schema="ventas", columns=["id"], name="a", index_type="btree")
         nonclustered = Index(table="pedidos", schema="ventas", columns=["id"], name="b", index_type="nonclustered")
         assert "(id) [type: btree, name: 'a']" in DBMLFormatter(schema=self._schema(btree), metadata={}).format()
-        assert "(id) [name: 'b']" in DBMLFormatter(schema=self._schema(nonclustered), metadata={}).format()
+        assert "(id) [name: 'b', note: 'tipo en la base: nonclustered']" in DBMLFormatter(
+            schema=self._schema(nonclustered), metadata={}
+        ).format()
 
     def test_parser_lee_la_expresion_con_comas(self, tmp_path):
         path = tmp_path / "e.dbml"
