@@ -109,8 +109,8 @@ def test_nombres_con_comillas_dbml_valido(dbml_check):
     assert resultado["valid"], resultado["output"]
 
 
-@pytest.mark.xfail(strict=True, reason="A5 → Fase 1: el parser no lee los valores por defecto del DBML")
 def test_defaults_sobreviven(lab_env_file, tmp_path):
+    """El parser lee los valores por defecto del DBML (N24)."""
     dbml = _extraer(lab_env_file, tmp_path, "postgres")
     tablas = {t.name: t for t in DBMLParser(str(dbml)).parse()["tables"]}
     (saldo,) = [c for c in tablas["public.clientes"].columns if c.name == "saldo"]

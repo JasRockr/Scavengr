@@ -77,9 +77,13 @@ def test_lector_igual_que_admin_o_avisa(lab_env_file, tmp_path, engine):
 
 @pytest.mark.parametrize("engine", ENGINES)
 def test_admin_sin_avisos_de_visibilidad(lab_env_file, tmp_path, engine):
-    """El admin lo ve todo (el aviso de que puede escribir es de seguridad, aparte)."""
+    """El admin lo ve todo (el aviso de que puede escribir es de seguridad, aparte).
+
+    El aviso de objetos que esta versión no extrae (N26) no es de visibilidad: lo
+    recibe también el admin, porque el laboratorio tiene vistas y comentarios.
+    """
     _, result = _extraer(lab_env_file(engine, "admin"), tmp_path)
-    assert result.warnings == []
+    assert [w for w in result.warnings if "no extrae" not in w] == []
 
 
 def test_mssql_lector_avisa_los_default_ocultos(lab_env_file, tmp_path):

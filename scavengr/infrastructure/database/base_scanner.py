@@ -157,6 +157,17 @@ class MetadataScanner(ABC):
         """
         return []
 
+    def get_unextracted_objects(self) -> List[Tuple[str, str]]:
+        """
+        Objetos que la base tiene y esta versión no extrae (vistas, comentarios,
+        procedimientos, triggers…), para avisarlos en vez de callarlos (N26).
+
+        Returns:
+            List[Tuple[str, str]]: (tipo, nombre), con tipos en español y en singular
+            (``vista``, ``comentario``, ``tabla sin columnas``…). Vacía por defecto.
+        """
+        return []
+
     def get_security_warnings(self) -> List[str]:
         """
         Avisos de seguridad sobre la conexión, como un usuario con permisos de escritura

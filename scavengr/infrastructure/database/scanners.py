@@ -280,6 +280,44 @@ class MSSQLScanner(MetadataScanner):
         # SQL Server no tiene índices por expresión: cada elemento es una columna
         return group_index_rows([(*row, None) for row in self._execute_query(query)])
 
+    def get_unextracted_objects(self) -> List[Tuple[Any, ...]]:
+        """
+        Vistas, descripciones (``MS_Description``), procedimientos, funciones y
+        triggers: SQL Server los tiene y esta versión no los extrae (N26).
+
+        Returns:
+            List[Tuple[Any, ...]]: (tipo, nombre), ordenados.
+        """
+        query = """
+        SELECT N'vista' AS kind, s.name + N'.' + v.name AS name
+        FROM sys.views v WITH (NOLOCK)
+        JOIN sys.schemas s WITH (NOLOCK) ON s.schema_id = v.schema_id
+        WHERE v.is_ms_shipped = 0
+        UNION ALL
+        SELECT N'comentario', s.name + N'.' + o.name
+            + CASE WHEN ep.minor_id > 0 THEN N'.' + c.name ELSE N'' END
+        FROM sys.extended_properties ep WITH (NOLOCK)
+        JOIN sys.objects o WITH (NOLOCK) ON o.object_id = ep.major_id
+        JOIN sys.schemas s WITH (NOLOCK) ON s.schema_id = o.schema_id
+        LEFT JOIN sys.columns c WITH (NOLOCK)
+            ON c.object_id = ep.major_id AND c.column_id = ep.minor_id
+        WHERE ep.class = 1 AND ep.name = N'MS_Description' AND o.is_ms_shipped = 0
+        UNION ALL
+        SELECT CASE WHEN o.type = 'P' THEN N'procedimiento' ELSE N'función' END,
+            s.name + N'.' + o.name
+        FROM sys.objects o WITH (NOLOCK)
+        JOIN sys.schemas s WITH (NOLOCK) ON s.schema_id = o.schema_id
+        WHERE o.type IN ('P', 'FN', 'IF', 'TF') AND o.is_ms_shipped = 0
+        UNION ALL
+        SELECT N'trigger', s.name + N'.' + o.name + N'.' + t.name
+        FROM sys.triggers t WITH (NOLOCK)
+        JOIN sys.objects o WITH (NOLOCK) ON o.object_id = t.parent_id
+        JOIN sys.schemas s WITH (NOLOCK) ON s.schema_id = o.schema_id
+        WHERE t.parent_class = 1 AND t.is_ms_shipped = 0
+        ORDER BY 1, 2
+        """
+        return [tuple(row) for row in self._execute_query(query)]
+
     def get_stored_procedures(self) -> List[Tuple[Any, ...]]:
         """
         Obtener información de procedimientos almacenados en SQL Server.
@@ -524,6 +562,39 @@ class MySQLScanner(MetadataScanner):
             ]
         )
 
+    def get_unextracted_objects(self) -> List[Tuple[Any, ...]]:
+        """
+        Vistas, comentarios de tablas y columnas, rutinas y triggers: MySQL y MariaDB
+        los tienen y esta versión no los extrae (N26).
+
+        Returns:
+            List[Tuple[Any, ...]]: (tipo, nombre), ordenados.
+        """
+        query = """
+        SELECT 'vista' AS kind, CONCAT(TABLE_SCHEMA, '.', TABLE_NAME) AS name
+        FROM INFORMATION_SCHEMA.VIEWS
+        WHERE TABLE_SCHEMA = DATABASE()
+        UNION ALL
+        SELECT 'comentario', CONCAT(TABLE_SCHEMA, '.', TABLE_NAME)
+        FROM INFORMATION_SCHEMA.TABLES
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_COMMENT <> ''
+        UNION ALL
+        SELECT 'comentario', CONCAT(TABLE_SCHEMA, '.', TABLE_NAME, '.', COLUMN_NAME)
+        FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND COLUMN_COMMENT <> ''
+        UNION ALL
+        SELECT IF(ROUTINE_TYPE = 'PROCEDURE', 'procedimiento', 'función'),
+            CONCAT(ROUTINE_SCHEMA, '.', ROUTINE_NAME)
+        FROM INFORMATION_SCHEMA.ROUTINES
+        WHERE ROUTINE_SCHEMA = DATABASE()
+        UNION ALL
+        SELECT 'trigger', CONCAT(TRIGGER_SCHEMA, '.', EVENT_OBJECT_TABLE, '.', TRIGGER_NAME)
+        FROM INFORMATION_SCHEMA.TRIGGERS
+        WHERE TRIGGER_SCHEMA = DATABASE()
+        ORDER BY 1, 2
+        """
+        return [tuple(row) for row in self._execute_query(query)]
+
 
 class PostgreSQLScanner(MetadataScanner):
     """Escáner de metadatos específico para PostgreSQL."""
@@ -697,6 +768,63 @@ class PostgreSQLScanner(MetadataScanner):
                 self._execute_query(query)
             )
         ]
+
+    def get_unextracted_objects(self) -> List[Tuple[Any, ...]]:
+        """
+        Vistas (también materializadas), tablas particionadas padre, tablas foráneas,
+        tablas sin columnas, comentarios, funciones, procedimientos y triggers:
+        PostgreSQL los tiene y esta versión no los extrae (N26). Las funciones que
+        instala una extensión no cuentan.
+
+        Returns:
+            List[Tuple[Any, ...]]: (tipo, nombre), ordenados.
+        """
+        system = "('pg_catalog', 'information_schema', 'pg_toast')"
+        # El f-string solo interpola la lista fija de esquemas del sistema
+        query = f"""
+        SELECT kind, name FROM (
+            SELECT CASE c.relkind
+                       WHEN 'v' THEN 'vista' WHEN 'm' THEN 'vista materializada'
+                       WHEN 'p' THEN 'tabla particionada' WHEN 'f' THEN 'tabla foránea'
+                   END AS kind,
+                   n.nspname || '.' || c.relname AS name
+            FROM pg_catalog.pg_class c
+            JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+            WHERE c.relkind IN ('v', 'm', 'p', 'f') AND n.nspname NOT IN {system}
+            UNION ALL
+            SELECT 'tabla sin columnas', n.nspname || '.' || c.relname
+            FROM pg_catalog.pg_class c
+            JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+            WHERE c.relkind = 'r' AND n.nspname NOT IN {system}
+              AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a
+                              WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped)
+            UNION ALL
+            SELECT 'comentario', n.nspname || '.' || c.relname
+                   || CASE WHEN d.objsubid > 0 THEN '.' || a.attname ELSE '' END
+            FROM pg_catalog.pg_description d
+            JOIN pg_catalog.pg_class c
+              ON c.oid = d.objoid AND d.classoid = 'pg_catalog.pg_class'::regclass
+            JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+            LEFT JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attnum = d.objsubid
+            WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f') AND n.nspname NOT IN {system}
+            UNION ALL
+            SELECT CASE p.prokind WHEN 'p' THEN 'procedimiento' ELSE 'función' END,
+                   n.nspname || '.' || p.proname
+            FROM pg_catalog.pg_proc p
+            JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+            WHERE p.prokind IN ('f', 'p') AND n.nspname NOT IN {system}
+              AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_depend dep
+                              WHERE dep.objid = p.oid AND dep.deptype = 'e')
+            UNION ALL
+            SELECT 'trigger', n.nspname || '.' || c.relname || '.' || t.tgname
+            FROM pg_catalog.pg_trigger t
+            JOIN pg_catalog.pg_class c ON c.oid = t.tgrelid
+            JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+            WHERE NOT t.tgisinternal AND n.nspname NOT IN {system}
+        ) o
+        ORDER BY 1, 2
+        """  # nosec B608
+        return [tuple(row) for row in self._execute_query(query)]
 
 
 def create_scanner(connector: Any) -> MetadataScanner:

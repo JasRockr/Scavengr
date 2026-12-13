@@ -499,6 +499,10 @@ class ScavengrCLI:
         if not result.success:
             return self._fail(result.error_message or "No se pudo generar el informe")
 
+        # Lo que el DBML trae y el informe no usa: nunca en silencio (N24)
+        for warning in result.warnings:
+            self.console.warning(warning)
+
         self.console.success(
             f"Informe generado: {result.output_path} "
             f"({result.format.upper()}, {result.tables_analyzed} tablas, "

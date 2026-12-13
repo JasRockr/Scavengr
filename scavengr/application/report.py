@@ -18,10 +18,10 @@ Version: 0.0.3
 
 import logging
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from scavengr.core.entities import DatabaseSchema
 from scavengr.core.services import StatisticsAnalyzerService
@@ -44,6 +44,7 @@ class ReportResult:
         quality_score (float): Score de calidad general (0-100).
         file_size (int): Tamaño del archivo generado en bytes.
         error_message (Optional[str]): Mensaje de error si la generación falló.
+        warnings (List[str]): Lo que el DBML trae y el informe no usa (N24).
     """
 
     success: bool
@@ -54,6 +55,7 @@ class ReportResult:
     quality_score: float = 0.0
     file_size: int = 0
     error_message: Optional[str] = None
+    warnings: List[str] = field(default_factory=list)
 
 
 class GenerateReport:
@@ -81,6 +83,7 @@ class GenerateReport:
         """
         self.version = version
         self.stats_service = StatisticsAnalyzerService()
+        self._parser_warnings: List[str] = []
 
     def execute(self, input_path: str, output_path: str) -> ReportResult:
         """Ejecutar la generación de informe analítico.
@@ -161,6 +164,7 @@ class GenerateReport:
                 columns_analyzed=resumen.get("total_columnas", 0),
                 quality_score=calidad.get("score_general", 0.0),
                 file_size=file_size,
+                warnings=list(self._parser_warnings),
             )
 
         except Exception as e:
@@ -180,6 +184,8 @@ class GenerateReport:
         try:
             parser = DBMLParser(input_path)
             parse_result = parser.parse()
+            if isinstance(parse_result, dict):
+                self._parser_warnings = list(parse_result.get("warnings", []))
 
             # Convertir a DatabaseSchema si es necesario
             if isinstance(parse_result, dict):

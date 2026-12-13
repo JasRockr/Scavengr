@@ -145,8 +145,8 @@ class TestEscapingFunctions:
         assert _escape_identifier("userId") == '"userId"'
 
     def test_escape_identifier_with_quotes(self):
-        """Test que comillas dentro se escapan correctamente."""
-        assert _escape_identifier('user"name') == '"user\\"name"'
+        """DBML no admite escapar una comilla doble en un nombre: va como simple (N23)."""
+        assert _escape_identifier('user"name') == '"user\'name"'
 
 
 # ===================================================================

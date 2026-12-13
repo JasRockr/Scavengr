@@ -93,6 +93,7 @@ class GenerateDictionary:
         Args:
             config (Optional[Dict[str, Any]]): Configuración opcional.
         """
+        self._parser_warnings: List[str] = []
         self.config = config or {}
 
         # Inicializar servicios de dominio
@@ -171,7 +172,7 @@ class GenerateDictionary:
                 entries_count=len(entries),
                 format=output_format,
                 file_size=file_size,
-                warnings=self._field_warnings(),
+                warnings=list(self._parser_warnings) + self._field_warnings(),
             )
 
             logger.info(
@@ -200,6 +201,8 @@ class GenerateDictionary:
         # Instanciar parser con la ruta del archivo
         parser = DBMLParser(file_path)
         schema_dict = parser.parse()
+        # Lo que el DBML trae y el parser no lee: va a los avisos del resultado (N24)
+        self._parser_warnings = list(schema_dict.get("warnings", []))
 
         # Convertir dict a DatabaseSchema
         schema = DatabaseSchema(

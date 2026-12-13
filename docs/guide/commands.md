@@ -94,7 +94,9 @@ Salida:
 $ scavengr extract --env-file prod.env -o esquema.dbml
 Configuración cargada desde: prod.env
 Base de datos: postgresql en db.interna:5433
-DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 1,871 bytes)
+Sesión de solo lectura: Scavengr no puede modificar la base.
+Aviso: La base tiene objetos que esta versión no extrae: 1 tabla particionada, 1 vista, 2 comentarios. Van listados al inicio del DBML.
+DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 2,047 bytes)
 ```
 
 Con `--cache`, si los metadatos salen de la caché, el resumen termina en `desde la caché` y no hay conexión a la base.
@@ -106,10 +108,29 @@ $ scavengr extract --env-file lector.env -o esquema.dbml
 Configuración cargada desde: lector.env
 Base de datos: mssql en localhost:14333
 Aviso: No se ven los valores por defecto de 2 columnas (dbo.clientes.saldo, ventas.pedidos.estado): falta el permiso VIEW DEFINITION. El DBML sale sin esos default.
-DBML generado: esquema.dbml (6 tablas, 21 columnas, 4 relaciones, 1,823 bytes)
+Aviso: La base tiene objetos que esta versión no extrae: 1 comentario. Van listados al inicio del DBML.
+DBML generado: esquema.dbml (6 tablas, 21 columnas, 4 relaciones, 1,500 bytes)
 ```
 
 También avisa si no ve ninguna tabla o si ninguna tabla tiene llave primaria visible.
+
+Nada se descarta en silencio. Lo que la base tiene y DBML no puede representar va en el DBML como comentario o como nota, y `extract` lo avisa:
+
+- una FK de una columna hacia sí misma (la base la acepta, DBML no), o desde o hacia una tabla que no está en la extracción: va comentada al final del DBML;
+- una PK o un índice de una tabla o columna que el usuario no ve: van comentados al final;
+- un valor por defecto con comilla invertida: va como comentario en su columna;
+- un nombre con comillas dobles: DBML no las admite, así que va con comilla simple y el nombre original en la nota de la columna o tabla;
+- un tipo de índice que DBML no admite (`gin`, `clustered`…) y la expresión original de un índice funcional de MySQL 8 van en la nota del índice (estos dos no generan aviso: quedan en el DBML).
+
+Los objetos que esta versión todavía no extrae (vistas, tablas particionadas padre, tablas foráneas, tablas sin columnas, comentarios, funciones, procedimientos y triggers) se listan al inicio del DBML y se avisan con su recuento:
+
+```text
+// Objetos de la base que esta versión no extrae:
+//   comentario: public.clientes
+//   comentario: public.clientes.email
+//   tabla particionada: public.eventos
+//   vista: ventas.v_resumen
+```
 
 ### Seguridad de la conexión
 
@@ -120,7 +141,8 @@ $ scavengr extract --env-file pg.env -o esquema.dbml
 Configuración cargada desde: pg.env
 Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
-DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 1,871 bytes)
+Aviso: La base tiene objetos que esta versión no extrae: 1 tabla particionada, 1 vista, 2 comentarios. Van listados al inicio del DBML.
+DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 2,047 bytes)
 ```
 
 SQL Server no permite abrir la sesión en solo lectura. Si el usuario puede escribir, `extract` termina con un aviso de seguridad en un recuadro, al final de la salida para que no se pierda:
@@ -129,7 +151,8 @@ SQL Server no permite abrir la sesión en solo lectura. Si el usuario puede escr
 $ scavengr extract --env-file sa.env -o esquema.dbml
 Configuración cargada desde: sa.env
 Base de datos: mssql en localhost:14333
-DBML generado: esquema.dbml (6 tablas, 21 columnas, 4 relaciones, 1,861 bytes)
+Aviso: La base tiene objetos que esta versión no extrae: 1 comentario. Van listados al inicio del DBML.
+DBML generado: esquema.dbml (6 tablas, 21 columnas, 4 relaciones, 1,538 bytes)
 +==============================================================================+
 | AVISO DE SEGURIDAD                                                           |
 |                                                                              |
@@ -254,7 +277,7 @@ Salida:
 
 ```text
 $ scavengr dictionary -i esquema.dbml -o diccionario.xlsx
-Diccionario generado: diccionario.xlsx (30 entradas, EXCEL, 9,570 bytes)
+Diccionario generado: diccionario.xlsx (33 entradas, EXCEL, 10,108 bytes)
 ```
 
 Si un campo no se puede calcular para alguna columna (la máscara, los criterios de calidad o el tipo de relación), el diccionario se genera igual con ese campo vacío, pero `dictionary` lo avisa antes del resumen, con las columnas afectadas y el error:
@@ -270,6 +293,14 @@ Si `-o` apunta a una carpeta donde no se puede escribir, falla antes de leer el 
 ```text
 $ scavengr dictionary -i esquema.dbml -o diccionario.xls
 Error: Formato no soportado: .xls. Formatos válidos: csv (.csv), excel (.xlsx), json (.json)
+```
+
+Si el DBML trae bloques que Scavengr no lee (`Enum`, `TableGroup`, `Note`, `Records`), `dictionary` y `report` lo avisan con su nombre:
+
+```text
+$ scavengr dictionary -i con-enum.dbml -o diccionario.xlsx
+Aviso: El DBML tiene bloques que Scavengr no lee: 1 Enum (ventas.estado_pedido).
+Diccionario generado: diccionario.xlsx (33 entradas, EXCEL, 10,108 bytes)
 ```
 
 El CSV va en UTF-8 con BOM, que es lo que Excel necesita para mostrar bien los acentos. El JSON va en UTF-8 sin BOM, como pide el estándar; cualquier programa lo lee sin pasos extra.
@@ -310,7 +341,7 @@ Salida:
 
 ```text
 $ scavengr report -i esquema.dbml -o informe.xlsx
-Informe generado: informe.xlsx (XLSX, 7 tablas, 30 columnas, calidad 51.83%)
+Informe generado: informe.xlsx (XLSX, 7 tablas, 33 columnas, calidad 49.39%)
 ```
 
 Contenido:
