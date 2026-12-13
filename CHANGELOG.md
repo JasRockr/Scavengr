@@ -26,6 +26,8 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - La documentación se publica desde GitHub Actions; `/docs/` mostraba el Markdown sin procesar porque Pages lo servía con Jekyll. `DEPLOYMENT.md` describe el flujo real.
 - La página del CHANGELOG en la documentación muestra el CHANGELOG completo, no solo un enlace.
 - Los conectores lanzan `ConnectionFailed` cuando no pueden conectar y `ProcessingError` cuando falla una consulta, en lugar de `Exception`; el error del driver queda en `__cause__`. `ConfigError` hereda ahora de `ScavengrError`, y las dos se importan también desde `scavengr.utils`. Quien capturaba `Exception` no nota el cambio (M1).
+- **Cambio de comportamiento:** con `--env-file` solo se lee ese archivo; las variables del proceso completan lo que no defina. Sin `--env-file`, la precedencia es variables del proceso > `.env.local` > `.env` > `~/.scavengr.env`, combinada variable por variable. Antes `~/.scavengr.env` pisaba al `--env-file` y a las variables del proceso (A1).
+- `EnvConfigManager` lee los `.env` sin escribir en `os.environ` y expone `loaded_files`; `extract` muestra qué archivos cargó. Un `--env-file` que no existe y un `DB_PORT` no numérico dan `ConfigError`; antes se buscaba otro archivo o se usaba el puerto por defecto en silencio. Los `.env` en UTF-16, como los que escribe `echo … > .env` en Windows PowerShell 5.1, se leen; uno en otra codificación da `ConfigError` en lugar de `UnicodeDecodeError` (A1).
 
 ### Deprecated
 

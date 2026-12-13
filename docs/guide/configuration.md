@@ -35,16 +35,18 @@ Si la contraseña lleva `#` o espacios, escríbela entre comillas simples: `DB_P
 
 ## Qué archivo gana
 
-Scavengr carga, si existen y en este orden:
+Con `--env-file`, Scavengr lee **solo ese archivo**. Las variables del proceso completan lo que el archivo no defina (por ejemplo, `DB_PASSWORD` desde un gestor de secretos), pero si el archivo define una variable, gana el archivo. `.env.local`, `.env` y `~/.scavengr.env` no se leen. Si el archivo no existe, `extract` falla en lugar de buscar otro.
 
-1. El archivo de `--env-file`.
+Sin `--env-file`, cada variable sale del primer nivel que la defina, en este orden:
+
+1. Las variables del proceso (`export DB_HOST=…` o `$env:DB_HOST = "…"`).
 2. `.env.local` del directorio actual.
 3. `.env` del directorio actual.
 4. `~/.scavengr.env`.
 
-Cada archivo pisa los valores de los anteriores y también las variables del sistema. Por eso **gana el último que exista**, y un valor de `~/.scavengr.env` se impone a tu `--env-file` (hallazgo A1). Si tienes un archivo global, revisa a qué base te estás conectando.
+Los niveles se combinan variable por variable: puedes tener las credenciales en `~/.scavengr.env` y cambiar solo `DB_HOST` en el `.env` del proyecto.
 
-En la 0.0.5 esto cambia: con `--env-file` se carga solo ese archivo, y sin él, las variables del sistema ganan a `.env.local`, este a `.env` y este al global.
+Scavengr lee los archivos sin modificar las variables de entorno del proceso. `DB_PORT` tiene que ser un número; si no lo es, `extract` falla en lugar de usar el puerto por defecto.
 
 ## Varias bases
 
@@ -53,7 +55,7 @@ scavengr extract --env-file prod.env -o esquema-prod.dbml
 scavengr extract --env-file dev.env -o esquema-dev.dbml
 ```
 
-Mientras A1 no esté corregido, haz esto en un directorio sin `.env` ni `.env.local` y sin `~/.scavengr.env`.
+Cada comando usa solo su archivo, aunque en el directorio haya un `.env` o tengas un `~/.scavengr.env`.
 
 ## Seguridad
 
@@ -64,6 +66,6 @@ Mientras A1 no esté corregido, haz esto en un directorio sin `.env` ni `.env.lo
 
 ## Si no conecta
 
-1. Mira la línea `Variables de entorno cargadas desde:` que imprime `extract`: ahí ves qué archivos se cargaron y, por el orden de arriba, cuál ganó.
+1. Mira la línea `Configuración cargada desde:` que muestra `extract`: ahí ves qué archivos se leyeron, del de más prioridad al de menos. Recuerda que las variables del proceso ganan a todos ellos si no usas `--env-file`.
 2. Confirma que el servidor responde en `DB_PORT`, o en el puerto por defecto del motor si no lo definiste.
 3. En SQL Server, confirma que el driver de `DB_DRIVER` está instalado (en Python: `import pyodbc; pyodbc.drivers()`). Si el error habla del certificado, revisa `DB_ENCRYPT` y `DB_TRUST_SERVER_CERTIFICATE`.

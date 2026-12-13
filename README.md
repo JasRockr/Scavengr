@@ -15,7 +15,6 @@ Documentación completa, con la referencia de la API: [scavengr.jsonrivera.dev/d
 
 Scavengr está en alfa. En octubre de 2026 hice una [auditoría técnica](docs/auditoria-tecnica/README.md) con un laboratorio de bases reales y encontré fallos que dan resultados incorrectos sin avisar. Los estoy corrigiendo en la versión 0.0.5. Hasta entonces, ten en cuenta estas limitaciones:
 
-- **Orden de los archivos `.env`:** un `--env-file` explícito pierde contra `.env.local`, `.env` y `~/.scavengr.env` (A1). Ver [Configuración](#configuración).
 - **Llaves foráneas en PostgreSQL:** pueden salir sin esquema, repetidas o con el esquema equivocado, y las compuestas se multiplican (C2).
 - **Usuario de solo lectura en PostgreSQL:** no ve ninguna PK ni FK y la extracción igual termina en éxito (C3).
 - **Columnas entre comillas:** `dictionary` y `report` pierden las columnas camelCase que el mismo DBML escribe entre comillas (C4).
@@ -65,7 +64,7 @@ También puedes copiar [`.env.example`](.env.example).
 | `SOURCE_ENVIRONMENT` | No | Entorno (`production` por defecto) |
 | `OUTPUT_FILE_PREFIX` | No | Prefijo del archivo que genera `extract` sin `-o` (`diccionario_datos` por defecto) |
 
-Scavengr carga, si existen y en este orden: el archivo de `--env-file`, `.env.local`, `.env` y `~/.scavengr.env`. Cada uno pisa los valores del anterior y también las variables del sistema, así que **gana el último**: el global. Es el hallazgo A1. En la 0.0.5, `--env-file` va a ser exclusivo y las variables del sistema van a tener prioridad sobre los archivos implícitos.
+Con `--env-file` se lee solo ese archivo; las variables del proceso completan lo que no defina. Sin `--env-file`, cada variable sale del primer nivel que la tenga: variables del proceso, `.env.local`, `.env` (los dos del directorio actual) y `~/.scavengr.env`. `extract` muestra qué archivos cargó.
 
 ## Uso
 
@@ -85,7 +84,7 @@ Lee tablas, columnas, tipos, PK, FK e índices, y escribe un archivo DBML que se
 | Opción | Qué hace |
 | --- | --- |
 | `-o`, `--output` | Archivo de salida. Sin esta opción usa `<OUTPUT_FILE_PREFIX>_extracted.dbml` |
-| `--env-file` | Archivo `.env` que quieres usar (ver A1 arriba) |
+| `--env-file` | Archivo `.env` que quieres usar; con él no se leen los otros `.env` |
 | `--cache` | Guarda los metadatos en `.scavengr_cache/` y los reutiliza durante 24 horas |
 | `--force-refresh` | Con `--cache`, descarta lo guardado y vuelve a leer la base |
 

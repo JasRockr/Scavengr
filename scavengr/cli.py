@@ -97,6 +97,12 @@ class ScavengrCLI:
             env_manager: EnvConfigManager = EnvConfigManager(
                 getattr(args, "env_file", None)
             )
+            if env_manager.loaded_files:
+                logger.info(
+                    f"[INFO] Configuración cargada desde: {', '.join(env_manager.loaded_files)}"
+                )
+            else:
+                logger.info("[INFO] Configuración: variables del proceso (no hay archivos .env)")
 
             # Validar configuración
             validation: Dict[str, Any] = env_manager.validate_config()
@@ -622,7 +628,7 @@ SALIDA:
     )
     extract_parser.add_argument(
         "--env-file",
-        help="Archivo .env específico a usar. Hoy lo pisan .env.local, .env y ~/.scavengr.env si existen",
+        help="Archivo .env a usar. Con esta opción no se leen .env.local, .env ni ~/.scavengr.env; las variables del proceso completan lo que el archivo no defina",
     )
     extract_parser.add_argument(
         "--cache",
@@ -759,7 +765,7 @@ CONFIGURACIÓN:
 NOTAS:
   - Si el archivo ya existe, pregunta antes de sobrescribirlo
   - Los valores por defecto son ejemplos (ACTUALIZAR con tus datos)
-  - Hoy ~/.scavengr.env se carga de último y pisa al .env local
+  - Precedencia: variables del proceso > .env.local > .env > ~/.scavengr.env
 
 SEGURIDAD:
   ⚠️  El archivo .env contiene credenciales - NUNCA lo debes incluir en commits con Git

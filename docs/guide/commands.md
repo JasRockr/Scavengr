@@ -23,7 +23,7 @@ Lee tablas, columnas, tipos, PK, FK e índices de la base configurada y escribe 
 | Opción | Qué hace |
 | --- | --- |
 | `-o`, `--output` | Archivo de salida. Sin esta opción usa `<OUTPUT_FILE_PREFIX>_extracted.dbml` |
-| `--env-file` | Archivo `.env` que quieres usar. Hoy lo pisan los otros `.env` (ver [Configuración](configuration.md#que-archivo-gana)) |
+| `--env-file` | Archivo `.env` que quieres usar; con él no se leen los otros `.env` (ver [Configuración](configuration.md#que-archivo-gana)) |
 | `--cache` | Guarda los metadatos y los reutiliza durante 24 horas |
 | `--force-refresh` | Con `--cache`, descarta lo guardado y vuelve a leer la base |
 
