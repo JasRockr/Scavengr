@@ -375,37 +375,32 @@ class ValidateDBML:
                 )
                 continue
 
-            # Validar columna origen
+            # Validar cada columna de la FK (todas, si es compuesta)
             from_table = tables_dict[relationship.from_table]
-            from_column_exists = any(
-                col.name == relationship.from_column for col in from_table.columns
-            )
-            if not from_column_exists:
-                issues.append(
-                    ValidationIssue(
-                        severity="error",
-                        message=(
-                            f"Relación referencia columna origen inexistente: "
-                            f"'{relationship.from_table}.{relationship.from_column}'"
-                        ),
-                    )
-                )
-
-            # Validar columna destino
             to_table = tables_dict[relationship.to_table]
-            to_column_exists = any(
-                col.name == relationship.to_column for col in to_table.columns
-            )
-            if not to_column_exists:
-                issues.append(
-                    ValidationIssue(
-                        severity="error",
-                        message=(
-                            f"Relación referencia columna destino inexistente: "
-                            f"'{relationship.to_table}.{relationship.to_column}'"
-                        ),
+            from_names = {col.name for col in from_table.columns}
+            to_names = {col.name for col in to_table.columns}
+            for from_column, to_column in relationship.column_pairs():
+                if from_column not in from_names:
+                    issues.append(
+                        ValidationIssue(
+                            severity="error",
+                            message=(
+                                f"Relación referencia columna origen inexistente: "
+                                f"'{relationship.from_table}.{from_column}'"
+                            ),
+                        )
                     )
-                )
+                if to_column not in to_names:
+                    issues.append(
+                        ValidationIssue(
+                            severity="error",
+                            message=(
+                                f"Relación referencia columna destino inexistente: "
+                                f"'{relationship.to_table}.{to_column}'"
+                            ),
+                        )
+                    )
 
         return issues
 

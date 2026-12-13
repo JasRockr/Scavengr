@@ -10,9 +10,40 @@ Version: 0.0.1
 
 import os
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from scavengr.core.entities import Column, Relationship, Table
+
+
+# Un identificador DBML: palabra o texto entre comillas dobles
+_IDENT = r'(?:"[^"]+"|[\w]+)'
+# Extremo de una Ref: schema.tabla.columna, tabla.columna o schema.tabla.(a, b)
+_ENDPOINT = rf"(?:{_IDENT}\.)+(?:{_IDENT}|\([^)]*\))"
+_REF_LINE = re.compile(
+    rf"^\s*Ref(?:\s+{_IDENT})?\s*:\s*(?P<source>{_ENDPOINT})\s*(?P<type><>|[<>-])\s*"
+    rf"(?P<target>{_ENDPOINT})",
+    re.MULTILINE | re.IGNORECASE,
+)
+
+
+def _unquote(identifier: str) -> str:
+    identifier = identifier.strip()
+    if len(identifier) >= 2 and identifier[0] == identifier[-1] == '"':
+        return identifier[1:-1]
+    return identifier
+
+
+def _split_endpoint(endpoint: str) -> Tuple[str, List[str]]:
+    """``ventas.items.(a, b)`` -> (``ventas.items``, [a, b]); ``t.c`` -> (``t``, [c])."""
+    endpoint = endpoint.strip()
+    if endpoint.endswith(")") and ".(" in endpoint:
+        table_part, cols_part = endpoint.rsplit(".(", 1)
+        columns = [_unquote(c) for c in cols_part[:-1].split(",") if c.strip()]
+    else:
+        parts = re.findall(_IDENT, endpoint)
+        table_part, columns = ".".join(parts[:-1]), [_unquote(parts[-1])] if parts else []
+    table = ".".join(_unquote(part) for part in re.findall(_IDENT, table_part))
+    return table, columns
 
 
 class DBMLParser:
@@ -141,10 +172,10 @@ class DBMLParser:
                 ]
 
                 # Extraer referencia si existe (lógica de /src)
-                ref_match = re.search(r"ref:\s*[<>-]*\s*([\w\.]+)", attributes_str)
+                ref_match = re.search(r'ref:\s*[<>-]*\s*([\w\."]+)', attributes_str)
                 ref_table, ref_column = None, None
                 if ref_match:
-                    ref_full = ref_match.group(1)
+                    ref_full = ref_match.group(1).replace('"', "")
                     if "." in ref_full:
                         # Manejar referencias con esquema: schema.table.column
                         parts = ref_full.split(".")
@@ -273,55 +304,49 @@ class DBMLParser:
 
     def _parse_relationships(self, content: str) -> None:
         """
-        Parsea las relaciones con mejor detección de patrones.
-        Versión robusta que maneja múltiples formatos.
+        Parsea las llaves foráneas del DBML: las líneas ``Ref:`` de nivel superior,
+        simples o compuestas (``Ref: s.t.(a, b) > s.u.(c, d)``), y las ``ref:`` que
+        cada columna trae inline. Una FK que aparece de las dos formas se cuenta una vez.
 
         Args:
             content: Contenido del archivo DBML
         """
-        # Buscar relaciones explícitas con sintaxis Ref: (lógica de /src)
-        ref_pattern = r"Ref:\s*([\w\.]+)\s*([<>-]+)\s*([\w\.]+)"
-        ref_matches = re.findall(ref_pattern, content, re.MULTILINE | re.IGNORECASE)
-
-        for from_ref, rel_type, to_ref in ref_matches:
-            # Parsear referencia FROM con soporte para schema.table.column
-            if "." in from_ref:
-                parts = from_ref.split(".")
-                if len(parts) == 3:
-                    from_table = f"{parts[0]}.{parts[1]}"
-                    from_column = parts[2]
-                elif len(parts) == 2:
-                    from_table, from_column = parts
-                else:
-                    from_table = ".".join(parts[:-1])
-                    from_column = parts[-1]
-            else:
-                from_table = None
-                from_column = from_ref
-
-            # Parsear referencia TO con soporte para schema.table.column
-            if "." in to_ref:
-                parts = to_ref.split(".")
-                if len(parts) == 3:
-                    to_table = f"{parts[0]}.{parts[1]}"
-                    to_column = parts[2]
-                elif len(parts) == 2:
-                    to_table, to_column = parts
-                else:
-                    to_table = ".".join(parts[:-1])
-                    to_column = parts[-1]
-            else:
-                to_table = None
-                to_column = to_ref
-
-            relationship = Relationship(
-                from_table=from_table or "",
-                from_column=from_column or "",
-                to_table=to_table or "",
-                to_column=to_column or "",
-                relationship_type=rel_type,
+        for match in _REF_LINE.finditer(content):
+            from_table, columns = _split_endpoint(match.group("source"))
+            to_table, ref_columns = _split_endpoint(match.group("target"))
+            if not from_table or not to_table or len(columns) != len(ref_columns):
+                continue
+            self._add_relationship(
+                Relationship(
+                    from_table=from_table,
+                    from_column=columns[0],
+                    to_table=to_table,
+                    to_column=ref_columns[0],
+                    relationship_type=match.group("type"),
+                    columns=columns,
+                    ref_columns=ref_columns,
+                )
             )
-            self.relationships.append(relationship)
+
+        # Refs inline de cada columna ([ref: > schema.tabla.columna]) (N12)
+        for table_name, table in self.tables.items():
+            for col in table.columns:
+                if col.ref_table and col.ref_column:
+                    self._add_relationship(
+                        Relationship(
+                            from_table=table_name,
+                            from_column=col.name,
+                            to_table=col.ref_table,
+                            to_column=col.ref_column,
+                        )
+                    )
+
+    def _add_relationship(self, rel: Relationship) -> None:
+        """Agrega la relación si no hay otra con el mismo origen (tabla y columnas)."""
+        for existing in self.relationships:
+            if existing.from_table == rel.from_table and existing.columns == rel.columns:
+                return
+        self.relationships.append(rel)
 
     def _identify_master_tables(self) -> None:
         """
@@ -343,7 +368,7 @@ class DBMLParser:
             if table_name in self.tables:
                 for col in self.tables[table_name].columns:
                     if col.is_pk and any(
-                        rel.to_table == table_name and rel.to_column == col.name
+                        rel.to_table == table_name and col.name in rel.ref_columns
                         for rel in self.relationships
                     ):
                         self.tables[table_name].is_master = True

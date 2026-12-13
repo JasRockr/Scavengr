@@ -79,7 +79,7 @@ El orden en que se combinan las variables y los archivos está en [Configuració
 $ scavengr extract -o esquema.dbml
 Configuración cargada desde: C:\proyectos\mi-bd\.env
 Base de datos: postgresql en localhost:5433
-DBML generado: esquema.dbml (7 tablas, 33 columnas, 6 relaciones, 1,823 bytes)
+DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 1,871 bytes)
 ```
 
 La primera línea dice qué archivos de configuración se leyeron, la segunda a qué base se conecta y la última qué se escribió. Si algo falla, sale una línea `Error: …` y el comando termina con código 1:
@@ -97,7 +97,7 @@ Error: No se pudo conectar a PostgreSQL: connection to server at "localhost" (12
 $ scavengr validate -i esquema.dbml
 Aviso: Tabla 'public.eventos_2026' no tiene primary key definida
 Aviso: Tabla 'ventas.items_hist' no tiene primary key definida
-DBML válido: esquema.dbml (7 tablas, 0 relaciones)
+DBML válido: esquema.dbml (7 tablas, 4 relaciones)
 2 advertencias encontradas (2 tablas sin PK)
 ```
 
@@ -200,7 +200,7 @@ Y recorre los cuatro comandos:
 $ scavengr extract --env-file lab-pg.env -o lab.dbml
 Configuración cargada desde: lab-pg.env
 Base de datos: postgresql en localhost:5433
-DBML generado: lab.dbml (7 tablas, 33 columnas, 6 relaciones, 1,823 bytes)
+DBML generado: lab.dbml (7 tablas, 33 columnas, 4 relaciones, 1,871 bytes)
 
 $ scavengr validate -i lab.dbml
 $ scavengr dictionary -i lab.dbml -o lab.xlsx
@@ -216,4 +216,4 @@ docker compose -f tests/lab/docker-compose.yml exec -T mssql /opt/mssql-tools18/
 Estas credenciales son públicas y solo existen en el laboratorio. Para apagarlo: `docker compose -f tests/lab/docker-compose.yml down`.
 
 !!! warning "Resultados que todavía no son correctos"
-    Con el laboratorio vas a ver los fallos que la 0.0.5 está corrigiendo: en PostgreSQL las relaciones salen repetidas (6 en lugar de 4, hallazgo C2), `validate` cuenta 0 relaciones cuando el DBML las trae dentro de cada columna (N12) y aprueba archivos que el parser oficial rechaza (A4). La lista completa está en el [README](https://github.com/JasRockr/Scavengr#estado-del-proyecto).
+    Con el laboratorio vas a ver los fallos que la 0.0.5 está corrigiendo: en PostgreSQL y SQL Server los índices se asocian a la tabla por nombre, sin esquema (A2), y el DBML de PostgreSQL trae un índice vacío (A3), así que el parser oficial lo rechaza; `validate` lo aprueba igual (A4). La lista completa está en el [README](https://github.com/JasRockr/Scavengr#estado-del-proyecto).

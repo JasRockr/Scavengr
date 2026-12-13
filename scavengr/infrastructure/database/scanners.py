@@ -121,20 +121,21 @@ class MSSQLScanner(MetadataScanner):
         """
         Obtener información de claves foráneas en SQL Server.
 
-        Optimización: Usa NOLOCK hints y agrega schema_name para mejor identificación.
-
         Returns:
-            List[Tuple[Any, ...]]: Lista de claves foráneas
+            List[Tuple[Any, ...]]: Una fila por columna de cada FK:
+            (constraint, schema, table, column, ref_schema, ref_table, ref_column,
+            position). Las FK compuestas tienen una fila por columna, en orden.
         """
         query = """
         SELECT
-            s.name AS schema_name,
             fk.name AS constraint_name,
+            s.name AS schema_name,
             tab.name AS table_name,
             col.name AS column_name,
             ref_s.name AS referenced_schema,
             ref_tab.name AS referenced_table,
-            ref_col.name AS referenced_column
+            ref_col.name AS referenced_column,
+            fkc.constraint_column_id AS position
         FROM
             sys.foreign_keys fk WITH (NOLOCK)
         JOIN
@@ -154,7 +155,7 @@ class MSSQLScanner(MetadataScanner):
         WHERE
             s.name NOT IN ('sys', 'INFORMATION_SCHEMA')
         ORDER BY
-            s.name, tab.name, col.name
+            s.name, tab.name, fk.name, fkc.constraint_column_id
         """
         return self._execute_query(query)
 
@@ -365,22 +366,27 @@ class MySQLScanner(MetadataScanner):
         Obtener información de claves foráneas en MySQL.
 
         Returns:
-            List[Tuple[Any, ...]]: Lista de claves foráneas
+            List[Tuple[Any, ...]]: Una fila por columna de cada FK:
+            (constraint, schema, table, column, ref_schema, ref_table, ref_column,
+            position). Las FK compuestas tienen una fila por columna, en orden.
         """
         query = """
         SELECT
             CONSTRAINT_NAME AS constraint_name,
+            TABLE_SCHEMA AS schema_name,
             TABLE_NAME AS table_name,
             COLUMN_NAME AS column_name,
+            REFERENCED_TABLE_SCHEMA AS referenced_schema,
             REFERENCED_TABLE_NAME AS referenced_table,
-            REFERENCED_COLUMN_NAME AS referenced_column
+            REFERENCED_COLUMN_NAME AS referenced_column,
+            ORDINAL_POSITION AS position
         FROM
             INFORMATION_SCHEMA.KEY_COLUMN_USAGE
         WHERE
-            CONSTRAINT_SCHEMA = DATABASE()
+            TABLE_SCHEMA = DATABASE()
             AND REFERENCED_TABLE_NAME IS NOT NULL
         ORDER BY
-            TABLE_NAME, COLUMN_NAME
+            TABLE_NAME, CONSTRAINT_NAME, ORDINAL_POSITION
         """
         return self._execute_query(query)
 
@@ -493,31 +499,36 @@ class PostgreSQLScanner(MetadataScanner):
         """
         Obtener información de claves foráneas en PostgreSQL.
 
+        Lee ``pg_constraint`` y no ``information_schema``: así salen las FK entre
+        esquemas, cada columna emparejada con la suya en el orden de la restricción, y
+        también las que ve un usuario que no es dueño de las tablas.
+
         Returns:
-            List[Tuple[Any, ...]]: Lista de claves foráneas
+            List[Tuple[Any, ...]]: Una fila por columna de cada FK:
+            (constraint, schema, table, column, ref_schema, ref_table, ref_column,
+            position). Las FK compuestas tienen una fila por columna, en orden.
         """
         query = """
         SELECT
-            tc.constraint_name,
-            tc.table_name,
-            kcu.column_name,
-            ccu.table_name AS referenced_table,
-            ccu.column_name AS referenced_column
-        FROM
-            information_schema.table_constraints tc
-        JOIN
-            information_schema.key_column_usage kcu
-            ON tc.constraint_name = kcu.constraint_name
-            AND tc.table_schema = kcu.table_schema
-        JOIN
-            information_schema.constraint_column_usage ccu
-            ON tc.constraint_name = ccu.constraint_name
-            AND tc.table_schema = ccu.table_schema
-        WHERE
-            tc.constraint_type = 'FOREIGN KEY'
-            AND tc.table_schema NOT IN ('pg_catalog', 'information_schema')
-        ORDER BY
-            tc.table_name, kcu.column_name
+            c.conname AS constraint_name,
+            ns.nspname AS schema_name,
+            cl.relname AS table_name,
+            a.attname AS column_name,
+            rns.nspname AS referenced_schema,
+            rcl.relname AS referenced_table,
+            ra.attname AS referenced_column,
+            k.ord AS position
+        FROM pg_constraint c
+        JOIN pg_class cl ON cl.oid = c.conrelid
+        JOIN pg_namespace ns ON ns.oid = cl.relnamespace
+        JOIN pg_class rcl ON rcl.oid = c.confrelid
+        JOIN pg_namespace rns ON rns.oid = rcl.relnamespace
+        CROSS JOIN LATERAL unnest(c.conkey, c.confkey) WITH ORDINALITY AS k(att, ref_att, ord)
+        JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.att
+        JOIN pg_attribute ra ON ra.attrelid = c.confrelid AND ra.attnum = k.ref_att
+        WHERE c.contype = 'f'
+          AND ns.nspname NOT IN ('pg_catalog', 'information_schema')
+        ORDER BY 2, 3, 1, k.ord
         """
         return self._execute_query(query)
 

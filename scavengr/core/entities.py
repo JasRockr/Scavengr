@@ -19,7 +19,7 @@ Version: 0.0.1
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 
 @dataclass
@@ -72,14 +72,22 @@ class Table:
 
 @dataclass
 class Relationship:
-    """Representa una relación entre tablas.
+    """Representa una llave foránea: una restricción, con todas sus columnas en orden.
+
+    Las tablas van con esquema (``ventas.pedidos``). En una FK compuesta, ``columns`` y
+    ``ref_columns`` traen las columnas en el orden de la restricción, emparejadas por
+    posición; ``from_column`` y ``to_column`` son la primera de cada lado, para quien
+    solo maneja FK de una columna.
 
     Attributes:
         from_table: Tabla origen de la relación.
-        from_column: Columna origen de la relación.
+        from_column: Primera columna origen.
         to_table: Tabla destino de la relación.
-        to_column: Columna destino de la relación.
+        to_column: Primera columna destino.
         relationship_type: Tipo de relación (>, <, -, <>).
+        columns: Columnas origen, en orden. Si se omite, ``[from_column]``.
+        ref_columns: Columnas destino, en el mismo orden. Si se omite, ``[to_column]``.
+        constraint_name: Nombre de la restricción en la base, si se conoce.
     """
 
     from_table: str
@@ -87,6 +95,29 @@ class Relationship:
     to_table: str
     to_column: str
     relationship_type: str = ">"
+    columns: List[str] = field(default_factory=list)
+    ref_columns: List[str] = field(default_factory=list)
+    constraint_name: Optional[str] = None
+
+    def __post_init__(self) -> None:
+        if not self.columns:
+            self.columns = [self.from_column]
+        if not self.ref_columns:
+            self.ref_columns = [self.to_column]
+        if len(self.columns) != len(self.ref_columns):
+            raise ValueError(
+                f"La FK {self.from_table} -> {self.to_table} tiene {len(self.columns)} "
+                f"columnas de origen y {len(self.ref_columns)} de destino"
+            )
+
+    @property
+    def is_composite(self) -> bool:
+        """True si la FK tiene más de una columna."""
+        return len(self.columns) > 1
+
+    def column_pairs(self) -> List[Tuple[str, str]]:
+        """Pares (columna origen, columna destino) en el orden de la restricción."""
+        return list(zip(self.columns, self.ref_columns))
 
 
 @dataclass

@@ -55,7 +55,7 @@ Sin archivos `.env`, `extract` lo dice en la primera línea:
 $ scavengr extract -o esquema.dbml
 Configuración: variables del proceso (no hay archivos .env)
 Base de datos: postgresql en localhost:5432
-DBML generado: esquema.dbml (7 tablas, 33 columnas, 6 relaciones, 1,823 bytes)
+DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 1,871 bytes)
 ```
 
 En cmd, escribe `set "VARIABLE=valor"` con comillas cuando el valor lleva `&`, `|`, `<`, `>` o `^`; en PowerShell y en bash, usa comillas simples si lleva `$`.

@@ -152,19 +152,19 @@ class MetadataScanner(ABC):
                 if table in tables:
                     tables[table]["primary_key"].append(column)
 
-        # Procesar claves foráneas
+        # Procesar claves foráneas: una fila por columna, (constraint, schema, table,
+        # column, ref_schema, ref_table, ref_column, position)
         for fk_info in foreign_keys:
-            if len(fk_info) >= 5:
-                fk_name, table, column, ref_table, ref_column = fk_info[:5]
-                if table in tables:
-                    tables[table]["foreign_keys"].append(
-                        {
-                            "name": fk_name,
-                            "column": column,
-                            "references_table": ref_table,
-                            "references_column": ref_column,
-                        }
-                    )
+            fk_name, schema, table, column, ref_schema, ref_table, ref_column = fk_info[:7]
+            if table in tables and tables[table]["schema"] == schema:
+                tables[table]["foreign_keys"].append(
+                    {
+                        "name": fk_name,
+                        "column": column,
+                        "references_table": f"{ref_schema}.{ref_table}",
+                        "references_column": ref_column,
+                    }
+                )
 
         # Procesar índices
         for idx_info in indexes:

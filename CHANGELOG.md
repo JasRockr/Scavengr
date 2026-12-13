@@ -18,6 +18,7 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - `DB_ENCRYPT` y `DB_TRUST_SERVER_CERTIFICATE`, opcionales, para el cifrado de la conexión a SQL Server. Sin definirlas, decide el driver ODBC (A6).
 - `ExtractionResult.from_cache` indica si los metadatos salieron de la caché; `extract` lo muestra en el resumen.
 - `scavengr.cli.main` acepta la lista de argumentos (`main(["validate", "-i", "x.dbml"])`), útil para probar la CLI sin un proceso aparte.
+- `Relationship` trae `columns`, `ref_columns` y `constraint_name`: una FK compuesta es una sola relación con sus columnas en orden. `from_column` y `to_column` siguen existiendo y son la primera columna de cada lado.
 
 ### Changed
 
@@ -33,6 +34,9 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - Salida de la CLI: cada mensaje sale una vez, sin fecha ni módulo; con `--verbose` se ve el detalle de cada paso con fecha, nivel y módulo. Los resultados van a stdout y los avisos y errores a stderr. Los colores respetan `NO_COLOR`, `FORCE_COLOR` y `SCAVENGR_FORCE_COLOR`, se apagan al redirigir la salida y en Windows se activan en la consola clásica. La ayuda ya no lleva emojis.
 - La librería no imprime ni configura el logging global: el paquete registra un `NullHandler`, los mensajes ya no llevan prefijos como `[INFO]` o `[ERROR]`, y lo que ya viaja en el resultado de un caso de uso (`error_message`, `issues`) se registra en DEBUG para no repetirse. `setup_logging` configura solo el logger `scavengr` (antes el raíz), escribe en stderr y no reemplaza `sys.stdout` (M1).
 - **Cambio de comportamiento:** `dictionary -o x.xls` ya no se acepta: el archivo que se genera es `.xlsx`, y con extensión `.xls` Excel avisa que el formato no coincide. Usa `.xlsx` (N13).
+- `get_foreign_keys()` de los tres escáneres devuelve una fila por columna de cada FK con la misma forma en todos los motores: `(constraint, schema, table, column, ref_schema, ref_table, ref_column, position)`. Antes eran 5 campos sin esquema (7 y en otro orden en SQL Server).
+- En el DBML, las FK de una columna siguen dentro de la columna (`[ref: > ...]`) y las compuestas van como `Ref: s.t.(a, b) > s.u.(a, b)`, en lugar de una `ref:` por columna.
+- La caché guarda la versión del formato de los metadatos; las entradas creadas por versiones anteriores se ignoran y se vuelve a leer la base.
 
 ### Deprecated
 
@@ -58,6 +62,10 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - `report` escribía JSON con cualquier extensión que no fuera `.xlsx` (`-o informe.csv` daba un JSON llamado `.csv`), y sin openpyxl escribía JSON dentro del `.xlsx`. Ahora solo acepta `.xlsx` y `.json`; con otra extensión, o sin openpyxl, falla sin escribir nada (N6).
 - El JSON de `dictionary` llevaba BOM, que el estándar JSON (RFC 8259) no permite y que hace fallar a lectores como `json.load` con UTF-8. Ahora va en UTF-8 sin BOM; el CSV lo conserva porque Excel lo necesita para los acentos (N10).
 - `OutputWriter` imprimía dos líneas en la consola al importarse si faltaba openpyxl, y sus errores de escritura eran `Exception` genéricas. Ya no imprime (el error sale al intentar exportar a Excel) y lanza `ProcessingError`, con el error original en `__cause__` (M1).
+- Llaves foráneas en PostgreSQL: se leían de `information_schema`, que pierde las FK entre esquemas y empareja mal las columnas, y se asociaban a la tabla solo por su nombre. En el laboratorio faltaba `ventas.pedidos → public.clientes`, `rrhh.empleados` apuntaba a `public.clientes` y la FK compuesta salía como 4 refs cruzadas. Ahora salen de `pg_constraint`, con esquema, una por restricción y con las columnas en orden; MySQL y SQL Server también (C2).
+- En SQL Server, `extract` leía la fila de FK con los campos corridos: el nombre de la restricción quedaba como tabla y el esquema como columna (N1).
+- `validate` y `report` contaban 0 relaciones en un DBML con FK dentro de las columnas (`[ref: > ...]`); solo contaban las líneas `Ref:` (N12).
+- `dictionary` asignaba a cada columna de una FK compuesta la primera columna de destino; ahora cada una recibe la suya, y `validate` revisa todas las columnas de la FK.
 
 ## [0.0.4.post1] - 2025-11-20
 
