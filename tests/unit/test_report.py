@@ -23,6 +23,7 @@ import pytest
 
 from scavengr.application.report import GenerateReport, ReportResult
 from scavengr.core.entities import Column, DatabaseSchema, Table
+from scavengr.utils.exceptions import InvalidFormatError
 
 
 @pytest.fixture
@@ -275,7 +276,8 @@ class TestGenerateReport:
         assert use_case._detect_output_format("report.XLSX") == "xlsx"
         assert use_case._detect_output_format("report.json") == "json"
         assert use_case._detect_output_format("report.JSON") == "json"
-        assert use_case._detect_output_format("report.txt") == "json"  # Default
+        with pytest.raises(InvalidFormatError):
+            use_case._detect_output_format("report.txt")
 
     def test_generate_metadata_includes_required_fields(self):
         """Debe incluir todos los campos requeridos en metadatos."""

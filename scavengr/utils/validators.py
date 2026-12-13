@@ -79,8 +79,8 @@ def validate_output_format(filepath: str, format_override: Optional[str] = None)
     extension = Path(filepath).suffix.lower()
     format_map = {
         ".csv": Formats.CSV,
+        # .xls no: openpyxl escribe .xlsx, y un .xlsx con extensión .xls no coincide (N13)
         ".xlsx": Formats.EXCEL,
-        ".xls": Formats.EXCEL,
         ".json": Formats.JSON,
     }
 

@@ -36,7 +36,7 @@ class Formats:
 
     Attributes:
         CSV: Formato CSV (valores separados por comas).
-        EXCEL: Formato Excel (.xlsx, .xls).
+        EXCEL: Formato Excel (.xlsx).
         JSON: Formato JSON.
         SUPPORTED: Lista de todos los formatos soportados.
     """
