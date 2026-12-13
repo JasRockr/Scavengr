@@ -124,12 +124,17 @@ class Relationship:
 class Index:
     """Representa un índice en una tabla.
 
+    La tabla se identifica por ``(schema, table)``: con ``schema``, ``table`` es solo
+    el nombre; sin él, ``table`` puede traer el nombre completo (``rrhh.clientes``),
+    como lo guarda el parser de DBML.
+
     Attributes:
         table: Nombre de la tabla que contiene el índice.
         columns: Lista de columnas que componen el índice.
         name: Nombre del índice (opcional).
         unique: True si el índice es único.
         index_type: Tipo de índice (btree, hash, etc.). Opcional.
+        schema: Esquema de la tabla. Opcional.
     """
 
     table: str
@@ -137,6 +142,12 @@ class Index:
     name: Optional[str] = None
     unique: bool = False
     index_type: Optional[str] = None
+    schema: Optional[str] = None
+
+    @property
+    def full_table(self) -> str:
+        """``schema.tabla`` si se conoce el esquema; si no, ``table`` tal cual."""
+        return f"{self.schema}.{self.table}" if self.schema else self.table
 
 
 @dataclass

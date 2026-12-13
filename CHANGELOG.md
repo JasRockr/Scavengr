@@ -24,6 +24,7 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - `ExtractionResult.security_warnings` y `ExtractionResult.read_only_session`: los riesgos de seguridad de la conexión van aparte de los avisos de visibilidad, y el resultado dice si la sesión quedó en solo lectura. `extract` confirma la sesión de solo lectura con una línea y muestra los avisos de seguridad en un recuadro al final. Los conectores exponen `read_only` y `session_warnings`, y los escáneres `get_security_warnings()`.
 - Comando `scavengr cache`: `info` muestra dónde está la caché, cuánto ocupa y cada entrada (base, usuario, antigüedad, si sigue vigente); `clear` la borra con confirmación (`--yes` la omite) y `clear --expired` borra solo lo vencido. También muestran y borran la caché `.scavengr_cache/` que versiones anteriores dejaban en el directorio de trabajo. En la librería, `MetadataCache` gana `list_entries()`, `prune()` y `clear(expired_only=True)`, y `default_cache_dir()` da la carpeta.
 - `DictionaryResult.warnings`: campos del diccionario que no se pudieron calcular, agrupados por campo y error, con las columnas afectadas. `dictionary` los muestra como `Aviso:`.
+- `Index.schema` (opcional) y `Index.full_table`: el índice sabe de qué esquema es su tabla.
 
 ### Changed
 
@@ -85,6 +86,7 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - Comentarios `# nosec` con texto libre en `scanners.py` y `metadata_cache.py`: bandit tomaba cada palabra como el ID de una regla y llenaba la salida de avisos.
 - `dictionary` dejaba vacíos la máscara, los criterios de calidad o el tipo de relación de una columna cuando el servicio que los calcula fallaba, sin avisar. Ahora el campo queda vacío pero el resultado lo dice (N16).
 - `ConfigManager` se tragaba los errores de configuración (`load_config` devolvía `{}`, `get_available_connections` devolvía `[]`) y `get_db_config` los convertía en `KeyError`; ahora lanzan `ConfigError`. `validate_connection_config` exigía claves `DB_TYPE`, `DB_NAME`… que la configuración normalizada no tiene, así que rechazaba toda configuración real: ahora acepta `type`, `host`, `name`, `user` y `password` (y los nombres antiguos) (N17).
+- Los índices se asociaban a la tabla solo por su nombre: con dos `clientes` en esquemas distintos, cada una recibía los índices de la otra (`clientes_email_key` aparecía en `rrhh.clientes`), y en SQL Server las PK de ambas, listadas como índices, caían en las dos tablas. Ahora cada índice va solo en su tabla, por `(schema, table)`, y SQL Server deja de listar la PK como índice, como PostgreSQL y MySQL. El DBML de SQL Server del laboratorio pasa a ser válido para el parser oficial (A2).
 
 ## [0.0.4.post1] - 2025-11-20
 

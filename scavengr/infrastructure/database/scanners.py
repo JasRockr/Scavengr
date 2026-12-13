@@ -259,6 +259,7 @@ class MSSQLScanner(MetadataScanner):
             sys.schemas s WITH (NOLOCK) ON t.schema_id = s.schema_id
         WHERE
             i.index_id > 0  -- Ignorar heaps
+            AND i.is_primary_key = 0  -- La PK ya va en la columna ([pk]), como en PG y MySQL
             AND s.name NOT IN ('sys', 'INFORMATION_SCHEMA')
         ORDER BY
             s.name, t.name, i.name
