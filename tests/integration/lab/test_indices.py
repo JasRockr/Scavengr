@@ -87,3 +87,67 @@ def test_mssql_dbml_valido(lab_env_file, tmp_path, dbml_check):
     """Con los índices en su tabla, el DBML de SQL Server es válido para el parser oficial."""
     resultado = dbml_check(_extraer(lab_env_file, tmp_path, "mssql"))
     assert resultado["valid"], resultado["output"]
+
+
+# ---------------------------------------------------------------- A3 y N18
+
+
+def _linea_de(dbml, tabla, inicio):
+    """La línea de la tabla que empieza por `inicio` (columna o índice), sin espacios."""
+    bloque = re.search(rf"^Table {re.escape(tabla)} \{{(.*?)^\}}", dbml, re.M | re.S).group(1)
+    for linea in bloque.splitlines():
+        if linea.strip().startswith(inicio):
+            return linea.strip()
+    raise AssertionError(f"{tabla}: no hay línea que empiece por {inicio!r}")
+
+
+def test_indice_por_expresion_pg(lab_env_file, tmp_path):
+    """[A3] El índice por expresión sale con la expresión entre comillas invertidas."""
+    dbml = _extraer(lab_env_file, tmp_path, "postgres")
+    assert _linea_de(dbml, "ventas.pedidos", "(`") == "(`lower(estado::text)`) [type: btree, name: 'idx_ped_lower']"
+
+
+@pytest.mark.parametrize("user", ["admin", "lector"])
+def test_pg_dbml_valido(lab_env_file, tmp_path, dbml_check, user):
+    """[A3] Con la expresión escrita, el DBML de PostgreSQL es válido para el parser oficial."""
+    config = EnvConfigManager(str(lab_env_file("postgres", user))).get_db_config()
+    salida = tmp_path / "pg.dbml"
+    assert ExtractMetadata(config).execute(str(salida)).success
+    resultado = dbml_check(salida.read_text(encoding="utf-8"))
+    assert resultado["valid"], resultado["output"]
+
+
+def test_mariadb_indices(lab_env_file, tmp_path):
+    """[A3] Columnas en orden y `unique` solo donde lo es."""
+    dbml = _extraer(lab_env_file, tmp_path, "mariadb")
+    assert _linea_de(dbml, "scv.pedidos", "(") == "(cliente_id, estado) [type: btree, name: 'idx_cli_estado']"
+    assert _linea_de(dbml, "scv.clientes", "(") == "(email) [type: btree, unique, name: 'email']"
+    assert "unique" not in _linea_de(dbml, "scv.items_hist", "(")
+
+
+@pytest.mark.parametrize("engine", ["mariadb", "mssql"])
+def test_tipos_con_longitud_y_precision(lab_env_file, tmp_path, engine):
+    """[A3][N18] `varchar(255)` y `decimal(12,2)`, no `varchar` y `decimal` a secas."""
+    dbml = _extraer(lab_env_file, tmp_path, engine)
+    tabla = "scv.clientes" if engine == "mariadb" else "dbo.clientes"
+    assert _linea_de(dbml, tabla, "email ").startswith("email varchar(255)")
+    assert _linea_de(dbml, tabla, "saldo ").startswith("saldo decimal(12,2)")
+
+
+def test_mssql_nvarchar_max(lab_env_file, tmp_path):
+    """[N18] `nvarchar(max)` conserva su longitud."""
+    dbml = _extraer(lab_env_file, tmp_path, "mssql")
+    assert _linea_de(dbml, "ventas.items_hist", "nota ").startswith("nota nvarchar(max)")
+
+
+@pytest.mark.parametrize("engine", ["postgres", "mariadb", "mssql"])
+def test_validate_y_dictionary_leen_el_dbml(lab_env_file, tmp_path, engine):
+    """El DBML con expresiones y tipos completos lo leen `validate` y `dictionary` sin errores."""
+    from scavengr.application import GenerateDictionary, ValidateDBML
+
+    config = EnvConfigManager(str(lab_env_file(engine))).get_db_config()
+    dbml = tmp_path / "e.dbml"
+    assert ExtractMetadata(config).execute(str(dbml)).success
+
+    assert ValidateDBML().execute(str(dbml)).get_errors() == []
+    assert GenerateDictionary().execute(str(dbml), str(tmp_path / "d.json"), "json").success
