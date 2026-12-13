@@ -330,7 +330,8 @@ class TestExtractMetadata:
     def test_extract_filters_self_references(
         self, db_config_postgresql, generation_config
     ):
-        """Test que filtra autorreferencias al mismo endpoint (incompatibles con DBML)."""
+        """Una FK hacia sus propias columnas no va como Ref (DBML no la admite), pero no se
+        calla: queda comentada en el DBML y el resultado la avisa."""
         with tempfile.TemporaryDirectory() as tmpdir:
             output_path = os.path.join(tmpdir, "self_ref.dbml")
 
@@ -371,10 +372,14 @@ class TestExtractMetadata:
                 use_case = ExtractMetadata(db_config_postgresql, generation_config)
                 result = use_case.execute(output_path)
 
-                # La autorreferencia debe ser filtrada
                 assert result.success is True
                 assert result.tables_count == 1
-                assert result.relationships_count == 0  # Filtrada
+                assert result.relationships_count == 1
+                assert any("fk_self_ref" in w for w in result.warnings)
+                with open(output_path, encoding="utf-8") as f:
+                    dbml = f.read()
+                assert "// Ref fk_self_ref: public.departments.id > public.departments.id" in dbml
+                assert "[ref:" not in dbml
 
     def test_extract_creates_output_directory(
         self, db_config_postgresql, generation_config, mock_scanner_with_data

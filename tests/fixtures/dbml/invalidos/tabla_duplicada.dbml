@@ -1,0 +1,6 @@
+Table s.t {
+  a int
+}
+Table s.t {
+  b int
+}

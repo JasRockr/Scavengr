@@ -1,0 +1,80 @@
+// DBML generado por Scavengr
+// Fecha: 2026-10-28T09:16:24.938047
+
+Project "Unknown" {
+  database_type: "unknown"
+  note: '''
+    # "Unknown" Base de Datos
+		* 7 Tablas
+		* 33 Campos
+    * Relaciones: 0
+    * Índices: 2
+    * Escaneado por Scavengr - 2026-10-28
+  '''
+}
+
+Table public.clientes {
+  id integer [not null, default: `nextval('clientes_id_seq'::regclass)`]
+  nombre varchar(100) [not null]
+  apellido varchar(100)
+  email varchar(255) [not null]
+  telefono varchar(20)
+  numero_documento varchar(20)
+  "FechaNacimiento" date
+  tarjeta_credito varchar(19)
+  direccion text
+  created_at timestamp [default: `now()`]
+  saldo numeric(12,2) [default: `0`]
+
+  indexes {
+    (email) [unique, name: 'clientes_email_key']
+  }
+}
+
+Table public.eventos_2026 {
+  id bigint
+  fecha date
+  payload jsonb
+}
+
+Table rrhh.clientes {
+  codigo integer [not null]
+  salario numeric(12,2)
+  Religion varchar(30)
+  eps varchar(40)
+
+  indexes {
+    (email) [unique, name: 'clientes_email_key']
+  }
+}
+
+Table rrhh.empleados {
+  id integer [not null]
+  "numeroDocumento" varchar(20)
+  "correoElectronico" varchar(120)
+  cliente_codigo integer
+}
+
+Table ventas.items {
+  pedido_id bigint [not null]
+  linea integer [not null]
+  producto varchar(50)
+  cantidad integer
+}
+
+Table ventas.items_hist {
+  pedido_id bigint
+  linea integer
+  nota text
+}
+
+Table ventas.pedidos {
+  id bigint [not null, default: `nextval('ventas.pedidos_id_seq'::regclass)`]
+  cliente_id integer [not null]
+  total float8
+  estado varchar(20) [default: `'nuevo'::character varying`]
+
+  indexes {
+    () [name: 'idx_ped_lower']
+  }
+}

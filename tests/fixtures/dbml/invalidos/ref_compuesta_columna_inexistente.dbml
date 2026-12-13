@@ -1,0 +1,8 @@
+Table s.t {
+  a int
+  b int
+}
+Table s.u {
+  x int
+}
+Ref: s.t.(a, b) > s.u.(x, y)

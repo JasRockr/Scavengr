@@ -1,0 +1,4 @@
+// Una columna no puede referenciarse a si misma ("Two endpoints are the same")
+Table s.emp {
+  id int [pk, ref: > s.emp.id]
+}

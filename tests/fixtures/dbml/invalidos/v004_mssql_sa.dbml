@@ -1,0 +1,78 @@
+// DBML generado por Scavengr
+// Fecha: 2026-10-26T15:45:41.340039
+
+Project "Unknown" {
+  database_type: "unknown"
+  note: '''
+    # "Unknown" Base de Datos
+		* 6 Tablas
+		* 21 Campos
+    * Relaciones: 5
+    * Índices: 7
+    * Escaneado por Scavengr - 2026-10-26
+  '''
+}
+
+Table dbo.clientes {
+  id int [pk, not null]
+  nombre varchar [not null]
+  email varchar [not null]
+  "NumeroDocumento" varchar
+  "FechaNacimiento" date
+  saldo decimal [default: `(0)`]
+
+  indexes {
+    (id) [unique, name: 'PK__clientes__3213E83FB01ACDE3']
+    (email) [unique, name: 'UQ__clientes__AB6E616485BC283F']
+    (codigo) [unique, name: 'PK__clientes__40F9A207B2878AD1']
+  }
+}
+
+Table rrhh.clientes {
+  codigo int [pk, not null]
+  salario decimal
+  Religion varchar
+
+  indexes {
+    (id) [unique, name: 'PK__clientes__3213E83FB01ACDE3']
+    (email) [unique, name: 'UQ__clientes__AB6E616485BC283F']
+    (codigo) [unique, name: 'PK__clientes__40F9A207B2878AD1']
+  }
+}
+
+Table rrhh.empleados {
+  id int [pk, not null]
+  "CorreoElectronico" varchar
+  cliente_codigo int
+
+  indexes {
+    (id) [unique, name: 'PK__empleado__3213E83F0A7E4CAE']
+  }
+}
+
+Table ventas.items {
+  pedido_id bigint [pk, not null]
+  linea int [pk, not null]
+  producto varchar
+
+  indexes {
+    (pedido_id, linea) [unique, name: 'pk_items']
+  }
+}
+
+Table ventas.items_hist {
+  pedido_id bigint
+  linea int
+  nota nvarchar
+}
+
+Table ventas.pedidos {
+  id bigint [pk, not null]
+  cliente_id int [not null]
+  estado varchar [default: `'nuevo'`]
+
+  indexes {
+    (cliente_id, estado) [name: 'idx_ped_estado']
+    (id) [unique, name: 'PK__pedidos__3213E83F57D13CB8']
+  }
+}

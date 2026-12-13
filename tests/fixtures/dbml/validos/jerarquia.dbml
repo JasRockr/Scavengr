@@ -1,0 +1,5 @@
+// Jerarquia: una columna referencia a otra de la misma tabla (valido)
+Table s.emp {
+  id int [pk]
+  jefe_id int [ref: > s.emp.id]
+}

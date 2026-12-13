@@ -1,0 +1,6 @@
+Table s.t {
+  a int [ref: > s.u.zz]
+}
+Table s.u {
+  id int
+}

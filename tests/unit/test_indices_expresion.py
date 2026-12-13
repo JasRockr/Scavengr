@@ -141,16 +141,16 @@ def test_parser_acepta_comentario_y_columna_suelta(tmp_path):
     assert [(i.name, i.columns, i.unique) for i in tabla.indexes] == [("u", ["a"], True), ("suelta", ["a"], False)]
 
 
-def test_validate_avisa_los_indices_sin_columnas():
-    """Sin importar el motor: el formatter ya no inventa columnas para ellos."""
+def test_validate_rechaza_los_indices_sin_columnas():
+    """Sin importar el motor; el formatter ya no inventa columnas, y DBML no los admite (A4)."""
     from pathlib import Path
 
     from scavengr.application import ValidateDBML
 
     fixture = Path(__file__).parent.parent / "fixtures" / "test-warnings.dbml"
-    avisos = [w.message for w in ValidateDBML().execute(str(fixture)).get_warnings()]
+    errores = [e.message for e in ValidateDBML().execute(str(fixture)).get_errors()]
 
-    assert sum("Índice sin columnas" in m for m in avisos) == 3
+    assert sum("Índice sin columnas" in m for m in errores) == 3
 
 
 def test_index_sin_expresiones_por_defecto():

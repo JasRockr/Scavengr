@@ -1,0 +1,21 @@
+Table dbo."Order Details" as OD [headercolor: #3498DB] {
+  "Id" int [pk, note: 'pk ] de } nada']
+  tags text[] [not null]
+  u "int(10) unsigned"
+  e enum('x','y')
+  d decimal(12, 2) [default: `'}'`]
+  cliente int [ref: > dbo.Clientes.Id]
+  Note: '''
+  Texto libre
+  '''
+  indexes {
+    ("Id", cliente) [name: 'ix']
+    (`lower(e)`) [type: btree]
+  }
+}
+Table dbo.Clientes {
+  Id int [pk]
+  a int
+  b int
+}
+Ref: dbo."Order Details".("Id", cliente) > dbo.Clientes.(a, b)
