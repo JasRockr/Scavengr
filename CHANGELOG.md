@@ -57,6 +57,7 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - `EnvConfigManager` imprimía en la consola al cargarse, y la ayuda de configuración salía aunque las variables vinieran del proceso (M1).
 - `report` escribía JSON con cualquier extensión que no fuera `.xlsx` (`-o informe.csv` daba un JSON llamado `.csv`), y sin openpyxl escribía JSON dentro del `.xlsx`. Ahora solo acepta `.xlsx` y `.json`; con otra extensión, o sin openpyxl, falla sin escribir nada (N6).
 - El JSON de `dictionary` llevaba BOM, que el estándar JSON (RFC 8259) no permite y que hace fallar a lectores como `json.load` con UTF-8. Ahora va en UTF-8 sin BOM; el CSV lo conserva porque Excel lo necesita para los acentos (N10).
+- `OutputWriter` imprimía dos líneas en la consola al importarse si faltaba openpyxl, y sus errores de escritura eran `Exception` genéricas. Ya no imprime (el error sale al intentar exportar a Excel) y lanza `ProcessingError`, con el error original en `__cause__` (M1).
 
 ## [0.0.4.post1] - 2025-11-20
 

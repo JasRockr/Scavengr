@@ -12,14 +12,15 @@ import json
 import os
 from typing import Any, Dict, List, Optional
 
+from scavengr.utils.exceptions import ProcessingError
+
 try:
     from openpyxl import Workbook
     from openpyxl.styles import Alignment
 
     EXCEL_SUPPORT = True
 except ImportError:
-    print("openpyxl no está instalado, la exportación a Excel no estará disponible")
-    print("Para instalar: pip install openpyxl")
+    # Sin openpyxl solo falla la exportación a Excel, y lo dice al intentarla
     EXCEL_SUPPORT = False
 
 
@@ -65,7 +66,7 @@ class OutputWriter:
 
         Raises:
             ValueError: Si el formato no está soportado
-            Exception: Si ocurre un error durante la escritura
+            ProcessingError: Si ocurre un error durante la escritura
         """
         self._validate_output_permissions()
         if self.output_format == "csv":
@@ -90,7 +91,7 @@ class OutputWriter:
             data: Lista de diccionarios con los datos
 
         Raises:
-            Exception: Si ocurre un error durante la escritura
+            ProcessingError: Si ocurre un error durante la escritura
         """
         try:
             with open(self.output_path, "w", newline="", encoding=self.encoding) as f:
@@ -110,7 +111,7 @@ class OutputWriter:
                     # Archivo vacío si no hay datos
                     f.write("")
         except Exception as e:
-            raise Exception(f"Error escribiendo CSV: {str(e)}")
+            raise ProcessingError("la escritura del CSV", str(e)) from e
 
     def _write_json(self, data: List[Dict[str, Any]]) -> None:
         """
@@ -120,13 +121,13 @@ class OutputWriter:
             data: Lista de diccionarios con los datos
 
         Raises:
-            Exception: Si ocurre un error durante la escritura
+            ProcessingError: Si ocurre un error durante la escritura
         """
         try:
             with open(self.output_path, "w", encoding=self.encoding) as f:
                 json.dump(data, f, ensure_ascii=False, indent=2)
         except Exception as e:
-            raise Exception(f"Error escribiendo JSON: {str(e)}")
+            raise ProcessingError("la escritura del JSON", str(e)) from e
 
     def _write_excel(self, data: List[Dict[str, Any]]) -> None:
         """
@@ -136,7 +137,7 @@ class OutputWriter:
             data: Lista de diccionarios con los datos
 
         Raises:
-            Exception: Si ocurre un error durante la escritura
+            ProcessingError: Si ocurre un error durante la escritura
         """
         try:
             # Crear libro de trabajo y hoja
@@ -226,7 +227,7 @@ class OutputWriter:
             wb.save(self.output_path)
 
         except Exception as e:
-            raise Exception(f"Error escribiendo Excel: {str(e)}")
+            raise ProcessingError("la escritura del Excel", str(e)) from e
 
     def _get_column_letter(self, col_idx: int) -> str:
         """
