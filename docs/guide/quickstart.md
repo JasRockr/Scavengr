@@ -79,7 +79,9 @@ El orden en que se combinan las variables y los archivos está en [Configuració
 $ scavengr extract -o esquema.dbml
 Configuración cargada desde: C:\proyectos\mi-bd\.env
 Base de datos: postgresql en localhost:5433
-DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 1,871 bytes)
+Sesión de solo lectura: Scavengr no puede modificar la base.
+Aviso: La base tiene objetos que esta versión no extrae: 1 tabla particionada, 1 vista, 2 comentarios. Van listados al inicio del DBML.
+DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 2,047 bytes)
 ```
 
 La primera línea dice qué archivos de configuración se leyeron, la segunda a qué base se conecta y la última qué se escribió. Si algo falla, sale una línea `Error: …` y el comando termina con código 1:
@@ -107,10 +109,10 @@ Las advertencias no hacen fallar el comando. Abre el archivo en [dbdiagram.io](h
 
 ```text
 $ scavengr dictionary -i esquema.dbml -o diccionario.xlsx
-Diccionario generado: diccionario.xlsx (30 entradas, EXCEL, 9,570 bytes)
+Diccionario generado: diccionario.xlsx (33 entradas, EXCEL, 10,108 bytes)
 
 $ scavengr report -i esquema.dbml -o informe.xlsx
-Informe generado: informe.xlsx (XLSX, 7 tablas, 30 columnas, calidad 51.83%)
+Informe generado: informe.xlsx (XLSX, 7 tablas, 33 columnas, calidad 49.39%)
 ```
 
 Qué trae cada archivo está en [Comandos](commands.md).
@@ -200,7 +202,9 @@ Y recorre los cuatro comandos:
 $ scavengr extract --env-file lab-pg.env -o lab.dbml
 Configuración cargada desde: lab-pg.env
 Base de datos: postgresql en localhost:5433
-DBML generado: lab.dbml (7 tablas, 33 columnas, 4 relaciones, 1,871 bytes)
+Sesión de solo lectura: Scavengr no puede modificar la base.
+Aviso: La base tiene objetos que esta versión no extrae: 1 tabla particionada, 1 vista, 2 comentarios. Van listados al inicio del DBML.
+DBML generado: lab.dbml (7 tablas, 33 columnas, 4 relaciones, 2,047 bytes)
 
 $ scavengr validate -i lab.dbml
 $ scavengr dictionary -i lab.dbml -o lab.xlsx

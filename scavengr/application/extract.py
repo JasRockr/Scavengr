@@ -32,6 +32,33 @@ from scavengr.infrastructure.formatters import DBMLFormatter
 logger = logging.getLogger(__name__)
 
 
+# Plural de cada tipo de objeto no extraído, en el orden en que se resumen
+_UNEXTRACTED_PLURALS = {
+    "tabla particionada": "tablas particionadas",
+    "tabla foránea": "tablas foráneas",
+    "tabla sin columnas": "tablas sin columnas",
+    "vista": "vistas",
+    "vista materializada": "vistas materializadas",
+    "comentario": "comentarios",
+    "función": "funciones",
+    "procedimiento": "procedimientos",
+    "trigger": "triggers",
+}
+
+
+def _summarize_unextracted(objects: List[Any]) -> str:
+    """``1 vista, 2 comentarios``: cuántos objetos hay de cada tipo."""
+    counts: Dict[str, int] = {}
+    for kind, _name in objects:
+        counts[kind] = counts.get(kind, 0) + 1
+    order = list(_UNEXTRACTED_PLURALS) + sorted(set(counts) - set(_UNEXTRACTED_PLURALS))
+    return ", ".join(
+        f"{counts[kind]} {kind if counts[kind] == 1 else _UNEXTRACTED_PLURALS.get(kind, kind)}"
+        for kind in order
+        if kind in counts
+    )
+
+
 @dataclass
 class ExtractionResult:
     """Resultado de la extracción de metadatos.
@@ -120,8 +147,8 @@ class ExtractMetadata:
         self.cache: Optional[MetadataCache] = None
         # Avisos de seguridad de la última conexión (ver _extract_raw_metadata)
         self._security_warnings: List[str] = []
-        # FK que el DBML no puede representar y se omiten (van a ExtractionResult.warnings)
-        self._omitted_fk_warnings: List[str] = []
+        # Lo que el DBML no pudo representar tal cual (lo informa el formatter, N19–N25)
+        self._dbml_gaps: List[str] = []
 
         # Inicializar cache si está habilitado
         if self.use_cache:
@@ -281,6 +308,10 @@ class ExtractMetadata:
         indexes_data: List[Any] = (
             self.scanner.get_indexes() if hasattr(self.scanner, "get_indexes") else []
         )
+        # Lo que la base tiene y esta versión no extrae: se avisa, nunca se calla (N26)
+        unextracted_data: List[Any] = [
+            tuple(row) for row in self.scanner.get_unextracted_objects()
+        ]
 
         logger.info(
             f"Encontradas: "
@@ -310,6 +341,7 @@ class ExtractMetadata:
             "primary_keys": primary_keys_data,
             "indexes": indexes_data,
             "visibility_warnings": visibility_warnings,
+            "unextracted": unextracted_data,
         }
 
     def _visibility_warnings(
@@ -342,7 +374,13 @@ class ExtractMetadata:
                 "permiso para ver las restricciones o que la base no las defina."
             )
         warnings.extend(raw_metadata.get("visibility_warnings", []))
-        warnings.extend(self._omitted_fk_warnings)
+        unextracted = _summarize_unextracted(raw_metadata.get("unextracted", []))
+        if unextracted:
+            warnings.append(
+                f"La base tiene objetos que esta versión no extrae: {unextracted}. "
+                "Van listados al inicio del DBML."
+            )
+        warnings.extend(self._dbml_gaps)
         return warnings
 
     def _normalize_to_domain_entities(
@@ -387,13 +425,23 @@ class ExtractMetadata:
 
         # Marcar primary keys: (schema, table, column, position). La tabla se busca por
         # (schema, table), nunca solo por su nombre
-        for pk_data in raw_metadata["primary_keys"]:
+        # Una PK cuya tabla o columna no es visible no se puede marcar: va al DBML como
+        # comentario (N20)
+        orphan_primary_keys: Dict[str, List[str]] = {}
+        for pk_data in sorted(
+            raw_metadata["primary_keys"], key=lambda pk: (pk[0], pk[1], pk[3])
+        ):
             schema_name, table_name, column_name = pk_data[:3]
-            table_info = tables_dict.get(f"{schema_name}.{table_name}")
-            if table_info:
-                for col in table_info["columns"]:
-                    if col.name == column_name:
-                        col.is_pk = True
+            full_name = f"{schema_name}.{table_name}"
+            table_info = tables_dict.get(full_name)
+            matches = [
+                col for col in (table_info["columns"] if table_info else [])
+                if col.name == column_name
+            ]
+            for col in matches:
+                col.is_pk = True
+            if not matches:
+                orphan_primary_keys.setdefault(full_name, []).append(column_name)
 
         # Crear entidades Table
         tables = [
@@ -420,7 +468,6 @@ class ExtractMetadata:
             fk["pairs"].append((position, column_name, ref_column))
 
         relationships = []
-        self._omitted_fk_warnings = []
         for (schema_name, table_name, constraint), fk in grouped.items():
             pairs = sorted(fk["pairs"], key=lambda pair: pair[0])
             columns = [pair[1] for pair in pairs]
@@ -428,17 +475,9 @@ class ExtractMetadata:
             from_table_full = f"{schema_name}.{table_name}"
             to_table_full = fk["to_table"]
 
-            # Una FK de una columna hacia sí misma: los motores la aceptan, pero DBML no
-            # ("Two endpoints are the same"). Se conserva en el modelo, el formatter la
-            # escribe como comentario y el resultado lo avisa. Las jerárquicas
-            # (jefe_id -> id) son FK normales. Los nombres se comparan tal cual: en
-            # PostgreSQL "Id" e id son columnas distintas.
-            if from_table_full == to_table_full and columns == ref_columns:
-                self._omitted_fk_warnings.append(
-                    f"La FK {constraint} de {from_table_full} ({', '.join(columns)}) "
-                    "apunta a sus propias columnas. La base la acepta pero DBML no: va "
-                    "comentada al final del DBML."
-                )
+            # Todas las FK quedan en el modelo. Las que DBML no puede escribir (hacia sus
+            # propias columnas, o hacia una tabla que no está en la extracción) las
+            # escribe comentadas el formatter, y el resultado las avisa.
 
             relationships.append(
                 Relationship(
@@ -489,6 +528,10 @@ class ExtractMetadata:
                     "database": self.db_config["name"],
                 },
                 "extraction_date": datetime.now().isoformat(),
+                # Lo que no tiene lugar en las tablas del DBML: el formatter lo escribe
+                # comentado (N20, N26)
+                "unextracted": [tuple(row) for row in raw_metadata.get("unextracted", [])],
+                "orphan_primary_keys": orphan_primary_keys,
             },
         )
 
@@ -511,6 +554,7 @@ class ExtractMetadata:
         # Generar DBML usando formatter con entidad de dominio
         formatter = DBMLFormatter(schema=schema, metadata=schema.metadata)
         dbml_content = formatter.format()
+        self._dbml_gaps = list(formatter.gaps)
 
         # Guardar archivo
         with open(output_path, "w", encoding="utf-8") as f:

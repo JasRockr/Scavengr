@@ -24,6 +24,32 @@ _REF_LINE = re.compile(
     rf"(?P<target>{_ENDPOINT})",
     re.MULTILINE | re.IGNORECASE,
 )
+# Formato largo: Ref nombre { origen > destino } (N24)
+_REF_BLOCK = re.compile(
+    rf"^\s*Ref(?:\s+{_IDENT})?\s*\{{\s*(?P<source>{_ENDPOINT})\s*(?P<type><>|[<>-])\s*"
+    rf"(?P<target>{_ENDPOINT})",
+    re.MULTILINE | re.IGNORECASE,
+)
+# Bloques de DBML que Scavengr no lee: se avisan con su nombre (N24)
+_UNREAD_BLOCKS = re.compile(
+    rf"(?im)^[ \t]*(?P<kind>Enum|TableGroup|Note|Records)[ \t]+"
+    rf"(?P<name>{_IDENT}(?:\.{_IDENT})*)?[^\n{{]*\{{"
+)
+
+
+def _setting_value(attr: str, key: str) -> Optional[str]:
+    """El valor de ``key: valor`` sin sus comillas, o None si el atributo es otro."""
+    match = re.match(rf"(?is)\s*{key}\s*:\s*(.*)$", attr)
+    if not match:
+        return None
+    value = match.group(1).strip()
+    if value.startswith("'''") and value.endswith("'''") and len(value) >= 6:
+        return value[3:-3].strip()
+    if len(value) >= 2 and value[0] == value[-1] == "`":
+        return value[1:-1]
+    if key == "note" and len(value) >= 2 and value[0] == value[-1] in "'\"":
+        return value[1:-1].replace("\\" + value[0], value[0])
+    return value
 
 
 def _unquote(identifier: str) -> str:
@@ -284,6 +310,8 @@ class DBMLParser:
         self.indexes: List[Any] = []
         # Los nombres de tabla en orden, con repetidos: `tables` guarda solo la última
         self.table_names: List[str] = []
+        # Lo que el DBML trae y Scavengr no lee (N24)
+        self.warnings: List[str] = []
 
     def parse(self) -> Dict[str, Any]:
         """
@@ -315,6 +343,9 @@ class DBMLParser:
             # Parsear relaciones
             self._parse_relationships(dbml_content)
 
+            # Avisar de los bloques que no se leen
+            self._warn_unread_blocks(dbml_content)
+
             # Identificar tablas maestras basadas en relaciones
             self._identify_master_tables()
 
@@ -326,6 +357,7 @@ class DBMLParser:
                 "tables": tables_list,
                 "relationships": self.relationships,
                 "table_names": self.table_names,
+                "warnings": self.warnings,
             }
 
             return schema
@@ -408,7 +440,14 @@ class DBMLParser:
                     type=data_type,
                     is_pk="pk" in settings or "primary key" in settings,
                     is_nullable="not null" not in settings,
-                    note=None,
+                    default=next(
+                        (v for v in (_setting_value(a, "default") for a in attributes) if v is not None),
+                        None,
+                    ),
+                    note=next(
+                        (v for v in (_setting_value(a, "note") for a in attributes) if v is not None),
+                        None,
+                    ),
                     ref_table=ref_table,
                     ref_column=ref_column,
                     attributes=attributes,  # Mantenemos para compatibilidad
@@ -498,7 +537,8 @@ class DBMLParser:
             content: Contenido del archivo DBML
         """
         masked = _mask(content)
-        for match in _REF_LINE.finditer(content):
+        matches = list(_REF_LINE.finditer(content)) + list(_REF_BLOCK.finditer(content))
+        for match in matches:
             # Una línea `Ref:` dentro de una nota no es una referencia
             if masked[match.start("source")] == _MASK:
                 continue
@@ -530,6 +570,23 @@ class DBMLParser:
                             to_column=col.ref_column,
                         )
                     )
+
+    def _warn_unread_blocks(self, content: str) -> None:
+        """Avisa de los bloques del DBML que Scavengr no lee (Enum, TableGroup...)."""
+        masked = _mask(content)
+        found: Dict[str, List[str]] = {}
+        for match in _UNREAD_BLOCKS.finditer(content):
+            if masked[match.start("kind")] == _MASK:
+                continue
+            name = match.group("name")
+            found.setdefault(match.group("kind"), []).append(
+                ".".join(_unquote(p) for p in re.findall(_IDENT, name)) if name else "sin nombre"
+            )
+        if found:
+            parts = [f"{len(names)} {kind} ({', '.join(names)})" for kind, names in found.items()]
+            self.warnings.append(
+                f"El DBML tiene bloques que Scavengr no lee: {', '.join(parts)}."
+            )
 
     def _add_relationship(self, rel: Relationship) -> None:
         """Agrega la relación si no hay otra con el mismo origen (tabla y columnas)."""

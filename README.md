@@ -77,7 +77,9 @@ Cada comando dice qué hizo en una línea y termina con código 0 si salió bien
 $ scavengr extract -o esquema.dbml
 Configuración cargada desde: .env
 Base de datos: postgresql en localhost:5432
-DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 1,871 bytes)
+Sesión de solo lectura: Scavengr no puede modificar la base.
+Aviso: La base tiene objetos que esta versión no extrae: 1 tabla particionada, 1 vista, 2 comentarios. Van listados al inicio del DBML.
+DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 2,047 bytes)
 
 $ scavengr validate -i esquema.dbml
 Aviso: Tabla 'ventas.items_hist' no tiene primary key definida

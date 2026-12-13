@@ -45,7 +45,8 @@ logger = logging.getLogger(__name__)
 # 4: clave con puerto y usuario, y datos de la conexión (sin contraseña) en la entrada.
 # 5: índices como (schema, table, index, type, is_unique, columns, is_expression) y
 #    tipos de columna completos en MySQL y SQL Server.
-CACHE_FORMAT_VERSION = 5
+# 6: objetos que la base tiene y no se extraen ("unextracted"), para avisarlos.
+CACHE_FORMAT_VERSION = 6
 
 # Nombre de un archivo de la caché: 32 hexadecimales y la extensión del formato
 _CACHE_FILE = re.compile(r"^[0-9a-f]{32}\.(json|pkl)$")

@@ -91,6 +91,12 @@ def _escape_table_name(full_name: str) -> str:
     )
 
 
+def _full_name(table: Any) -> str:
+    """``schema.tabla`` de una entidad Table (o solo ``tabla`` si no tiene esquema)."""
+    schema = getattr(table, "schema", None)
+    return f"{schema}.{table.name}" if schema else str(table.name)
+
+
 def _points_to_itself(rel: Any) -> bool:
     """True si la FK va de unas columnas a esas mismas columnas (DBML no lo admite)."""
     columns = getattr(rel, "columns", None) or [rel.from_column]
@@ -114,13 +120,19 @@ def _escape_identifier(identifier: str) -> str:
         str: Identificador escapado con comillas si es necesario
     """
     if _needs_escaping(identifier):
-        # Escapar comillas dentro del identificador
-        escaped = identifier.replace('"', '\\"')
-        return f'"{escaped}"'
+        # DBML no admite escapar una comilla doble dentro de un nombre: va como simple,
+        # y quien llama deja el nombre original en una nota (N23)
+        return f'"{identifier.replace(chr(34), chr(39))}"'
     return identifier
 
 
-# Los únicos tipos de índice que admite DBML; el resto (clustered, gin...) se omite
+def _note(text: str) -> str:
+    """Una nota DBML entre comillas simples, con las simples escapadas."""
+    escaped = text.replace("'", "\\'")
+    return f"note: '{escaped}'"
+
+
+# Los únicos tipos de índice que admite DBML; el resto (clustered, gin...) va en la nota
 _DBML_INDEX_TYPES = {"btree", "hash"}
 
 
@@ -130,12 +142,19 @@ def _format_index(idx: Any) -> str:
 
     Las expresiones van entre comillas invertidas (A3). DBML no admite escapar una
     comilla invertida dentro de la expresión, así que se quitan las que MySQL usa
-    para citar identificadores (``lower(`nombre`)`` → ``lower(nombre)``).
+    para citar identificadores (``lower(`nombre`)`` → ``lower(nombre)``) y la
+    expresión original queda en la nota del índice (N25). Un tipo que DBML no admite
+    (``gin``, ``clustered``…) también va en la nota (N21).
     """
     parts = []
+    notes = []
+    if idx.index_type and idx.index_type.lower() not in _DBML_INDEX_TYPES:
+        notes.append(f"tipo en la base: {idx.index_type}")
     for column, is_expression in zip(idx.columns, idx.expressions):
         if is_expression:
             parts.append(f"`{column.replace('`', '')}`")
+            if "`" in column:
+                notes.append(f"expresión en la base: {column}")
         else:
             parts.append(_escape_identifier(column))
 
@@ -147,6 +166,8 @@ def _format_index(idx: Any) -> str:
     if idx.name:
         name_escaped = idx.name.replace("'", "\\'")
         attrs.append(f"name: '{name_escaped}'")
+    if notes:
+        attrs.append(_note("; ".join(notes)))
 
     attr_str = f" [{', '.join(attrs)}]" if attrs else ""
     return f"({', '.join(parts)}){attr_str}"
@@ -226,6 +247,12 @@ class DBMLFormatter:
         """
         self.schema = schema
         self.metadata = metadata or {}
+        # Lo que la base tiene y no se pudo escribir tal cual en el DBML: va comentado
+        # o en una nota, y aquí el aviso para el resultado de quien llama (N19–N25)
+        self.gaps: List[str] = []
+        self._table_names = (
+            {_full_name(table) for table in schema.tables} if schema else set()
+        )
 
     def format(self) -> str:
         """
@@ -241,6 +268,8 @@ class DBMLFormatter:
             raise ValueError("Se requiere un DatabaseSchema para generar DBML")
 
         dbml_content = []
+        self.gaps = []
+        self._table_names = {_full_name(table) for table in self.schema.tables}
 
         # Comentario de encabezado
         dbml_content.append("// DBML generado por Scavengr")
@@ -276,6 +305,14 @@ class DBMLFormatter:
         dbml_content.append("}")
         dbml_content.append("")
 
+        # Lo que la base tiene y esta versión no extrae: listado, nunca callado (N26)
+        unextracted = self.metadata.get("unextracted") or []
+        if unextracted:
+            dbml_content.append("// Objetos de la base que esta versión no extrae:")
+            for kind, name in unextracted:
+                dbml_content.append(f"//   {kind}: {name}")
+            dbml_content.append("")
+
         # Formatear tablas desde schema
         for table in self.schema.tables:
             dbml_content.extend(self._format_table(table))
@@ -286,7 +323,7 @@ class DBMLFormatter:
         composite = [
             rel
             for rel in self.schema.relationships
-            if _is_composite(rel) and not _points_to_itself(rel)
+            if _is_composite(rel) and self._writable(rel)
         ]
         for rel in composite:
             dbml_content.append(self._format_relationship(rel))
@@ -294,18 +331,88 @@ class DBMLFormatter:
             dbml_content.append("")
 
         # Lo que la base tiene y DBML no admite va comentado, nunca se calla
-        to_itself = [rel for rel in self.schema.relationships if _points_to_itself(rel)]
+        dbml_content.extend(self._commented_relationships())
+        dbml_content.extend(self._commented_orphans())
+
+        return "\n".join(dbml_content)
+
+    def _writable(self, rel: Any) -> bool:
+        """True si la FK se puede escribir como referencia DBML."""
+        return (
+            not _points_to_itself(rel)
+            and rel.from_table in self._table_names
+            and rel.to_table in self._table_names
+        )
+
+    def _commented_relationships(self) -> List[str]:
+        """FK que DBML no puede escribir: hacia sus propias columnas (la base las acepta,
+        DBML no) o desde/hacia una tabla que no está en este DBML (N19)."""
+        to_itself, missing = [], []
+        if not self.schema:
+            return []
+        for rel in self.schema.relationships:
+            name = getattr(rel, "constraint_name", None)
+            columns = ", ".join(getattr(rel, "columns", None) or [rel.from_column])
+            label = f"La FK {name}" if name else "Una FK"
+            if _points_to_itself(rel):
+                to_itself.append(rel)
+                self.gaps.append(
+                    f"{label} de {rel.from_table} ({columns}) apunta a sus propias "
+                    "columnas. La base la acepta pero DBML no: va comentada al final del DBML."
+                )
+            elif rel.from_table not in self._table_names or rel.to_table not in self._table_names:
+                missing.append(rel)
+                absent = rel.to_table if rel.to_table not in self._table_names else rel.from_table
+                self.gaps.append(
+                    f"{label} de {rel.from_table} ({columns}) apunta a {rel.to_table}, "
+                    f"pero {absent} no está en la extracción (sin permiso para verla o "
+                    "fuera del alcance): va comentada al final del DBML."
+                )
+
+        lines: List[str] = []
         if to_itself:
-            dbml_content.append(
+            lines.append(
                 "// FK de una columna hacia sí misma: la base las acepta, DBML no "
                 "(\"Two endpoints are the same\")"
             )
-            for rel in to_itself:
-                name = getattr(rel, "constraint_name", None)
-                dbml_content.append(f"// {self._format_relationship(rel, name)}")
-            dbml_content.append("")
+            lines.extend(
+                f"// {self._format_relationship(rel, getattr(rel, 'constraint_name', None))}"
+                for rel in to_itself
+            )
+            lines.append("")
+        if missing:
+            lines.append(
+                "// FK desde o hacia tablas que no están en este DBML "
+                "(sin permiso para verlas o fuera del alcance):"
+            )
+            lines.extend(
+                f"// {self._format_relationship(rel, getattr(rel, 'constraint_name', None))}"
+                for rel in missing
+            )
+            lines.append("")
+        return lines
 
-        return "\n".join(dbml_content)
+    def _commented_orphans(self) -> List[str]:
+        """PK e índices de tablas (o columnas) que no están en este DBML (N20)."""
+        lines: List[str] = []
+        orphan_pks: Dict[str, List[str]] = self.metadata.get("orphan_primary_keys") or {}
+        for table_name, columns in orphan_pks.items():
+            lines.append(f"// PK de {table_name}: ({', '.join(columns)})")
+            self.gaps.append(
+                f"La PK de {table_name} ({', '.join(columns)}) es visible, pero esas "
+                "columnas no lo son: va comentada al final del DBML."
+            )
+        for idx in self.schema.indexes if self.schema else []:
+            if idx.full_table not in self._table_names:
+                lines.append(f"// Índice de {idx.full_table}: {_format_index(idx)}")
+                self.gaps.append(
+                    f"El índice {idx.name or 'sin nombre'} de {idx.full_table} es visible, "
+                    "pero la tabla no tiene columnas visibles: va comentado al final del DBML."
+                )
+        if lines:
+            lines.insert(0, "// PK e índices de tablas o columnas que no están en este DBML:")
+            lines.append("")
+        return lines
 
     def _format_table(self, table: Any) -> List[str]:
         """
@@ -318,12 +425,16 @@ class DBMLFormatter:
             List[str]: Líneas DBML de la tabla
         """
         lines = []
-        table_name = (
-            f"{table.schema}.{table.name}"
-            if hasattr(table, "schema") and table.schema
-            else table.name
-        )
-        lines.append(f"Table {_escape_table_name(table_name)} {{")
+        table_name = _full_name(table)
+        table_settings = ""
+        if '"' in table_name:
+            table_settings = f" [{_note(f'nombre en la base: {table_name}')}]"
+            self.gaps.append(
+                f"La tabla {table_name} tiene comillas dobles en el nombre, que DBML no "
+                f"admite: va como {_escape_table_name(table_name)} y el nombre original en "
+                "su nota."
+            )
+        lines.append(f"Table {_escape_table_name(table_name)}{table_settings} {{")
 
         # Obtener foreign keys que apuntan desde esta tabla para agregar refs inline
         table_fks = self._get_table_foreign_keys(table)
@@ -338,6 +449,7 @@ class DBMLFormatter:
 
             col_line = f"  {col_name_escaped} {col_type_normalized}"
             attrs = []
+            trailing_comment = ""
 
             # Primary Key
             if col.is_pk:
@@ -373,17 +485,38 @@ class DBMLFormatter:
                         if match:
                             default_val = match.group(1).strip()
 
-                    attrs.append(f"default: `{default_val}`")
+                    if "`" in default_val:
+                        # DBML no admite una comilla invertida dentro de una expresión
+                        # (N22): el valor va como comentario en la columna
+                        trailing_comment = (
+                            f" // default en la base: {default_val} "
+                            "(DBML no admite ` dentro de una expresión)"
+                        )
+                        self.gaps.append(
+                            f"El valor por defecto de {table_name}.{col.name} tiene una "
+                            "comilla invertida, que DBML no admite dentro de una "
+                            "expresión: va como comentario en su columna."
+                        )
+                    else:
+                        attrs.append(f"default: `{default_val}`")
 
-            # Note/Comment
+            # Nota: el nombre original si DBML no lo admite (N23), y la de la columna
+            notes = []
+            if '"' in col.name:
+                notes.append(f"nombre en la base: {col.name}")
+                self.gaps.append(
+                    f"La columna {table_name}.{col.name} tiene comillas dobles en el "
+                    f"nombre, que DBML no admite: va como {col_name_escaped} y el nombre "
+                    "original en su nota."
+                )
             if hasattr(col, "note") and col.note:
-                # Escapar comillas simples en la nota
-                note_escaped = str(col.note).replace("'", "\\'")
-                attrs.append(f"note: '{note_escaped}'")
+                notes.append(str(col.note))
+            if notes:
+                attrs.append(_note(". ".join(notes)))
 
             if attrs:
                 col_line += f" [{', '.join(attrs)}]"
-            lines.append(col_line)
+            lines.append(col_line + trailing_comment)
 
         # Bloque de índices agrupados para esta tabla
         table_indexes = self._get_table_indexes(table)
@@ -419,7 +552,7 @@ class DBMLFormatter:
                 if (
                     rel.from_table == full_table_name
                     and not _is_composite(rel)
-                    and not _points_to_itself(rel)
+                    and self._writable(rel)
                 ):
                     fks[rel.from_column] = (rel.to_table, rel.to_column)
 
