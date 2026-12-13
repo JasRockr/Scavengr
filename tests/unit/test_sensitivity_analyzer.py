@@ -21,10 +21,9 @@ class TestSensitivityAnalyzerService:
 
         result = analyzer.analyze_sensitivity("password", "VARCHAR(255)")
         assert result["nivel"] == "ALTO"
-        assert (
-            "credenciales" in result["categoria"].lower()
-            or "privados" in result["categoria"].lower()
-        )
+        # Una contraseña es una credencial, no un "dato privado" (la Ley 1581 no define
+        # esa categoría; ver docs/legal/fuentes.md)
+        assert result["categoria"] == "Credencial de acceso"
 
     def test_analyze_high_sensitivity_ssn(self):
         """Test: Detecta columnas ALTO como SSN."""
