@@ -713,3 +713,48 @@ class TestConnectionManager:
         mock_connector1.close.assert_called_once()
         mock_connector2.close.assert_called_once()
         assert manager.connections == {}
+
+
+class TestSesionSoloLectura:
+    """[N15] La sesión se abre en solo lectura donde el motor lo permite."""
+
+    @mock.patch("scavengr.infrastructure.database.connector.PGSQL_AVAILABLE", True)
+    @mock.patch("scavengr.infrastructure.database.connector.pgsql")
+    def test_postgresql(self, mock_pgsql, postgresql_config):
+        connector = PostgreSQLConnector(postgresql_config)
+        connector.connect()
+
+        mock_pgsql.connect.return_value.set_session.assert_called_once_with(readonly=True)
+        assert connector.read_only is True
+        assert connector.session_warnings == []
+
+    @mock.patch("scavengr.infrastructure.database.connector.MYSQL_AVAILABLE", True)
+    @mock.patch("scavengr.infrastructure.database.connector.mysql")
+    def test_mysql(self, mock_mysql, mysql_config):
+        connector = MySQLConnector(mysql_config)
+        connector.connect()
+
+        cursor = mock_mysql.connect.return_value.cursor.return_value
+        cursor.execute.assert_called_once_with("SET SESSION TRANSACTION READ ONLY")
+        assert connector.read_only is True
+        assert connector.session_warnings == []
+
+    @mock.patch("scavengr.infrastructure.database.connector.PGSQL_AVAILABLE", True)
+    @mock.patch("scavengr.infrastructure.database.connector.pgsql_errors", DriverError)
+    @mock.patch("scavengr.infrastructure.database.connector.pgsql")
+    def test_si_no_se_puede_queda_un_aviso(self, mock_pgsql, postgresql_config):
+        """Si el servidor no acepta el modo, la extracción sigue pero no en silencio."""
+        mock_pgsql.connect.return_value.set_session.side_effect = DriverError("no soportado")
+
+        connector = PostgreSQLConnector(postgresql_config)
+        connector.connect()
+
+        assert connector.read_only is False
+        assert len(connector.session_warnings) == 1
+        assert "solo lectura" in connector.session_warnings[0]
+
+    def test_mssql_sin_aviso_de_sesion(self, mssql_config):
+        """SQL Server no tiene sesión de solo lectura; el aviso lo da el escáner."""
+        connector = MSSQLConnector(mssql_config)
+        assert connector.session_warnings == []
+        assert connector.read_only is False

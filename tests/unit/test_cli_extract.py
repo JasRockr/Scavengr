@@ -56,6 +56,8 @@ class TestExtractCommand:
         result.file_size = 1024
         result.from_cache = False
         result.warnings = []
+        result.security_warnings = []
+        result.read_only_session = None
         return result
 
     @pytest.fixture

@@ -105,9 +105,21 @@ class TestAvisos:
 class TestAvisoMssql:
     """[N11]"""
 
-    def test_default_oculto(self):
+    @staticmethod
+    def _connector(defaults_ocultos=(), permisos=(0, 0, 0, 0, 0)):
+        """Responde según la consulta: defaults ocultos o permisos de escritura."""
         connector = mock.MagicMock()
-        connector.execute_query.return_value = [("dbo", "clientes", "saldo"), ("ventas", "pedidos", "estado")]
+
+        def responder(query, params=None):
+            if "HAS_PERMS_BY_NAME" in query:
+                return [(p,) for p in permisos]
+            return list(defaults_ocultos)
+
+        connector.execute_query.side_effect = responder
+        return connector
+
+    def test_default_oculto(self):
+        connector = self._connector([("dbo", "clientes", "saldo"), ("ventas", "pedidos", "estado")])
 
         avisos = MSSQLScanner(connector).get_visibility_warnings()
 
@@ -116,10 +128,21 @@ class TestAvisoMssql:
         assert "dbo.clientes.saldo" in avisos[0] and "ventas.pedidos.estado" in avisos[0]
 
     def test_sin_default_oculto(self):
-        connector = mock.MagicMock()
-        connector.execute_query.return_value = []
+        assert MSSQLScanner(self._connector()).get_visibility_warnings() == []
 
-        assert MSSQLScanner(connector).get_visibility_warnings() == []
+    def test_usuario_que_puede_escribir(self):
+        """[N15] SQL Server no tiene sesión de solo lectura: aviso de seguridad, aparte."""
+        scanner = MSSQLScanner(self._connector(permisos=(1, 1, 1, 0, 0)))
+
+        avisos = scanner.get_security_warnings()
+
+        assert len(avisos) == 1
+        assert "puede escribir" in avisos[0] and "INSERT, UPDATE, DELETE" in avisos[0]
+        assert "ALTER" not in avisos[0]
+        assert scanner.get_visibility_warnings() == []
+
+    def test_usuario_de_solo_lectura_sin_aviso_de_seguridad(self):
+        assert MSSQLScanner(self._connector()).get_security_warnings() == []
 
 
 class TestCli:
@@ -139,6 +162,44 @@ class TestCli:
         assert codigo == 0
         assert salida.err.count(aviso) == 1
         assert "Aviso:" in salida.err
+
+
+class TestCliSeguridad:
+    """[N15] Los avisos de seguridad van en un recuadro, al final."""
+
+    def _ejecutar(self, capsys, monkeypatch, resultado):
+        monkeypatch.setattr(
+            "scavengr.config.env_config.EnvConfigManager.validate_config",
+            lambda self: {"valid": True, "issues": [], "warnings": []},
+        )
+        monkeypatch.setattr("scavengr.config.env_config.EnvConfigManager.get_db_config", lambda self: dict(CONFIG))
+        with mock.patch("scavengr.application.ExtractMetadata") as uso:
+            uso.return_value.execute.return_value = resultado
+            codigo = cli.main(["extract", "-o", "e.dbml"])
+        return codigo, capsys.readouterr()
+
+    def test_recuadro_al_final(self, capsys, monkeypatch):
+        aviso = "El usuario de la conexión puede escribir en la base (INSERT)."
+        resultado = ExtractionResult(success=True, output_path="e.dbml", security_warnings=[aviso],
+                                     read_only_session=False)
+
+        codigo, salida = self._ejecutar(capsys, monkeypatch, resultado)
+        lineas = salida.err.strip().splitlines()
+
+        assert codigo == 0
+        assert lineas[0].startswith("+====") and lineas[-1].startswith("+====")
+        assert "AVISO DE SEGURIDAD" in lineas[1]
+        assert aviso in salida.err
+        assert len({len(linea) for linea in lineas}) == 1, "todas las líneas del recuadro miden lo mismo"
+        assert "Sesión de solo lectura" not in salida.out
+
+    def test_sesion_de_solo_lectura_se_confirma(self, capsys, monkeypatch):
+        resultado = ExtractionResult(success=True, output_path="e.dbml", read_only_session=True)
+
+        _, salida = self._ejecutar(capsys, monkeypatch, resultado)
+
+        assert "Sesión de solo lectura: Scavengr no puede modificar la base." in salida.out
+        assert "AVISO DE SEGURIDAD" not in salida.err
 
 
 class TestSchemaInfo:
