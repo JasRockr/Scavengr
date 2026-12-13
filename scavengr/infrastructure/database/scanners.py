@@ -96,6 +96,37 @@ class MSSQLScanner(MetadataScanner):
         Returns:
             List[str]: Un aviso por cada tipo de información oculta.
         """
+        return self._hidden_defaults_warnings()
+
+    def get_security_warnings(self) -> List[str]:
+        """
+        SQL Server no tiene sesión de solo lectura: se avisa si el usuario puede
+        escribir en la base (N15).
+
+        Returns:
+            List[str]: El aviso, si el usuario tiene algún permiso de escritura.
+        """
+        # Mismo orden que las filas de la consulta
+        permissions = ["INSERT", "UPDATE", "DELETE", "ALTER", "CREATE TABLE"]
+        query = """
+        SELECT HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', p.name)
+        FROM (VALUES (1, 'INSERT'), (2, 'UPDATE'), (3, 'DELETE'), (4, 'ALTER'),
+                     (5, 'CREATE TABLE')) AS p(ord, name)
+        ORDER BY p.ord
+        """
+        rows = self._execute_query(query)
+        granted = [perm for perm, row in zip(permissions, rows) if row and row[0] == 1]
+        if not granted:
+            return []
+        return [
+            f"El usuario de la conexión puede escribir en la base ({', '.join(granted)}). "
+            "Scavengr solo ejecuta consultas de lectura sobre el catálogo y no modifica datos, pero SQL Server no permite abrir la "
+            "sesión en modo de solo lectura. Usa un usuario de solo lectura "
+            "(db_datareader)."
+        ]
+
+    def _hidden_defaults_warnings(self) -> List[str]:
+        """Aviso de las columnas cuyo ``default`` no se ve sin ``VIEW DEFINITION``."""
         query = """
         SELECT s.name, t.name, c.name
         FROM sys.columns c WITH (NOLOCK)

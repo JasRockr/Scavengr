@@ -110,7 +110,7 @@ Cada comando usa solo su archivo, aunque en el directorio haya un `.env` o tenga
 
 - No versiones los `.env`; el `.gitignore` del proyecto ya los excluye.
 - En Linux/macOS, `chmod 600 .env`.
-- Usa un usuario sin permisos de escritura: Scavengr solo hace consultas de lectura, pero no abre la sesión en modo de solo lectura.
+- Usa un usuario sin permisos de escritura. Scavengr solo hace consultas de lectura y, en PostgreSQL y MySQL/MariaDB, abre la sesión en modo de solo lectura: una escritura fallaría aunque el usuario pudiera hacerla. SQL Server no tiene ese modo; si el usuario puede escribir, `extract` lo avisa (para un usuario de solo lectura: `ALTER ROLE db_datareader ADD MEMBER lector;`).
 - Un usuario con solo `SELECT` ve las mismas tablas, PK y FK que el dueño. Lo que no pueda ver, `extract` lo avisa: en SQL Server, por ejemplo, los valores por defecto necesitan el permiso `VIEW DEFINITION` (`GRANT VIEW DEFINITION TO lector;`).
 
 ## Si no conecta

@@ -49,6 +49,12 @@ class ExtractionResult:
         from_cache (bool): Si los metadatos salieron de la caché y no de la base.
         warnings (List[str]): Información que no se pudo ver (permisos, tablas sin
             PK visible…). Vacía si la extracción vio todo lo esperado.
+        security_warnings (List[str]): Riesgos de seguridad de la conexión, como un
+            usuario que puede escribir donde la sesión no se puede abrir en solo
+            lectura. Vacía si no hay nada que advertir.
+        read_only_session (Optional[bool]): True si la sesión se abrió en modo de
+            solo lectura; False si el motor no lo permite o falló; None si no hubo
+            conexión (metadatos de la caché).
     """
 
     success: bool
@@ -61,6 +67,8 @@ class ExtractionResult:
     error_message: Optional[str] = None
     from_cache: bool = False
     warnings: List[str] = field(default_factory=list)
+    security_warnings: List[str] = field(default_factory=list)
+    read_only_session: Optional[bool] = None
 
 
 class ExtractMetadata:
@@ -111,6 +119,8 @@ class ExtractMetadata:
         self.use_cache = use_cache
         self.force_refresh = force_refresh
         self.cache: Optional[MetadataCache] = None
+        # Avisos de seguridad de la última conexión (ver _extract_raw_metadata)
+        self._security_warnings: List[str] = []
 
         # Inicializar cache si está habilitado
         if self.use_cache:
@@ -202,6 +212,12 @@ class ExtractMetadata:
                 file_size=file_size,
                 from_cache=from_cache,
                 warnings=self._visibility_warnings(raw_metadata, schema),
+                security_warnings=[] if from_cache else list(self._security_warnings),
+                read_only_session=(
+                    None
+                    if from_cache
+                    else bool(getattr(self.connector, "read_only", False) is True)
+                ),
             )
             for warning in result.warnings:
                 logger.debug(f"Aviso de visibilidad: {warning}")
@@ -276,7 +292,16 @@ class ExtractMetadata:
 
         # Lo que el usuario no puede ver; se guarda con los metadatos para que también
         # se avise cuando salen de la caché
-        visibility_warnings = list(self.scanner.get_visibility_warnings())
+        visibility_warnings: List[str] = list(self.scanner.get_visibility_warnings())
+
+        # Avisos de seguridad de esta conexión: no se guardan en la caché, porque al
+        # leer de la caché no hay conexión
+        self._security_warnings = []
+        if self.connector:
+            self._security_warnings.extend(
+                getattr(self.connector, "session_warnings", []) or []
+            )
+        self._security_warnings.extend(self.scanner.get_security_warnings())
 
         return {
             "tables": tables_data,

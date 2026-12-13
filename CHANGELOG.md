@@ -21,6 +21,7 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - `Relationship` trae `columns`, `ref_columns` y `constraint_name`: una FK compuesta es una sola relación con sus columnas en orden. `from_column` y `to_column` siguen existiendo y son la primera columna de cada lado.
 - Prueba que mantiene alineada la documentación: falla si el README, `docs/guide/` o la página de inicio anuncian como limitación un hallazgo que el CHANGELOG ya da por corregido. Plantilla de PR con la lista de documentación a revisar.
 - `ExtractionResult.warnings`: lo que la extracción no pudo ver (ninguna tabla visible, ninguna PK visible, avisos del motor). `extract` muestra cada uno como `Aviso:` antes del resumen. Los escáneres exponen `get_visibility_warnings()`; el de SQL Server avisa de los valores por defecto ocultos por falta de `VIEW DEFINITION`.
+- `ExtractionResult.security_warnings` y `ExtractionResult.read_only_session`: los riesgos de seguridad de la conexión van aparte de los avisos de visibilidad, y el resultado dice si la sesión quedó en solo lectura. `extract` confirma la sesión de solo lectura con una línea y muestra los avisos de seguridad en un recuadro al final. Los conectores exponen `read_only` y `session_warnings`, y los escáneres `get_security_warnings()`.
 
 ### Changed
 
@@ -73,6 +74,8 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - `dictionary` asignaba a cada columna de una FK compuesta la primera columna de destino; ahora cada una recibe la suya, y `validate` revisa todas las columnas de la FK.
 - Con un usuario de solo lectura, PostgreSQL no mostraba ninguna PK (`information_schema` oculta las restricciones de las tablas de otro dueño) y la extracción terminaba en éxito. Ahora las PK salen de `pg_constraint` y el usuario `lector` del laboratorio ve las mismas 5 PK que el dueño; si no se ve ninguna, `extract` lo avisa. En MySQL, la PK se asociaba a la tabla solo por su nombre (C3).
 - En SQL Server, un usuario sin `VIEW DEFINITION` extraía sin los valores por defecto de las columnas y nada lo decía. Ahora `extract` avisa y nombra las columnas afectadas (N11).
+- La conexión no se abría en modo de solo lectura: con un usuario con permisos, una consulta que escribiera habría escrito. Ahora PostgreSQL (`set_session(readonly=True)`) y MySQL/MariaDB (`SET SESSION TRANSACTION READ ONLY`) rechazan cualquier escritura; si el servidor no acepta el modo, la extracción sigue y lo avisa. SQL Server no tiene sesión de solo lectura: `extract` avisa, en un recuadro de seguridad, si el usuario tiene permisos de escritura (N15).
+- `mypy scavengr` (modo estricto) termina sin errores, con o sin los drivers de base de datos instalados.
 
 ## [0.0.4.post1] - 2025-11-20
 

@@ -76,7 +76,8 @@ def test_lector_igual_que_admin_o_avisa(lab_env_file, tmp_path, engine):
 
 
 @pytest.mark.parametrize("engine", ENGINES)
-def test_admin_sin_avisos(lab_env_file, tmp_path, engine):
+def test_admin_sin_avisos_de_visibilidad(lab_env_file, tmp_path, engine):
+    """El admin lo ve todo (el aviso de que puede escribir es de seguridad, aparte)."""
     _, result = _extraer(lab_env_file(engine, "admin"), tmp_path)
     assert result.warnings == []
 
