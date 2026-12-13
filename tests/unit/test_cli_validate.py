@@ -8,7 +8,6 @@ Pruebas para el comando `scavengr validate`:
 """
 
 import argparse
-import logging
 import os
 import tempfile
 from pathlib import Path
@@ -16,7 +15,6 @@ from unittest import mock
 
 import pytest
 
-from scavengr import cli as cli_module
 from scavengr.cli import ScavengrCLI
 
 
@@ -26,11 +24,6 @@ class TestValidateCommand:
     @pytest.fixture
     def cli(self):
         """Fixture que retorna instancia del CLI con logger inicializado."""
-        # Inicializar logger global (necesario para cli.py)
-        cli_module.logger = logging.getLogger("scavengr")
-        cli_module.logger.setLevel(logging.INFO)
-        handler = logging.NullHandler()
-        cli_module.logger.addHandler(handler)
         return ScavengrCLI()
 
     @pytest.fixture
@@ -102,7 +95,7 @@ class TestValidateCommand:
                 assert result is True
                 mock_use_case.execute.assert_called_once_with(dbml_file)
 
-    def test_validate_shows_warnings(self, cli, mock_validate_result_with_warnings):
+    def test_validate_shows_warnings(self, cli, mock_validate_result_with_warnings, capsys):
         """Test: validate muestra advertencias encontradas."""
         with tempfile.TemporaryDirectory() as tmpdir:
             dbml_file = os.path.join(tmpdir, "schema.dbml")
@@ -114,19 +107,16 @@ class TestValidateCommand:
                 mock_use_case = MockValidate.return_value
                 mock_use_case.execute.return_value = mock_validate_result_with_warnings
 
-                # Capturar logs de warnings
-                with mock.patch.object(cli_module.logger, "warning") as mock_warning:
-                    result = cli.validate_command(args)
+                result = cli.validate_command(args)
+                salida = capsys.readouterr()
 
-                    assert result is True
-                    # Verificar que se loguearon las advertencias
-                    assert mock_warning.call_count >= 2
-                    warning_calls = [str(call) for call in mock_warning.call_args_list]
-                    assert any(
-                        "advertencias encontradas" in call for call in warning_calls
-                    )
+                assert result is True
+                # Cada advertencia una vez en stderr y el resumen en stdout
+                for warning in mock_validate_result_with_warnings.get_warnings():
+                    assert salida.err.count(warning.message) == 1
+                assert "advertencias encontradas" in salida.out
 
-    def test_validate_shows_errors(self, cli, mock_validate_result_failure):
+    def test_validate_shows_errors(self, cli, mock_validate_result_failure, capsys):
         """Test: validate muestra errores encontrados."""
         with tempfile.TemporaryDirectory() as tmpdir:
             dbml_file = os.path.join(tmpdir, "invalid.dbml")
@@ -138,15 +128,13 @@ class TestValidateCommand:
                 mock_use_case = MockValidate.return_value
                 mock_use_case.execute.return_value = mock_validate_result_failure
 
-                # Capturar logs de errores
-                with mock.patch.object(cli_module.logger, "error") as mock_error:
-                    result = cli.validate_command(args)
+                result = cli.validate_command(args)
+                err = capsys.readouterr().err
 
-                    assert result is False
-                    # Verificar que se loguearon los errores
-                    assert mock_error.call_count >= 2
-                    error_calls = [str(call) for call in mock_error.call_args_list]
-                    assert any("errores encontrados" in call for call in error_calls)
+                assert result is False
+                for error in mock_validate_result_failure.get_errors():
+                    assert err.count(error.message) == 1
+                assert "DBML inválido" in err
 
     def test_validate_file_not_found(self, cli):
         """Test: validate maneja correctamente archivo no encontrado."""
@@ -160,7 +148,7 @@ class TestValidateCommand:
 
             assert result is False
 
-    def test_validate_logs_statistics(self, cli, mock_validate_result_success):
+    def test_validate_logs_statistics(self, cli, mock_validate_result_success, capsys):
         """Test: validate registra estadísticas de validación."""
         with tempfile.TemporaryDirectory() as tmpdir:
             dbml_file = os.path.join(tmpdir, "schema.dbml")
@@ -172,15 +160,11 @@ class TestValidateCommand:
                 mock_use_case = MockValidate.return_value
                 mock_use_case.execute.return_value = mock_validate_result_success
 
-                # Capturar logs
-                with mock.patch.object(cli_module.logger, "info") as mock_info:
-                    result = cli.validate_command(args)
+                result = cli.validate_command(args)
+                out = capsys.readouterr().out
 
-                    assert result is True
-                    # Verificar que se loguearon estadísticas
-                    info_calls = [str(call) for call in mock_info.call_args_list]
-                    assert any("tablas" in call for call in info_calls)
-                    assert any("relaciones" in call for call in info_calls)
+                assert result is True
+                assert "tablas" in out and "relaciones" in out
 
     def test_validate_handles_exception(self, cli):
         """Test: validate maneja excepciones inesperadas correctamente."""
@@ -197,7 +181,7 @@ class TestValidateCommand:
 
                 assert result is False
 
-    def test_validate_error_with_line_number(self, cli):
+    def test_validate_error_with_line_number(self, cli, capsys):
         """Test: validate muestra número de línea cuando está disponible."""
         error_with_line = mock.Mock()
         error_with_line.message = "Sintaxis inválida"
@@ -221,11 +205,7 @@ class TestValidateCommand:
                 mock_use_case = MockValidate.return_value
                 mock_use_case.execute.return_value = result
 
-                # Capturar logs de errores
-                with mock.patch.object(cli_module.logger, "error") as mock_error:
-                    result = cli.validate_command(args)
+                result = cli.validate_command(args)
 
-                    assert result is False
-                    # Verificar que se incluyó el número de línea
-                    error_calls = [str(call) for call in mock_error.call_args_list]
-                    assert any("Línea 42" in call for call in error_calls)
+                assert result is False
+                assert "Línea 42: Sintaxis inválida" in capsys.readouterr().err

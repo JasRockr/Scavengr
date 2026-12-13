@@ -43,7 +43,7 @@ class FileNotFoundError(ScavengrError):
     def __init__(self, filepath: str, file_type: str = "archivo"):
         self.filepath = filepath
         self.file_type = file_type
-        super().__init__(f"{file_type.capitalize()} no encontrado: {filepath}")
+        super().__init__(f"{file_type[:1].upper()}{file_type[1:]} no encontrado: {filepath}")
 
 
 class InvalidFormatError(ScavengrError):
@@ -111,7 +111,7 @@ class ConnectionFailed(ScavengrError):
     El error original del driver queda en ``__cause__``.
 
     Examples:
-        >>> raise ConnectionFailed("Error al conectar a PostgreSQL: connection refused")
+        >>> raise ConnectionFailed("No se pudo conectar a PostgreSQL: connection refused")
     """
 
     pass

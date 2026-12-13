@@ -68,3 +68,27 @@ def test_extract_cli_respeta_db_port(lab_env_file, tmp_path, engine):
     )
     assert proceso.returncode == 0, proceso.stdout + proceso.stderr
     assert "items_hist" in salida.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_extract_cli_env_file_exclusivo(lab_env_file, tmp_path, engine):
+    """[A1] Con `--env-file` no cuentan el `.env` del directorio, el global ni el DB_HOST del proceso.
+
+    Los tres apuntan a un host que no existe; si alguno pisara al `--env-file`, la
+    extracción fallaría.
+    """
+    env_file = lab_env_file(engine)
+    malo = "DB_HOST=no-existe.invalid\nDB_PORT=1\nDB_PASSWORD=mala\n"
+    (tmp_path / ".env").write_text(malo, encoding="utf-8")
+    (tmp_path / ".env.local").write_text(malo, encoding="utf-8")
+    (tmp_path / ".scavengr.env").write_text(malo, encoding="utf-8")
+    salida = tmp_path / f"{engine}.dbml"
+    entorno = {k: v for k, v in os.environ.items() if not k.startswith("DB_")}
+    entorno.update(PYTHONUTF8="1", HOME=str(tmp_path), USERPROFILE=str(tmp_path), DB_HOST="no-existe.invalid")
+    proceso = subprocess.run(
+        [sys.executable, "-m", "scavengr", "extract", "--env-file", str(env_file), "-o", str(salida)],
+        cwd=tmp_path, env=entorno, capture_output=True, text=True, encoding="utf-8", timeout=120,
+        check=False,
+    )
+    assert proceso.returncode == 0, proceso.stdout + proceso.stderr
+    assert "items_hist" in salida.read_text(encoding="utf-8")

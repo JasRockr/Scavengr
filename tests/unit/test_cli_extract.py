@@ -9,14 +9,12 @@ Pruebas para el comando `scavengr extract`:
 """
 
 import argparse
-import logging
 import os
 import tempfile
 from unittest import mock
 
 import pytest
 
-from scavengr import cli as cli_module
 from scavengr.cli import ScavengrCLI
 
 
@@ -26,11 +24,6 @@ class TestExtractCommand:
     @pytest.fixture
     def cli(self):
         """Fixture que retorna instancia del CLI con logger inicializado."""
-        # Inicializar logger global (necesario para cli.py)
-        cli_module.logger = logging.getLogger("scavengr")
-        cli_module.logger.setLevel(logging.INFO)
-        handler = logging.NullHandler()
-        cli_module.logger.addHandler(handler)
         return ScavengrCLI()
 
     @pytest.fixture
@@ -61,6 +54,7 @@ class TestExtractCommand:
         result.relationships_count = 8
         result.output_path = "/tmp/test_extracted.dbml"
         result.file_size = 1024
+        result.from_cache = False
         return result
 
     @pytest.fixture
@@ -194,7 +188,7 @@ class TestExtractCommand:
                 assert result is False
 
     def test_extract_shows_warnings(
-        self, cli, mock_env_config, mock_extract_result_success
+        self, cli, mock_env_config, mock_extract_result_success, capsys
     ):
         """Test: extract muestra warnings de configuración."""
         args = argparse.Namespace(
@@ -217,13 +211,11 @@ class TestExtractCommand:
                 mock_use_case = MockExtract.return_value
                 mock_use_case.execute.return_value = mock_extract_result_success
 
-                # Capturar logs
-                with mock.patch.object(cli_module.logger, "warning") as mock_warning:
-                    result = cli.extract_command(args)
+                result = cli.extract_command(args)
+                err = capsys.readouterr().err
 
-                    assert result is True
-                    mock_warning.assert_called_once()
-                    assert "Puerto no especificado" in str(mock_warning.call_args)
+                assert result is True
+                assert err.count("Puerto no especificado") == 1
 
     def test_extract_uses_custom_env_file(
         self, cli, mock_env_config, mock_extract_result_success
@@ -270,7 +262,7 @@ class TestExtractCommand:
             assert result is False
 
     def test_extract_logs_statistics(
-        self, cli, mock_env_config, mock_extract_result_success
+        self, cli, mock_env_config, mock_extract_result_success, capsys
     ):
         """Test: extract registra estadísticas de extracción."""
         args = argparse.Namespace(
@@ -293,13 +285,8 @@ class TestExtractCommand:
                 mock_use_case = MockExtract.return_value
                 mock_use_case.execute.return_value = mock_extract_result_success
 
-                # Capturar logs
-                with mock.patch.object(cli_module.logger, "info") as mock_info:
-                    result = cli.extract_command(args)
+                result = cli.extract_command(args)
+                out = capsys.readouterr().out
 
-                    assert result is True
-                    # Verificar que se loguearon estadísticas
-                    info_calls = [str(call) for call in mock_info.call_args_list]
-                    assert any("tablas" in call for call in info_calls)
-                    assert any("columnas" in call for call in info_calls)
-                    assert any("relaciones" in call for call in info_calls)
+                assert result is True
+                assert "10 tablas, 50 columnas, 8 relaciones" in out

@@ -130,7 +130,7 @@ class ValidateDBML:
         Returns:
             ValidationResult: Resultado de la validación.
         """
-        logger.info(f"[VALIDATE] Validando archivo: {file_path}")
+        logger.info(f"Validando archivo: {file_path}")
 
         issues: List[ValidationIssue] = []
         schema: Optional[DatabaseSchema] = None
@@ -141,7 +141,7 @@ class ValidateDBML:
                 severity="error", message=f"Archivo no encontrado: {file_path}"
             )
             issues.append(issue)
-            logger.error(f"[ERROR] {issue.message}")
+            logger.debug(issue.message)
 
             return ValidationResult(is_valid=False, file_path=file_path, issues=issues)
 
@@ -154,7 +154,7 @@ class ValidateDBML:
                 severity="error", message=f"Error al leer archivo: {str(e)}"
             )
             issues.append(issue)
-            logger.error(f"[ERROR] {issue.message}")
+            logger.debug(issue.message)
 
             return ValidationResult(is_valid=False, file_path=file_path, issues=issues)
 
@@ -183,7 +183,7 @@ class ValidateDBML:
                     name="unknown", tables=[], relationships=[], indexes=[], metadata={}
                 )
 
-            logger.info("[INFO] Archivo parseado exitosamente")
+            logger.info("Archivo parseado exitosamente")
         except SyntaxError as e:
             issue = ValidationIssue(
                 severity="error",
@@ -191,7 +191,7 @@ class ValidateDBML:
                 context=str(e),
             )
             issues.append(issue)
-            logger.error(f"[ERROR] {issue.message}")
+            logger.debug(issue.message)
 
             return ValidationResult(is_valid=False, file_path=file_path, issues=issues)
         except Exception as e:
@@ -201,7 +201,7 @@ class ValidateDBML:
                 context=str(e),
             )
             issues.append(issue)
-            logger.error(f"[ERROR] {issue.message}")
+            logger.debug(issue.message)
 
             return ValidationResult(is_valid=False, file_path=file_path, issues=issues)
 
@@ -230,15 +230,15 @@ class ValidateDBML:
         # Log resultado
         if is_valid:
             logger.info(
-                f"[SUCCESS] Validación exitosa: "
+                f"Validación exitosa: "
                 f"{tables_count} tablas, "
                 f"{relationships_count} relaciones"
             )
             if issues:
-                logger.warning(f"[WARNING] {len(issues)} advertencias encontradas")
+                logger.debug(f"{len(issues)} advertencias encontradas")
         else:
             error_count = sum(1 for i in issues if i.severity == "error")
-            logger.error(f"[ERROR] Validación fallida: {error_count} errores")
+            logger.debug(f"Validación fallida: {error_count} errores")
 
         return ValidationResult(
             is_valid=is_valid,

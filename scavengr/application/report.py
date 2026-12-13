@@ -96,23 +96,23 @@ class GenerateReport:
             ValueError: Si el formato de salida no es soportado.
         """
         try:
-            logger.info(f"[REPORT] Iniciando generación de informe desde: {input_path}")
+            logger.info(f"Iniciando generación de informe desde: {input_path}")
 
             # Validar archivo de entrada
             if not os.path.exists(input_path):
                 error_msg = f"Archivo DBML no encontrado: {input_path}"
-                logger.error(f"[ERROR] {error_msg}")
+                logger.debug(error_msg)
                 return ReportResult(success=False, error_message=error_msg)
 
             # Parsear archivo DBML
             schema = self._parse_dbml_file(input_path)
             if not schema:
                 error_msg = "No se pudo parsear el archivo DBML"
-                logger.error(f"[ERROR] {error_msg}")
+                logger.debug(error_msg)
                 return ReportResult(success=False, error_message=error_msg)
 
             # Generar análisis estadístico avanzado
-            logger.info("[REPORT] Analizando esquema con estadísticas avanzadas...")
+            logger.info("Analizando esquema con estadísticas avanzadas...")
             advanced_stats = self.stats_service.analyze_schema(schema)
 
             # Generar metadatos del informe
@@ -128,7 +128,7 @@ class GenerateReport:
             )
 
             if not success:
-                error_msg = "Error al escribir el archivo de informe"
+                error_msg = "No se pudo escribir el archivo de informe"
                 return ReportResult(success=False, error_message=error_msg)
 
             # Calcular estadísticas del resultado
@@ -138,12 +138,12 @@ class GenerateReport:
             resumen = advanced_stats.get("resumen_general", {})
             calidad = advanced_stats.get("calidad_datos", {})
 
-            logger.info(f"[SUCCESS] Informe generado: {output_path}")
-            logger.info(f"[STATS] Tablas analizadas: {resumen.get('total_tablas', 0)}")
+            logger.info(f"Informe generado: {output_path}")
+            logger.info(f"Tablas analizadas: {resumen.get('total_tablas', 0)}")
             logger.info(
-                f"[STATS] Columnas analizadas: {resumen.get('total_columnas', 0)}"
+                f"Columnas analizadas: {resumen.get('total_columnas', 0)}"
             )
-            logger.info(f"[STATS] Score de calidad: {calidad.get('score_general', 0)}%")
+            logger.info(f"Score de calidad: {calidad.get('score_general', 0)}%")
 
             return ReportResult(
                 success=True,
@@ -156,9 +156,8 @@ class GenerateReport:
             )
 
         except Exception as e:
-            error_msg = f"Error inesperado al generar informe: {str(e)}"
-            logger.error(f"[ERROR] {error_msg}")
-            logger.exception("Detalles del error:")
+            error_msg = f"No se pudo generar el informe: {str(e)}"
+            logger.debug(error_msg, exc_info=True)
             return ReportResult(success=False, error_message=error_msg)
 
     def _parse_dbml_file(self, input_path: str) -> Optional[DatabaseSchema]:
@@ -187,10 +186,10 @@ class GenerateReport:
             elif isinstance(parse_result, DatabaseSchema):
                 return parse_result
             else:
-                logger.error("[ERROR] Formato inesperado del parser")
+                logger.error("Formato inesperado del parser")
                 return None
         except Exception as e:
-            logger.error(f"[ERROR] Error parseando DBML: {str(e)}")
+            logger.error(f"Error parseando DBML: {str(e)}")
             return None
 
     def _generate_metadata(self, input_path: str, output_path: str) -> Dict[str, Any]:
@@ -221,7 +220,7 @@ class GenerateReport:
         output_dir = os.path.dirname(output_path)
         if output_dir and not os.path.exists(output_dir):
             os.makedirs(output_dir, exist_ok=True)
-            logger.info(f"[INFO] Directorio creado: {output_dir}")
+            logger.info(f"Directorio creado: {output_dir}")
 
     def _detect_output_format(self, output_path: str) -> str:
         """Detectar formato de salida basado en la extensión.
@@ -259,7 +258,7 @@ class GenerateReport:
             else:
                 return self._write_json_report(output_path, metadata, stats)
         except Exception as e:
-            logger.error(f"[ERROR] Error escribiendo archivo {format}: {str(e)}")
+            logger.error(f"Error escribiendo archivo {format}: {str(e)}")
             return False
 
     def _write_json_report(
@@ -282,7 +281,7 @@ class GenerateReport:
         with open(output_path, "w", encoding="utf-8") as f:
             json.dump(report, f, indent=2, ensure_ascii=False)
 
-        logger.info(f"[INFO] Informe JSON generado: {output_path}")
+        logger.info(f"Informe JSON generado: {output_path}")
         return True
 
     def _write_excel_report(
@@ -398,16 +397,16 @@ class GenerateReport:
             )
 
             wb.save(output_path)
-            logger.info(f"[INFO] Informe Excel generado: {output_path}")
+            logger.info(f"Informe Excel generado: {output_path}")
             return True
 
         except ImportError:
             logger.warning(
-                "[WARNING] openpyxl no disponible, generando JSON como fallback"
+                "openpyxl no disponible, generando JSON como fallback"
             )
             return self._write_json_report(output_path, metadata, stats)
         except Exception as e:
-            logger.error(f"[ERROR] Error generando Excel: {str(e)}")
+            logger.error(f"Error generando Excel: {str(e)}")
             return False
 
     def _write_quality_sheet(

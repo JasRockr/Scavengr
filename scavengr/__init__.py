@@ -19,8 +19,12 @@ Date: 2025-10-09
 Version: 0.0.3
 """
 
+import logging
 import sys
 import warnings
+
+# Librería: sin handler propio, quien la use decide a dónde van los logs
+logging.getLogger(__name__).addHandler(logging.NullHandler())
 
 # Intentar importar la versión desde un archivo separado
 try:

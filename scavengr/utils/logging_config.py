@@ -1,10 +1,9 @@
 """scavengr.utils.logging_config
 =================================
 
-Configuración centralizada de logging para Scavengr.
-Provee un formateador con color ANSI y una función `setup_logging` que
-configura un logger con consola (y opción de archivo) sin depender de
-paquetes externos.
+Utilidades de logging para quien usa Scavengr como librería: un formateador con
+color ANSI y `setup_logging`, que configura solo el logger del paquete. La
+librería no las llama por su cuenta; la salida de la CLI vive en `scavengr.cli`.
 
 Author: Json Rivera
 Date: 2025-10-09
@@ -60,146 +59,113 @@ class ColorFormatter(logging.Formatter):
         return message
 
 
-def supports_color() -> bool:
-    """Detecta si el entorno de salida soporta colores ANSI.
+_TRUE = ("1", "true", "yes", "on")
+_FALSE = ("0", "false", "no", "off")
 
-    Compatible con Linux, macOS y WSL. En Windows intenta detectar terminales
-    modernos comprobando variables de entorno.
-    """
-    try:
-        if sys.platform != "win32":
-            return sys.stdout.isatty()
-        # En Windows, comprobar algunas variables comunes (WT = Windows Terminal)
-        return bool(
-            os.getenv("ANSICON") or os.getenv("WT_SESSION") or os.getenv("TERM")
-        )
-    except Exception:
+
+def _enable_windows_vt(stream: Any) -> bool:
+    """Activa las secuencias ANSI en la consola de Windows; False si no se puede."""
+    if sys.platform != "win32":
         return False
+    try:
+        import ctypes
+        import msvcrt
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        handle = msvcrt.get_osfhandle(stream.fileno())
+        mode = wintypes.DWORD()
+        if not kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+            return False
+        enable_vt = 0x0004  # ENABLE_VIRTUAL_TERMINAL_PROCESSING
+        if mode.value & enable_vt:
+            return True
+        return bool(kernel32.SetConsoleMode(handle, mode.value | enable_vt))
+    except (AttributeError, OSError, ValueError, ImportError):
+        return False
+
+
+def supports_color(stream: Optional[Any] = None) -> bool:
+    """Decide si conviene escribir colores ANSI en ``stream`` (``sys.stdout`` por defecto).
+
+    En orden: ``NO_COLOR`` (cualquier valor no vacío) los apaga; ``SCAVENGR_FORCE_COLOR``
+    los fuerza o los apaga (``1``/``0``); ``FORCE_COLOR`` no vacío los fuerza. Si no hay
+    ninguna, solo hay color en una terminal interactiva; en Windows, además, si la
+    consola acepta secuencias ANSI.
+    """
+    if os.getenv("NO_COLOR"):
+        return False
+    forced = (os.getenv("SCAVENGR_FORCE_COLOR") or "").strip().lower()
+    if forced in _TRUE:
+        return True
+    if forced in _FALSE:
+        return False
+    if os.getenv("FORCE_COLOR"):
+        return True
+
+    stream = sys.stdout if stream is None else stream
+    try:
+        if not stream.isatty():
+            return False
+    except (AttributeError, ValueError):
+        return False
+    if sys.platform == "win32":
+        return _enable_windows_vt(stream)
+    return os.getenv("TERM") != "dumb"
 
 
 def setup_logging(
     verbose: bool = False,
-    name: str = "Scavengr",
+    name: str = "scavengr",
     log_file: Optional[str] = None,
     file_level: int = logging.INFO,
     force_color: Optional[bool] = None,
     fmt: Optional[str] = None,
 ) -> logging.Logger:
-    """Configura el sistema de logging de forma centralizada con soporte de color.
+    """Configura un logger con salida a consola (``sys.stderr``) y, opcionalmente, a archivo.
+
+    Solo toca el logger ``name`` (por defecto ``scavengr``, el padre de todos los del
+    paquete): no cambia el logger raíz ni reemplaza ``sys.stdout``. Llamarla otra vez
+    reemplaza los handlers que añadió antes.
 
     Args:
         verbose: Si True activa nivel DEBUG, si False usa INFO.
-        name: Nombre base del logger.
+        name: Nombre del logger a configurar.
         log_file: Ruta opcional para escribir logs a archivo.
         file_level: Nivel para el handler de archivo (por defecto INFO).
-        force_color: Si True fuerza colores, si False los deshabilita, si None detecta automáticamente.
-        fmt: Formato personalizado del log. Si no se provee usa DEFAULT_LOG_FORMAT.
+        force_color: True fuerza colores, False los apaga y None decide `supports_color`.
+        fmt: Formato del log. Si no se da usa DEFAULT_LOG_FORMAT.
 
     Returns:
-        Logger configurado para la aplicación.
+        El logger configurado.
 
     Examples:
-        >>> # Uso básico
-        >>> logger = setup_logging()
-        >>> logger.info("Mensaje de información")
-
-        >>> # Con verbose y archivo
-        >>> logger = setup_logging(verbose=True, log_file="app.log")
+        >>> logger = setup_logging(verbose=True)
         >>> logger.debug("Depuración detallada")
-
-        >>> # Forzar colores
-        >>> logger = setup_logging(force_color=True)
-
-        >>> # Con formato personalizado
-        >>> logger = setup_logging(fmt="%(levelname)s: %(message)s")
     """
-
     level: int = logging.DEBUG if verbose else logging.INFO
-
-    # Configurar el logger raíz para que todos los sub-loggers hereden la configuración
-    root_logger: logging.Logger = logging.getLogger()
-    root_logger.setLevel(level)
-
-    # También configurar el logger específico de la aplicación
     logger: logging.Logger = logging.getLogger(name)
     logger.setLevel(level)
 
-    # Evitar handlers duplicados si se llama varias veces
-    if logger.hasHandlers():
-        logger.handlers.clear()
+    for old in [h for h in logger.handlers if getattr(h, "_scavengr_setup", False)]:
+        logger.removeHandler(old)
+        old.close()
 
-    # Limpiar handlers del logger raíz también para evitar duplicados
-    if root_logger.hasHandlers():
-        root_logger.handlers.clear()
-
-    # Determinar si forzar color por variable de entorno o parámetro
-    env_force: Optional[str] = os.getenv("SCAVENGR_FORCE_COLOR")
-    if force_color is None and env_force is not None:
-        env_val: str = env_force.lower()
-        if env_val in ("1", "true", "yes", "on"):
-            force_color = True
-        elif env_val in ("0", "false", "no", "off"):
-            force_color = False
-
-    use_color: bool = bool(force_color) if force_color is not None else supports_color()
-
+    use_color: bool = force_color if force_color is not None else supports_color(sys.stderr)
     log_format: str = fmt if fmt is not None else DEFAULT_LOG_FORMAT
-    formatter: ColorFormatter = ColorFormatter(fmt=log_format, use_color=use_color)
 
-    # StreamHandler (consola) con soporte UTF-8 en Windows
-    console_handler: logging.StreamHandler[Any]
-    try:
-        # Intentar configurar UTF-8 en Windows
-        if sys.platform == "win32":
-            # import codecs  # Commented out - not used
-            import io
-
-            # Usar codec UTF-8 con manejo de errores para PowerShell
-            stream: io.TextIOWrapper = io.TextIOWrapper(
-                sys.stdout.buffer,
-                encoding="utf-8",
-                errors="replace",
-                line_buffering=True,
-            )
-            console_handler = logging.StreamHandler(stream)
-        else:
-            console_handler = logging.StreamHandler(sys.stdout)
-    except (AttributeError, OSError):
-        # Fallback: usar StreamHandler normal con encoding explícito
-        console_handler = logging.StreamHandler(sys.stdout)
-        # Intentar forzar encoding UTF-8 si está disponible
-        if hasattr(sys.stdout, "reconfigure"):
-            try:
-                sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-            except Exception:
-                pass
-
-    console_handler.setFormatter(formatter)
+    console_handler: logging.Handler = logging.StreamHandler(sys.stderr)
+    console_handler.setFormatter(ColorFormatter(fmt=log_format, use_color=use_color))
     console_handler.setLevel(level)
+    handlers = [console_handler]
 
-    # Agregar handler solo al logger raíz para que todos los sub-loggers lo hereden
-    root_logger.addHandler(console_handler)
-
-    # Handler opcional a archivo
     if log_file:
-        file_handler: logging.FileHandler = logging.FileHandler(
-            log_file, encoding="utf-8"
-        )
-        file_formatter: logging.Formatter = logging.Formatter(log_format)
-        file_handler.setFormatter(file_formatter)
+        file_handler = logging.FileHandler(log_file, encoding="utf-8")
+        file_handler.setFormatter(logging.Formatter(log_format))
         file_handler.setLevel(file_level)
-        root_logger.addHandler(file_handler)
+        handlers.append(file_handler)
 
-    # Permitir propagación para que los sub-loggers usen los handlers del raíz
-    logger.propagate = True
+    for handler in handlers:
+        setattr(handler, "_scavengr_setup", True)  # marca para reemplazarlo en otra llamada
+        logger.addHandler(handler)
     return logger
-
-
-if __name__ == "__main__":
-    # Uso de demostración
-    log: logging.Logger = setup_logging(verbose=True, force_color=True)
-    log.debug("Depuración detallada")
-    log.info("Proceso iniciado correctamente")
-    log.warning("Advertencia de prueba")
-    log.error("Error detectado")
-    log.critical("Fallo crítico")

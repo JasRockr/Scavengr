@@ -1,0 +1,219 @@
+# Primeros pasos
+
+Esta guía va de la instalación al informe final, con lo que deberías ver en cada paso. Los comandos de Scavengr son iguales en Windows, Linux y macOS; lo que cambia es cómo creas el entorno virtual y cómo defines variables, y para eso cada bloque tiene una pestaña por consola.
+
+## 1. Instalar
+
+=== "Windows (PowerShell)"
+
+    ```powershell
+    py -m venv .venv
+    .venv\Scripts\Activate.ps1
+    pip install "scavengr[postgres]"
+    ```
+
+=== "Windows (cmd)"
+
+    ```bat
+    py -m venv .venv
+    .venv\Scripts\activate.bat
+    pip install "scavengr[postgres]"
+    ```
+
+=== "Linux / macOS"
+
+    ```bash
+    python3 -m venv .venv
+    source .venv/bin/activate
+    pip install "scavengr[postgres]"
+    ```
+
+Cambia `postgres` por `mysql`, `mssql` o `all-db` según tu motor ([Instalación](installation.md)). Comprueba que quedó instalado:
+
+```text
+$ scavengr --version
+Scavengr 0.0.5
+```
+
+Si la consola responde que `scavengr` no existe, el entorno virtual no está activo; también puedes usar `python -m scavengr` en lugar de `scavengr`.
+
+## 2. Configurar la conexión
+
+La forma más simple es un archivo `.env` en el directorio donde vas a trabajar:
+
+```text
+$ scavengr init
+Configuración local creada: C:\proyectos\mi-bd\.env
+
+Próximos pasos:
+   1. Edite el archivo .env en este directorio
+   2. Configure sus credenciales de base de datos
+   3. Ejecute: scavengr extract -o mi-esquema.dbml
+```
+
+Abre el `.env` y completa `DB_TYPE`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` y `DB_PASSWORD`. Si prefieres no guardar la contraseña en un archivo, defínela como variable del proceso; gana a los `.env` implícitos:
+
+=== "Windows (PowerShell)"
+
+    ```powershell
+    $env:DB_PASSWORD = "mi-contraseña"
+    ```
+
+=== "Windows (cmd)"
+
+    ```bat
+    set "DB_PASSWORD=mi-contraseña"
+    ```
+
+=== "Linux / macOS"
+
+    ```bash
+    export DB_PASSWORD='mi-contraseña'
+    ```
+
+El orden en que se combinan las variables y los archivos está en [Configuración](configuration.md#que-archivo-gana).
+
+## 3. Extraer el esquema
+
+```text
+$ scavengr extract -o esquema.dbml
+Configuración cargada desde: C:\proyectos\mi-bd\.env
+Base de datos: postgresql en localhost:5433
+DBML generado: esquema.dbml (7 tablas, 33 columnas, 6 relaciones, 1,823 bytes)
+```
+
+La primera línea dice qué archivos de configuración se leyeron, la segunda a qué base se conecta y la última qué se escribió. Si algo falla, sale una línea `Error: …` y el comando termina con código 1:
+
+```text
+$ scavengr extract -o esquema.dbml
+Configuración cargada desde: C:\proyectos\mi-bd\.env
+Base de datos: postgresql en localhost:5433
+Error: No se pudo conectar a PostgreSQL: connection to server at "localhost" (127.0.0.1), port 5433 failed: Connection refused
+```
+
+## 4. Revisar el DBML
+
+```text
+$ scavengr validate -i esquema.dbml
+Aviso: Tabla 'public.eventos_2026' no tiene primary key definida
+Aviso: Tabla 'ventas.items_hist' no tiene primary key definida
+DBML válido: esquema.dbml (7 tablas, 0 relaciones)
+2 advertencias encontradas (2 tablas sin PK)
+```
+
+Las advertencias no hacen fallar el comando. Abre el archivo en [dbdiagram.io](https://dbdiagram.io) para ver el diagrama.
+
+## 5. Diccionario e informe
+
+```text
+$ scavengr dictionary -i esquema.dbml -o diccionario.xlsx
+Diccionario generado: diccionario.xlsx (30 entradas, EXCEL, 9,570 bytes)
+
+$ scavengr report -i esquema.dbml -o informe.xlsx
+Informe generado: informe.xlsx (XLSX, 7 tablas, 30 columnas, calidad 51.83%)
+```
+
+Qué trae cada archivo está en [Comandos](commands.md).
+
+## Usarlo en scripts
+
+Todos los comandos terminan con código 0 si salió bien y 1 si no. Los resultados van a la salida estándar y los avisos y errores a la de errores, así que puedes separarlos:
+
+=== "Windows (PowerShell)"
+
+    ```powershell
+    scavengr extract --env-file prod.env -o prod.dbml 2> errores.txt
+    if ($LASTEXITCODE -ne 0) { Write-Host "Falló la extracción" }
+    ```
+
+=== "Windows (cmd)"
+
+    ```bat
+    scavengr extract --env-file prod.env -o prod.dbml 2> errores.txt
+    if errorlevel 1 echo Falló la extracción
+    ```
+
+=== "Linux / macOS"
+
+    ```bash
+    scavengr extract --env-file prod.env -o prod.dbml 2> errores.txt \
+      || echo "Falló la extracción"
+    ```
+
+Al redirigir la salida, los colores se apagan solos. Para apagarlos siempre, define `NO_COLOR=1`.
+
+## Probar sin una base propia: el laboratorio
+
+El repositorio trae un laboratorio con PostgreSQL 16, MariaDB 10.11 y SQL Server 2022 en Docker. Sirve para probar Scavengr de punta a punta sin tocar una base real. Necesitas Docker (en Windows, Docker Desktop) y el código del repositorio:
+
+```bash
+git clone https://github.com/JasRockr/Scavengr.git
+cd Scavengr
+pip install -e ".[postgres,mysql,mssql]"
+docker compose -f tests/lab/docker-compose.yml up -d --wait
+```
+
+Los motores escuchan en puertos no estándar a propósito: PostgreSQL en 5433, MariaDB en 3307 y SQL Server en 14333. Crea un archivo de configuración para PostgreSQL:
+
+=== "Windows (PowerShell)"
+
+    ```powershell
+    @"
+    DB_TYPE=postgresql
+    DB_HOST=localhost
+    DB_PORT=5433
+    DB_NAME=scv
+    DB_USER=postgres
+    DB_PASSWORD=postgres
+    "@ | Set-Content -Encoding ascii lab-pg.env
+    ```
+
+=== "Windows (cmd)"
+
+    ```bat
+    (
+    echo DB_TYPE=postgresql
+    echo DB_HOST=localhost
+    echo DB_PORT=5433
+    echo DB_NAME=scv
+    echo DB_USER=postgres
+    echo DB_PASSWORD=postgres
+    ) > lab-pg.env
+    ```
+
+=== "Linux / macOS"
+
+    ```bash
+    cat > lab-pg.env <<'EOF'
+    DB_TYPE=postgresql
+    DB_HOST=localhost
+    DB_PORT=5433
+    DB_NAME=scv
+    DB_USER=postgres
+    DB_PASSWORD=postgres
+    EOF
+    ```
+
+Y recorre los cuatro comandos:
+
+```text
+$ scavengr extract --env-file lab-pg.env -o lab.dbml
+Configuración cargada desde: lab-pg.env
+Base de datos: postgresql en localhost:5433
+DBML generado: lab.dbml (7 tablas, 33 columnas, 6 relaciones, 1,823 bytes)
+
+$ scavengr validate -i lab.dbml
+$ scavengr dictionary -i lab.dbml -o lab.xlsx
+$ scavengr report -i lab.dbml -o lab-informe.xlsx
+```
+
+Para MariaDB usa `DB_TYPE=mysql`, `DB_HOST=127.0.0.1`, `DB_PORT=3307` y el usuario `root` con contraseña `root`. Para SQL Server, `DB_TYPE=mssql`, `DB_PORT=14333`, el usuario `sa` con contraseña `Scavengr_Lab_2026!`, `DB_DRIVER` con el driver ODBC que tengas instalado y `DB_TRUST_SERVER_CERTIFICATE=yes`. La primera vez, SQL Server necesita cargar su esquema:
+
+```bash
+docker compose -f tests/lab/docker-compose.yml exec -T mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "Scavengr_Lab_2026!" -i /lab/mssql.sql
+```
+
+Estas credenciales son públicas y solo existen en el laboratorio. Para apagarlo: `docker compose -f tests/lab/docker-compose.yml down`.
+
+!!! warning "Resultados que todavía no son correctos"
+    Con el laboratorio vas a ver los fallos que la 0.0.5 está corrigiendo: en PostgreSQL las relaciones salen repetidas (6 en lugar de 4, hallazgo C2), `validate` cuenta 0 relaciones cuando el DBML las trae dentro de cada columna (N12) y aprueba archivos que el parser oficial rechaza (A4). La lista completa está en el [README](https://github.com/JasRockr/Scavengr#estado-del-proyecto).

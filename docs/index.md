@@ -19,6 +19,7 @@ scavengr report -i esquema.dbml -o informe.xlsx
 ## Guías
 
 - [Instalación](guide/installation.md)
+- [Primeros pasos](guide/quickstart.md): de la instalación al informe, con la salida de cada comando y cómo probarlo contra el laboratorio
 - [Configuración](guide/configuration.md)
 - [Comandos](guide/commands.md)
 - [Referencia de la API](api/core/entities.md), generada desde los docstrings

@@ -7,13 +7,16 @@ Date: 2025-10-09
 Version: 0.0.3
 """
 
+import logging
 import os
 from typing import Any, Dict, List, Optional, Tuple
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 
 # ConfigError vive en utils.exceptions; se reexporta aquí para no romper la ruta de import vieja
 from scavengr.utils.exceptions import ConfigError
+
+logger = logging.getLogger(__name__)
 
 
 _YES = ("yes", "true", "1", "on")
@@ -39,6 +42,27 @@ def _odbc_flag(env_var: str, value: Optional[str], extra: Tuple[str, ...] = ()) 
     raise ConfigError(f"Valor inválido para {env_var}: '{value}'. Valores aceptados: {allowed}.")
 
 
+def _read_env_file(path: str) -> Dict[str, str]:
+    """Lee un archivo .env sin tocar ``os.environ``; las claves sin valor se ignoran.
+
+    Acepta UTF-8 (con o sin BOM) y UTF-16 con BOM, que es lo que escribe
+    ``echo X > .env`` en Windows PowerShell 5.1.
+
+    Raises:
+        ConfigError: Si el archivo no está en ninguna de esas codificaciones.
+    """
+    with open(path, "rb") as f:
+        head = f.read(2)
+    encoding = "utf-16" if head in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"
+    try:
+        values = dotenv_values(path, encoding=encoding)
+    except UnicodeDecodeError:
+        raise ConfigError(
+            f"No se pudo leer {path}: guárdalo en UTF-8 (o UTF-16 con BOM)."
+        ) from None
+    return {k: v for k, v in values.items() if v is not None}
+
+
 class EnvConfigManager:
     """
     Gestor de configuración simple basado solo en variables de entorno.
@@ -49,100 +73,54 @@ class EnvConfigManager:
         """
         Inicializar el gestor de configuración.
 
+        Con ``env_file`` solo se leen ese archivo y las variables del proceso, y el
+        archivo gana. Sin él, la precedencia es: variables del proceso > ``.env.local`` >
+        ``.env`` (los dos en el directorio actual) > ``~/.scavengr.env``. Los niveles se
+        combinan por variable.
+
+        Los archivos se leen sin escribir en ``os.environ``.
+
         Args:
             env_file: Archivo .env específico a cargar (opcional)
-        """
-        self._load_environment(env_file)
 
-    def _load_environment(self, env_file: Optional[str] = None) -> None:
-        """Cargar variables de entorno desde archivos .env"""
-        env_files_to_try: List[str] = []
+        Raises:
+            ConfigError: Si ``env_file`` no existe.
+        """
+        self.loaded_files: List[str] = []
+        self._values: Dict[str, str] = self._load_environment(env_file)
+
+    def _load_environment(self, env_file: Optional[str] = None) -> Dict[str, str]:
+        """Combina las variables del proceso y los archivos .env según la precedencia."""
+        process = dict(os.environ)
 
         if env_file:
-            env_files_to_try.append(env_file)
+            if not os.path.isfile(env_file):
+                raise ConfigError(f"No existe el archivo de configuración: {env_file}")
+            self.loaded_files = [env_file]
+            logger.debug("Archivo .env cargado (exclusivo): %s", env_file)
+            return {**process, **_read_env_file(env_file)}
 
-        # Buscar .env en directorio actual y directorio home
         current_dir: str = os.getcwd()
         home_dir: str = os.path.expanduser("~")
+        candidates = [
+            os.path.join(current_dir, ".env.local"),  # Específico del desarrollador
+            os.path.join(current_dir, ".env"),  # Del proyecto
+            os.path.join(home_dir, ".scavengr.env"),  # Global del usuario
+        ]
 
-        # Orden de prioridad para archivos .env
-        env_files_to_try.extend(
-            [
-                os.path.join(current_dir, ".env.local"),  # Específico del desarrollador
-                os.path.join(
-                    current_dir, ".env"
-                ),  # General del proyecto (directorio actual)
-                os.path.join(
-                    home_dir, ".scavengr.env"
-                ),  # Configuración global del usuario
-            ]
-        )
+        values: Dict[str, str] = {}
+        # Del nivel más bajo al más alto, para que cada uno pise al anterior
+        for path in reversed(candidates):
+            if os.path.isfile(path):
+                values.update(_read_env_file(path))
+                self.loaded_files.insert(0, path)
+                logger.debug("Archivo .env cargado: %s", path)
+        values.update(process)
+        return values
 
-        loaded_files: List[str] = []
-        for env_file_path in env_files_to_try:
-            if os.path.exists(env_file_path):
-                load_dotenv(env_file_path, override=True)
-                loaded_files.append(env_file_path)
-                # Debug: mostrar variables cargadas (sin valores sensibles)
-                import logging
-
-                logger = logging.getLogger(__name__)
-                logger.debug(f"[DEBUG] Archivo .env cargado: {env_file_path}")
-
-        if loaded_files:
-            print(f"✅ Variables de entorno cargadas desde: {', '.join(loaded_files)}")
-            import logging
-
-            logger = logging.getLogger(__name__)
-            logger.debug(f"[DEBUG] Total archivos .env procesados: {len(loaded_files)}")
-        else:
-            self._show_config_help()
-
-    def _show_config_help(self) -> None:
-        """Mostrar ayuda de configuración cuando no se encuentren archivos .env"""
-        import platform
-
-        is_windows: bool = platform.system() == "Windows"
-
-        print("ℹ️  No se encontraron archivos de configuración .env")
-        print()
-        print("📋 Para configurar Scavengr, puede:")
-        print("   1. Crear archivo .env en el directorio actual:")
-
-        if is_windows:
-            print("      echo DB_TYPE=postgresql > .env")
-            print("      echo DB_HOST=localhost >> .env")
-            print("      echo DB_NAME=mi_bd >> .env")
-            print("      echo DB_USER=usuario >> .env")
-            print("      echo DB_PASSWORD=contraseña >> .env")
-        else:
-            print("      echo 'DB_TYPE=postgresql' > .env")
-            print("      echo 'DB_HOST=localhost' >> .env")
-            print("      echo 'DB_NAME=mi_bd' >> .env")
-            print("      echo 'DB_USER=usuario' >> .env")
-            print("      echo 'DB_PASSWORD=contraseña' >> .env")
-
-        print()
-        print("   2. Crear configuración global en su directorio home:")
-        home_config = os.path.join(os.path.expanduser("~"), ".scavengr.env")
-        print(f"      {home_config}")
-        print()
-        print("   3. Usar variables de entorno del sistema:")
-
-        if is_windows:
-            print("      set DB_TYPE=postgresql")
-            print("      set DB_HOST=localhost")
-            print("      # ... etc")
-        else:
-            print("      export DB_TYPE=postgresql")
-            print("      export DB_HOST=localhost")
-            print("      # ... etc")
-
-        print()
-        print(
-            "🆘 Para más detalles, visite: https://github.com/JasRockr/Scavengr#configuración"
-        )
-        print("   Usando variables del sistema como fallback...")
+    def _get(self, env_var: str, default: Any = None) -> Any:
+        """Lee una variable de la configuración combinada."""
+        return self._values.get(env_var, default)
 
     def _validate_env_var(
         self, env_var: str, default: Any = None, required: bool = False
@@ -161,7 +139,7 @@ class EnvConfigManager:
         Raises:
             ConfigError: Si la variable requerida no está configurada.
         """
-        value = os.getenv(env_var, default)
+        value = self._get(env_var, default)
         if required and not value and value != "":
             raise ConfigError(
                 f"La variable de entorno requerida '{env_var}' no está configurada."
@@ -214,18 +192,17 @@ class EnvConfigManager:
         for key, (env_var, default) in optional_vars.items():
             config[key] = self._validate_env_var(env_var, default=default)
 
-        # Convertir puerto a entero si está presente
-        if "port" in config and config["port"]:
+        # Puerto: entero o error. Cambiarlo en silencio por el de por defecto puede
+        # llevar a otra base que escuche ahí.
+        if config["port"] not in (None, ""):
             try:
                 config["port"] = int(config["port"])
             except ValueError:
-                # Si no se puede convertir, usar puertos por defecto según el tipo
-                default_ports: Dict[str, int] = {
-                    "postgresql": 5432,
-                    "mysql": 3306,
-                    "mssql": 1433,
-                }
-                config["port"] = default_ports.get(config["type"].lower(), None)
+                raise ConfigError(
+                    f"Valor inválido para {prefix}PORT: '{config['port']}'. Debe ser un número."
+                ) from None
+        else:
+            config["port"] = None
 
         # Cifrado de SQL Server: se normaliza a los valores que entiende ODBC
         config["encrypt"] = _odbc_flag(
@@ -241,11 +218,11 @@ class EnvConfigManager:
         """Obtener configuración para generación de diccionarios."""
         return {
             "source_system": {
-                "name": os.getenv("SOURCE_SYSTEM_NAME", "Sistema de Base de Datos"),
-                "version": os.getenv("SOURCE_SYSTEM_VERSION", "1.0"),
-                "environment": os.getenv("SOURCE_ENVIRONMENT", "production"),
+                "name": self._get("SOURCE_SYSTEM_NAME", "Sistema de Base de Datos"),
+                "version": self._get("SOURCE_SYSTEM_VERSION", "1.0"),
+                "environment": self._get("SOURCE_ENVIRONMENT", "production"),
             },
-            "file_prefix": os.getenv("OUTPUT_FILE_PREFIX", "diccionario_datos"),
+            "file_prefix": self._get("OUTPUT_FILE_PREFIX", "diccionario_datos"),
         }
 
     def get_logging_config(self) -> Dict[str, Any]:
@@ -289,39 +266,15 @@ class EnvConfigManager:
             #  == 'test_password' or db_config['password'] == ""
             # Validar configuración de BD
             if db_config["password"] in non_secured_pass:
-                warnings.append("Parece estar usando una contraseña de prueba o vacía.")
                 warnings.append(
-                    "Considere usar contraseñas seguras en entornos de producción."
+                    "La contraseña parece de prueba o está vacía; en producción usa una segura."
                 )
 
         except ConfigError as e:
             issues.append(str(e))
 
-        # Validar archivos .env
-        if not os.path.exists(".env"):
-            warnings.append("Archivo .env no encontrado, usando variables del sistema")
 
         return {"valid": len(issues) == 0, "issues": issues, "warnings": warnings}
-
-    def _get_bool(self, env_var: str, default: bool) -> bool:
-        """Obtener variable booleana de entorno."""
-        value: Optional[str] = os.getenv(env_var)
-        if value is None:
-            return default
-        return value.lower() in ("true", "1", "yes", "on")
-
-    def _get_int(self, env_var: str, default: int) -> int:
-        """Obtener variable entera de entorno."""
-        value: Optional[str] = os.getenv(env_var)
-        if value is None:
-            return default
-        try:
-            return int(value)
-        except ValueError:
-            print(
-                f"⚠️  Valor inválido para {env_var}: {value}, usando por defecto: {default}"
-            )
-            return default
 
 
 # Funciones de utilidad para compatibilidad
@@ -350,30 +303,3 @@ def get_database_config(env_prefix: str = "DB") -> Dict[str, Any]:
     """
     manager = EnvConfigManager()
     return manager.get_db_config(env_prefix)
-
-
-if __name__ == "__main__":
-    # Ejemplo de uso y validación
-    print("🔧 Scavengr - Gestor de Configuración")
-    print("=" * 50)
-
-    manager: EnvConfigManager = EnvConfigManager()
-    validation: Dict[str, Any] = manager.validate_config()
-
-    if validation["valid"]:
-        print("✅ Configuración válida")
-        config: Dict[str, Any] = manager.get_all_config()
-        print(
-            f"📊 Configuración cargada para: {config['generation']['source_system']['name']}"
-        )
-    else:
-        print("❌ Problemas de configuración:")
-        for issue in validation["issues"]:
-            print(f"   • {issue}")
-
-    if validation["warnings"]:
-        print("\n⚠️  Advertencias:")
-        for warning in validation["warnings"]:
-            print(f"   • {warning}")
-
-    print("\n💡 Para configurar, copie .env.example a .env y edite las variables")

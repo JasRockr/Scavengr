@@ -284,7 +284,7 @@ class TestPostgreSQLConnector:
         with pytest.raises(ConnectionFailed) as exc_info:
             connector.connect()
 
-        assert "error al conectar a postgresql" in str(exc_info.value).lower()
+        assert "no se pudo conectar a postgresql" in str(exc_info.value).lower()
         assert isinstance(exc_info.value.__cause__, DriverError)
 
 
@@ -349,7 +349,7 @@ class TestMySQLConnector:
         with pytest.raises(ConnectionFailed) as exc_info:
             connector.connect()
 
-        assert "error al conectar a mysql" in str(exc_info.value).lower()
+        assert "no se pudo conectar a mysql" in str(exc_info.value).lower()
         assert isinstance(exc_info.value.__cause__, DriverError)
 
 
@@ -415,7 +415,7 @@ class TestMSSQLConnector:
         with pytest.raises(ConnectionFailed) as exc_info:
             connector.connect()
 
-        assert "error al conectar a sql server" in str(exc_info.value).lower()
+        assert "no se pudo conectar a sql server" in str(exc_info.value).lower()
         assert isinstance(exc_info.value.__cause__, DriverError)
 
     @mock.patch("scavengr.infrastructure.database.connector.MSSQL_AVAILABLE", True)

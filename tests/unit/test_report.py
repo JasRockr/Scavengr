@@ -401,7 +401,8 @@ class TestGenerateReport:
                 result = use_case.execute(dbml_path, output_path)
 
                 assert result.success is False
-                assert "error inesperado" in result.error_message.lower()
+                assert "no se pudo generar el informe" in result.error_message.lower()
+                assert "Error crítico en análisis" in result.error_message
 
     def test_write_report_file_handles_write_error(
         self, sample_schema, mock_stats_service

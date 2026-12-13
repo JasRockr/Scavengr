@@ -15,7 +15,6 @@ Documentación completa, con la referencia de la API: [scavengr.jsonrivera.dev/d
 
 Scavengr está en alfa. En octubre de 2026 hice una [auditoría técnica](docs/auditoria-tecnica/README.md) con un laboratorio de bases reales y encontré fallos que dan resultados incorrectos sin avisar. Los estoy corrigiendo en la versión 0.0.5. Hasta entonces, ten en cuenta estas limitaciones:
 
-- **Orden de los archivos `.env`:** un `--env-file` explícito pierde contra `.env.local`, `.env` y `~/.scavengr.env` (A1). Ver [Configuración](#configuración).
 - **Llaves foráneas en PostgreSQL:** pueden salir sin esquema, repetidas o con el esquema equivocado, y las compuestas se multiplican (C2).
 - **Usuario de solo lectura en PostgreSQL:** no ve ninguna PK ni FK y la extracción igual termina en éxito (C3).
 - **Columnas entre comillas:** `dictionary` y `report` pierden las columnas camelCase que el mismo DBML escribe entre comillas (C4).
@@ -65,7 +64,7 @@ También puedes copiar [`.env.example`](.env.example).
 | `SOURCE_ENVIRONMENT` | No | Entorno (`production` por defecto) |
 | `OUTPUT_FILE_PREFIX` | No | Prefijo del archivo que genera `extract` sin `-o` (`diccionario_datos` por defecto) |
 
-Scavengr carga, si existen y en este orden: el archivo de `--env-file`, `.env.local`, `.env` y `~/.scavengr.env`. Cada uno pisa los valores del anterior y también las variables del sistema, así que **gana el último**: el global. Es el hallazgo A1. En la 0.0.5, `--env-file` va a ser exclusivo y las variables del sistema van a tener prioridad sobre los archivos implícitos.
+Con `--env-file` se lee solo ese archivo; las variables del proceso completan lo que no defina. Sin `--env-file`, cada variable sale del primer nivel que la tenga: variables del proceso, `.env.local`, `.env` (los dos del directorio actual) y `~/.scavengr.env`. `extract` muestra qué archivos cargó.
 
 ## Uso
 
@@ -76,7 +75,21 @@ scavengr dictionary -i esquema.dbml -o dicc.xlsx     # diccionario de datos
 scavengr report -i esquema.dbml -o informe.xlsx      # informe de calidad
 ```
 
-`scavengr <comando> --help` muestra las opciones de cada comando, y `scavengr --verbose <comando>` activa el detalle de depuración.
+Cada comando dice qué hizo en una línea y termina con código 0 si salió bien o 1 si no. Los avisos y errores van a la salida de errores:
+
+```text
+$ scavengr extract -o esquema.dbml
+Configuración cargada desde: .env
+Base de datos: postgresql en localhost:5432
+DBML generado: esquema.dbml (7 tablas, 33 columnas, 6 relaciones, 1,823 bytes)
+
+$ scavengr validate -i esquema.dbml
+Aviso: Tabla 'ventas.items_hist' no tiene primary key definida
+DBML válido: esquema.dbml (7 tablas, 0 relaciones)
+1 advertencia encontrada (1 tabla sin PK)
+```
+
+`scavengr <comando> --help` muestra las opciones de cada comando, y `scavengr --verbose <comando>` muestra el detalle de cada paso. Con `NO_COLOR=1` la salida va sin colores. La guía [Primeros pasos](https://scavengr.jsonrivera.dev/docs/guide/quickstart/) muestra la salida de cada comando, cómo definir las variables en PowerShell, cmd o bash, y cómo probar todo contra el laboratorio de Docker sin una base propia.
 
 ### `extract`
 
@@ -85,7 +98,7 @@ Lee tablas, columnas, tipos, PK, FK e índices, y escribe un archivo DBML que se
 | Opción | Qué hace |
 | --- | --- |
 | `-o`, `--output` | Archivo de salida. Sin esta opción usa `<OUTPUT_FILE_PREFIX>_extracted.dbml` |
-| `--env-file` | Archivo `.env` que quieres usar (ver A1 arriba) |
+| `--env-file` | Archivo `.env` que quieres usar; con él no se leen los otros `.env` |
 | `--cache` | Guarda los metadatos en `.scavengr_cache/` y los reutiliza durante 24 horas |
 | `--force-refresh` | Con `--cache`, descarta lo guardado y vuelve a leer la base |
 
@@ -125,7 +138,7 @@ En PostgreSQL, `information_schema` le oculta las restricciones al usuario que n
 git clone https://github.com/JasRockr/Scavengr.git
 cd Scavengr
 python -m venv .venv
-# Windows: .venv\Scripts\Activate.ps1    Linux/macOS: source .venv/bin/activate
+# PowerShell: .venv\Scripts\Activate.ps1   cmd: .venv\Scripts\activate.bat   Linux/macOS: source .venv/bin/activate
 pip install -e ".[dev,postgres,mysql,mssql]"
 pre-commit install
 ```
@@ -141,7 +154,7 @@ pre-commit install
 | `mypy scavengr` | Tipos. Informativo hasta la Fase 1 |
 | `mkdocs build --strict` | Arma la documentación y falla ante cualquier aviso. Requiere el extra `docs` |
 
-El CI (`.github/workflows/ci.yml`) corre las pruebas rápidas en Python 3.11 a 3.14 sobre Ubuntu y en 3.14 sobre Windows, y las del laboratorio en 3.11 y 3.14. Otro workflow (`docs.yml`) arma la documentación en cada PR y publica el sitio al fusionar en `main`; los detalles están en [DEPLOYMENT.md](DEPLOYMENT.md). Los checks `test`, `lint`, `security` y `docs` son obligatorios para fusionar en `main`.
+El CI (`.github/workflows/ci.yml`) corre las pruebas rápidas en Python 3.11 a 3.14 sobre Ubuntu y en 3.14 sobre Windows y macOS, y las del laboratorio en 3.11 y 3.14. Otro workflow (`docs.yml`) arma la documentación en cada PR y publica el sitio al fusionar en `main`; los detalles están en [DEPLOYMENT.md](DEPLOYMENT.md). Los checks `test`, `lint`, `security` y `docs` son obligatorios para fusionar en `main`.
 
 La estructura sigue capas:
 

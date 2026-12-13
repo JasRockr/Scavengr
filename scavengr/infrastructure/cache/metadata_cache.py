@@ -105,7 +105,7 @@ class MetadataCache:
 
         # Crear directorio si no existe
         self.cache_dir.mkdir(parents=True, exist_ok=True)
-        logger.debug(f"[CACHE] Directorio de cache: {self.cache_dir.absolute()}")
+        logger.debug(f"Directorio de cache: {self.cache_dir.absolute()}")
 
     def _generate_cache_key(self, db_config: Dict[str, Any]) -> str:
         """Genera una clave única para la configuración de BD.
@@ -139,7 +139,7 @@ class MetadataCache:
         hash_obj = hashlib.md5(key_str.encode("utf-8"), usedforsecurity=False)  # nosec
         cache_key = hash_obj.hexdigest()
 
-        logger.debug(f"[CACHE] Cache key generada: {cache_key} para {key_str}")
+        logger.debug(f"Cache key generada: {cache_key} para {key_str}")
         return cache_key
 
     def _get_cache_path(self, cache_key: str) -> Path:
@@ -198,13 +198,13 @@ class MetadataCache:
                     json.dump(cache_data, f, indent=2, ensure_ascii=False)
 
             logger.info(
-                f"[CACHE] Metadatos guardados: {cache_path.name} "
+                f"Metadatos guardados: {cache_path.name} "
                 f"({self.serialization.upper()})"
             )
             return True
 
         except Exception as e:
-            logger.error(f"[CACHE] Error guardando cache: {str(e)}")
+            logger.warning(f"No se pudo guardar la caché: {str(e)}")
             return False
 
     def load(
@@ -236,7 +236,7 @@ class MetadataCache:
             True
         """
         if force_refresh:
-            logger.info("[CACHE] Force refresh activado, ignorando cache")
+            logger.info("Force refresh activado, ignorando cache")
             return None
 
         try:
@@ -245,7 +245,7 @@ class MetadataCache:
 
             # Verificar si existe
             if not cache_path.exists():
-                logger.debug(f"[CACHE] No existe cache: {cache_path.name}")
+                logger.debug(f"No existe cache: {cache_path.name}")
                 return None
 
             # Deserializar según formato
@@ -263,19 +263,19 @@ class MetadataCache:
 
             if age >= self.ttl:
                 logger.info(
-                    f"[CACHE] Cache expirado: {age.total_seconds() / 3600:.1f}h "
+                    f"Cache expirado: {age.total_seconds() / 3600:.1f}h "
                     f"(TTL: {self.ttl.total_seconds() / 3600}h)"
                 )
                 return None
 
             logger.info(
-                f"[CACHE] Cache válido cargado: {cache_path.name} "
+                f"Cache válido cargado: {cache_path.name} "
                 f"(edad: {age.total_seconds() / 60:.1f}min)"
             )
             return cache_data["metadata"]
 
         except Exception as e:
-            logger.warning(f"[CACHE] Error cargando cache: {str(e)}")
+            logger.warning(f"Error cargando cache: {str(e)}")
             return None
 
     def clear(self, db_config: Optional[Dict[str, Any]] = None) -> int:
@@ -310,7 +310,7 @@ class MetadataCache:
                 if cache_path.exists():
                     cache_path.unlink()
                     deleted_count = 1
-                    logger.info(f"[CACHE] Cache eliminado: {cache_path.name}")
+                    logger.info(f"Cache eliminado: {cache_path.name}")
             else:
                 # Eliminar todos los caches
                 for cache_file in self.cache_dir.glob("*"):
@@ -318,12 +318,12 @@ class MetadataCache:
                         cache_file.unlink()
                         deleted_count += 1
 
-                logger.info(f"[CACHE] {deleted_count} archivo(s) de cache eliminados")
+                logger.info(f"{deleted_count} archivo(s) de cache eliminados")
 
             return deleted_count
 
         except Exception as e:
-            logger.error(f"[CACHE] Error limpiando cache: {str(e)}")
+            logger.error(f"Error limpiando cache: {str(e)}")
             return 0
 
     def get_cache_info(self, db_config: Dict[str, Any]) -> Optional[Dict[str, Any]]:
@@ -372,5 +372,5 @@ class MetadataCache:
             }
 
         except Exception as e:
-            logger.warning(f"[CACHE] Error obteniendo info de cache: {str(e)}")
+            logger.warning(f"Error obteniendo info de cache: {str(e)}")
             return None

@@ -10,6 +10,7 @@ Version: 0.0.1
 """
 
 import sys
+import warnings
 
 __all__ = ["provide_user_feedback"]
 
@@ -25,6 +26,10 @@ def provide_user_feedback(message: str, level: str = "info") -> None:
         >>> provide_user_feedback("Operacion exitosa", "success")
         >>> provide_user_feedback("Advertencia detectada", "warning")
         >>> provide_user_feedback("Error critico", "error")
+
+    Deprecated:
+        Desde la 0.0.5. La librería no escribe en la consola; esta función se quitará
+        tras dos versiones menores.
 
     Note:
         Los colores ANSI pueden no funcionar en todas las consolas.
@@ -46,6 +51,12 @@ def provide_user_feedback(message: str, level: str = "info") -> None:
         "success": "[SUCCESS]",
     }
 
+    warnings.warn(
+        "provide_user_feedback está obsoleta: la librería no escribe en la consola. "
+        "Usa logging o la salida de tu propia aplicación.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     color = colors.get(level, colors["info"])
     prefix = prefixes.get(level, "[INFO]")
 

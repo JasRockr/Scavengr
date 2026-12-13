@@ -11,7 +11,6 @@ Cada comando es testeado en diferentes escenarios (happy path, edge cases, error
 """
 
 import argparse
-import logging
 import os
 import tempfile
 from pathlib import Path
@@ -20,7 +19,6 @@ from unittest.mock import mock_open, patch
 
 import pytest
 
-import scavengr.cli as cli_module
 from scavengr.cli import ScavengrCLI
 
 
@@ -39,12 +37,6 @@ class TestInitCommand:
     @pytest.fixture
     def cli(self) -> ScavengrCLI:
         """Fixture: Instancia de ScavengrCLI para tests."""
-        # Inicializar logger antes de usar CLI
-        cli_module.logger = logging.getLogger("scavengr")
-        cli_module.logger.setLevel(logging.INFO)
-        # Agregar handler silencioso para tests
-        handler = logging.NullHandler()
-        cli_module.logger.addHandler(handler)
 
         return ScavengrCLI()
 
@@ -195,7 +187,7 @@ class TestInitCommand:
 
                 # Verificaciones
                 assert result is True
-                assert "📝 Próximos pasos:" in captured.out
+                assert "Próximos pasos:" in captured.out
                 assert "Edite el archivo .env" in captured.out
                 assert "Configure sus credenciales" in captured.out
                 assert "scavengr extract" in captured.out
