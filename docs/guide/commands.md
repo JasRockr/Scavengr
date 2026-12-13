@@ -321,7 +321,7 @@ Los 19 campos de cada fila:
 | `SENSIBILIDAD` | `BAJO`, `MEDIO`, `ALTO` o `CRÍTICO` |
 | `OBSERVACIONES` | Advertencias y recomendaciones |
 
-La sensibilidad se decide por el nombre de la columna; Scavengr no lee los datos. Hoy detecta pocas columnas con datos personales y marca algunas que no lo son (C5).
+La sensibilidad se decide por el nombre de la columna; Scavengr no lee los datos. Separa el nombre en palabras (`NumeroDocumento`, `numero_documento` y `numeroDocumento` dan lo mismo), ignora las tildes y descarta una coincidencia si el contexto dice que no es de una persona (`genero_producto`, `ips_count`). Cada categoría cita su norma; el detalle, con el texto literal y la huella de cada documento consultado, está en [Fuentes legales](../legal/fuentes.md). Es una sugerencia: no reemplaza la revisión del responsable del tratamiento. La clasificación se basa solo en el nombre de la columna y en un catálogo fijo en el código: un nombre que no está en el catálogo queda en BAJO. Las reglas configurables y el muestreo opcional de valores llegan en la Fase 1 (C5).
 
 ## `report`
 
