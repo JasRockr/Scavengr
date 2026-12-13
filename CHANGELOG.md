@@ -80,6 +80,7 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - La conexión no se abría en modo de solo lectura: con un usuario con permisos, una consulta que escribiera habría escrito. Ahora PostgreSQL (`set_session(readonly=True)`) y MySQL/MariaDB (`SET SESSION TRANSACTION READ ONLY`) rechazan cualquier escritura; si el servidor no acepta el modo, la extracción sigue y lo avisa. SQL Server no tiene sesión de solo lectura: `extract` avisa, en un recuadro de seguridad, si el usuario tiene permisos de escritura (N15).
 - `mypy scavengr` (modo estricto) termina sin errores, con o sin los drivers de base de datos instalados.
 - La clave de la caché no incluía el puerto ni el usuario: dos instancias en el mismo host, o un administrador y un usuario de solo lectura de la misma base, compartían la caché. Además se guardaba con pickle en el directorio de trabajo, las entradas vencidas no se borraban nunca y `MetadataCache.clear()` borraba cualquier archivo de la carpeta, no solo los suyos (M3).
+- Comentarios `# nosec` con texto libre en `scanners.py` y `metadata_cache.py`: bandit tomaba cada palabra como el ID de una regla y llenaba la salida de avisos.
 
 ## [0.0.4.post1] - 2025-11-20
 
