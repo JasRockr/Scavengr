@@ -1,0 +1,80 @@
+// DBML generado por Scavengr
+// Fecha: 2026-10-26T15:36:01.673923
+
+Project "Unknown" {
+  database_type: "unknown"
+  note: '''
+    # "Unknown" Base de Datos
+		* 7 Tablas
+		* 33 Campos
+    * Relaciones: 5
+    * Índices: 2
+    * Escaneado por Scavengr - 2026-10-26
+  '''
+}
+
+Table public.clientes {
+  id integer [pk]
+  nombre varchar(100)
+  apellido varchar(100)
+  email varchar(255)
+  telefono varchar(20)
+  numero_documento varchar(20)
+  "FechaNacimiento" date
+  tarjeta_credito varchar(19)
+  direccion text
+  created_at timestamp
+  saldo numeric(12,2)
+
+  indexes {
+    (email) [unique, name: 'clientes_email_key']
+  }
+}
+
+Table ventas.pedidos {
+  id bigint [pk]
+  cliente_id integer [ref: > public.clientes.id]
+  total float8
+  estado varchar(20)
+
+  indexes {
+    () [name: 'idx_ped_lower']
+  }
+}
+
+Table ventas.items {
+  pedido_id bigint [pk, ref: > ventas.pedidos.id]
+  linea integer [pk]
+  producto varchar(50)
+  cantidad integer
+}
+
+Table ventas.items_hist {
+  pedido_id bigint [ref: > ventas.items.pedido_id]
+  linea integer [ref: > ventas.items.linea]
+  nota text
+}
+
+Table rrhh.clientes {
+  codigo integer [pk]
+  salario numeric(12,2)
+  Religion varchar(30)
+  eps varchar(40)
+
+  indexes {
+    (email) [unique, name: 'clientes_email_key']
+  }
+}
+
+Table rrhh.empleados {
+  id integer [pk]
+  "numeroDocumento" varchar(20)
+  "correoElectronico" varchar(120)
+  cliente_codigo integer [ref: > public.clientes.codigo]
+}
+
+Table public.eventos_2026 {
+  id bigint
+  fecha date
+  payload jsonb
+}

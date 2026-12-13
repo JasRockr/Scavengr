@@ -1,0 +1,54 @@
+// DBML generado por Scavengr
+// Fecha: 2026-12-13T13:53:22.935387
+
+Project "Sistema de Base de Datos" {
+  database_type: "mysql"
+  note: '''
+    # "scv" Base de Datos
+		* 4 Tablas
+		* 14 Campos
+    * Relaciones: 3
+    * Índices: 3
+    * Escaneado por Scavengr - 2026-12-13
+  '''
+}
+
+Table scv.clientes {
+  id int(11) [pk, not null]
+  email varchar(255) [not null]
+  nombre varchar(100)
+  "FechaNacimiento" date
+  saldo decimal(12,2) [default: `0.00`]
+
+  indexes {
+    (email) [type: btree, unique, name: 'email']
+  }
+}
+
+Table scv.items {
+  pedido_id bigint(20) [pk, not null, ref: > scv.pedidos.id]
+  linea int(11) [pk, not null]
+  producto varchar(50)
+}
+
+Table scv.items_hist {
+  pedido_id bigint(20)
+  linea int(11)
+  nota text
+
+  indexes {
+    (pedido_id, linea) [type: btree, name: 'pedido_id']
+  }
+}
+
+Table scv.pedidos {
+  id bigint(20) [pk, not null]
+  cliente_id int(11) [not null, ref: > scv.clientes.id]
+  estado varchar(20) [default: `'nuevo'`]
+
+  indexes {
+    (cliente_id, estado) [type: btree, name: 'idx_cli_estado']
+  }
+}
+
+Ref: scv.items_hist.(pedido_id, linea) > scv.items.(pedido_id, linea)

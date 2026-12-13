@@ -1,0 +1,7 @@
+Table s.t {
+  a int
+  a int
+  indexes {
+    (zz) [name: 'ix']
+  }
+}

@@ -1,0 +1,8 @@
+// Sin esquema, `clientes` es public.clientes, que no existe: solo hay rrhh.clientes
+Table rrhh.clientes {
+  codigo int [pk]
+}
+Table rrhh.empleados {
+  id int [pk]
+  cliente_codigo int [ref: > clientes.codigo]
+}

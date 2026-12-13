@@ -91,6 +91,13 @@ def _escape_table_name(full_name: str) -> str:
     )
 
 
+def _points_to_itself(rel: Any) -> bool:
+    """True si la FK va de unas columnas a esas mismas columnas (DBML no lo admite)."""
+    columns = getattr(rel, "columns", None) or [rel.from_column]
+    ref_columns = getattr(rel, "ref_columns", None) or [rel.to_column]
+    return bool(rel.from_table == rel.to_table and columns == ref_columns)
+
+
 def _is_composite(rel: Any) -> bool:
     """True si la relación tiene más de una columna."""
     return len(getattr(rel, "columns", None) or [rel.from_column]) > 1
@@ -276,10 +283,26 @@ class DBMLFormatter:
 
         # Las FK de una columna van inline (ref: > ...); las compuestas, que DBML no
         # admite inline, van como Ref de nivel superior con sus columnas en orden
-        composite = [rel for rel in self.schema.relationships if _is_composite(rel)]
+        composite = [
+            rel
+            for rel in self.schema.relationships
+            if _is_composite(rel) and not _points_to_itself(rel)
+        ]
         for rel in composite:
             dbml_content.append(self._format_relationship(rel))
         if composite:
+            dbml_content.append("")
+
+        # Lo que la base tiene y DBML no admite va comentado, nunca se calla
+        to_itself = [rel for rel in self.schema.relationships if _points_to_itself(rel)]
+        if to_itself:
+            dbml_content.append(
+                "// FK de una columna hacia sí misma: la base las acepta, DBML no "
+                "(\"Two endpoints are the same\")"
+            )
+            for rel in to_itself:
+                name = getattr(rel, "constraint_name", None)
+                dbml_content.append(f"// {self._format_relationship(rel, name)}")
             dbml_content.append("")
 
         return "\n".join(dbml_content)
@@ -393,7 +416,11 @@ class DBMLFormatter:
         # completo (schema.tabla), nunca solo el de la tabla
         if self.schema and hasattr(self.schema, "relationships"):
             for rel in self.schema.relationships:
-                if rel.from_table == full_table_name and not _is_composite(rel):
+                if (
+                    rel.from_table == full_table_name
+                    and not _is_composite(rel)
+                    and not _points_to_itself(rel)
+                ):
                     fks[rel.from_column] = (rel.to_table, rel.to_column)
 
         return fks
@@ -420,7 +447,7 @@ class DBMLFormatter:
 
         return table_indexes
 
-    def _format_relationship(self, rel: Any) -> str:
+    def _format_relationship(self, rel: Any, name: Optional[str] = None) -> str:
         """
         Formatear relación desde entidad de dominio.
 
@@ -441,7 +468,8 @@ class DBMLFormatter:
         else:
             source = f"{from_table}.({', '.join(_escape_identifier(c) for c in columns)})"
             target = f"{to_table}.({', '.join(_escape_identifier(c) for c in ref_columns)})"
-        return f"Ref: {source} {rel_type} {target}"
+        label = f" {_escape_identifier(name)}" if name else ""
+        return f"Ref{label}: {source} {rel_type} {target}"
 
     def save_to_file(self, output_path: str) -> None:
         """

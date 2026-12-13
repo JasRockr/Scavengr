@@ -1,0 +1,78 @@
+// DBML generado por Scavengr
+// Fecha: 2026-12-13T13:53:19.878105
+
+Project "Sistema de Base de Datos" {
+  database_type: "postgresql"
+  note: '''
+    # "scv" Base de Datos
+		* 7 Tablas
+		* 33 Campos
+    * Relaciones: 4
+    * Índices: 2
+    * Escaneado por Scavengr - 2026-12-13
+  '''
+}
+
+Table public.clientes {
+  id integer [pk, not null, default: `nextval('clientes_id_seq'::regclass)`]
+  nombre varchar(100) [not null]
+  apellido varchar(100)
+  email varchar(255) [not null]
+  telefono varchar(20)
+  numero_documento varchar(20)
+  "FechaNacimiento" date
+  tarjeta_credito varchar(19)
+  direccion text
+  created_at timestamp [default: `now()`]
+  saldo numeric(12,2) [default: `0`]
+
+  indexes {
+    (email) [type: btree, unique, name: 'clientes_email_key']
+  }
+}
+
+Table public.eventos_2026 {
+  id bigint
+  fecha date
+  payload jsonb
+}
+
+Table rrhh.clientes {
+  codigo integer [pk, not null]
+  salario numeric(12,2)
+  Religion varchar(30)
+  eps varchar(40)
+}
+
+Table rrhh.empleados {
+  id integer [pk, not null]
+  "numeroDocumento" varchar(20)
+  "correoElectronico" varchar(120)
+  cliente_codigo integer [ref: > rrhh.clientes.codigo]
+}
+
+Table ventas.items {
+  pedido_id bigint [pk, not null, ref: > ventas.pedidos.id]
+  linea integer [pk, not null]
+  producto varchar(50)
+  cantidad integer
+}
+
+Table ventas.items_hist {
+  pedido_id bigint
+  linea integer
+  nota text
+}
+
+Table ventas.pedidos {
+  id bigint [pk, not null, default: `nextval('ventas.pedidos_id_seq'::regclass)`]
+  cliente_id integer [not null, ref: > public.clientes.id]
+  total float8
+  estado varchar(20) [default: `'nuevo'::character varying`]
+
+  indexes {
+    (`lower(estado::text)`) [type: btree, name: 'idx_ped_lower']
+  }
+}
+
+Ref: ventas.items_hist.(pedido_id, linea) > ventas.items.(pedido_id, linea)

@@ -1,0 +1,10 @@
+Table clientes {
+  id int [pk]
+}
+Table pedidos {
+  id int [pk]
+  cliente_id int [ref: > clientes.id]
+}
+Table public.items {
+  pedido_id int [ref: > pedidos.id]
+}

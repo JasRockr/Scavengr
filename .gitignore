@@ -28,6 +28,8 @@ node_modules/
 
 # Salidas de Scavengr: pueden contener metadatos de bases reales
 *.dbml
+# Excepto los fixtures de las pruebas (datos sintéticos del laboratorio)
+!tests/fixtures/**/*.dbml
 *.xlsx
 *.csv
 *.log

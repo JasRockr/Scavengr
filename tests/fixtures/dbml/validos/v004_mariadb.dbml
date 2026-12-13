@@ -1,0 +1,52 @@
+// DBML generado por Scavengr
+// Fecha: 2026-10-26T15:45:40.611784
+
+Project "Unknown" {
+  database_type: "unknown"
+  note: '''
+    # "Unknown" Base de Datos
+		* 4 Tablas
+		* 14 Campos
+    * Relaciones: 4
+    * Índices: 3
+    * Escaneado por Scavengr - 2026-10-26
+  '''
+}
+
+Table scv.clientes {
+  id int [pk, not null]
+  email varchar [not null]
+  nombre varchar
+  "FechaNacimiento" date
+  saldo decimal [default: `0.00`]
+
+  indexes {
+    (email) [type: btree, unique, name: 'email']
+  }
+}
+
+Table scv.items {
+  pedido_id bigint [pk, not null, ref: > scv.pedidos.id]
+  linea int [pk, not null]
+  producto varchar
+}
+
+Table scv.items_hist {
+  pedido_id bigint [ref: > scv.items.pedido_id]
+  linea int [ref: > scv.items.linea]
+  nota text
+
+  indexes {
+    (pedido_id) [type: btree, unique, name: 'pedido_id']
+  }
+}
+
+Table scv.pedidos {
+  id bigint [pk, not null]
+  cliente_id int [not null, ref: > scv.clientes.id]
+  estado varchar [default: `'nuevo'`]
+
+  indexes {
+    (id, estado) [type: btree, unique, name: 'idx_cli_estado']
+  }
+}
