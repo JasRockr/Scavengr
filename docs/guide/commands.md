@@ -100,7 +100,7 @@ Configuración cargada desde: prod.env
 Base de datos: postgresql en db.interna:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
 Aviso: La base tiene objetos que esta versión no extrae: 1 tabla particionada, 1 vista, 2 comentarios. Van listados al inicio del DBML.
-DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 2,047 bytes)
+DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 1,963 bytes)
 ```
 
 Con `--cache`, si los metadatos salen de la caché, el resumen termina en `desde la caché` y no hay conexión a la base.
@@ -113,7 +113,7 @@ Configuración cargada desde: lector.env
 Base de datos: mssql en localhost:14333
 Aviso: No se ven los valores por defecto de 2 columnas (dbo.clientes.saldo, ventas.pedidos.estado): falta el permiso VIEW DEFINITION. El DBML sale sin esos default.
 Aviso: La base tiene objetos que esta versión no extrae: 1 comentario. Van listados al inicio del DBML.
-DBML generado: esquema.dbml (6 tablas, 21 columnas, 4 relaciones, 1,500 bytes)
+DBML generado: esquema.dbml (6 tablas, 21 columnas, 4 relaciones, 1,434 bytes)
 ```
 
 También avisa si no ve ninguna tabla o si ninguna tabla tiene llave primaria visible.
@@ -146,7 +146,7 @@ Configuración cargada desde: pg.env
 Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
 Aviso: La base tiene objetos que esta versión no extrae: 1 tabla particionada, 1 vista, 2 comentarios. Van listados al inicio del DBML.
-DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 2,047 bytes)
+DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 1,963 bytes)
 ```
 
 SQL Server no permite abrir la sesión en solo lectura. Si el usuario puede escribir, `extract` termina con un aviso de seguridad en un recuadro, al final de la salida para que no se pierda:
@@ -156,7 +156,7 @@ $ scavengr extract --env-file sa.env -o esquema.dbml
 Configuración cargada desde: sa.env
 Base de datos: mssql en localhost:14333
 Aviso: La base tiene objetos que esta versión no extrae: 1 comentario. Van listados al inicio del DBML.
-DBML generado: esquema.dbml (6 tablas, 21 columnas, 4 relaciones, 1,538 bytes)
+DBML generado: esquema.dbml (6 tablas, 21 columnas, 4 relaciones, 1,472 bytes)
 +==============================================================================+
 | AVISO DE SEGURIDAD                                                           |
 |                                                                              |

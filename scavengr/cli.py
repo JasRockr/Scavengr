@@ -1248,7 +1248,7 @@ OUTPUT_FILE_PREFIX=diccionario_datos
             os.makedirs(os.path.dirname(env_path), exist_ok=True)
 
             # Escribir archivo
-            with open(env_path, "w", encoding="utf-8") as f:
+            with open(env_path, "w", encoding="utf-8", newline="\n") as f:
                 f.write(env_content)
         except Exception as e:
             return self._fail(f"No se pudo crear la configuración: {e}")

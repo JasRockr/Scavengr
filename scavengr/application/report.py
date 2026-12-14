@@ -298,7 +298,7 @@ class GenerateReport:
 
         report = {"metadatos": metadata, "analisis": stats}
 
-        with open(output_path, "w", encoding="utf-8") as f:
+        with open(output_path, "w", encoding="utf-8", newline="\n") as f:
             json.dump(report, f, indent=2, ensure_ascii=False)
 
         logger.info(f"Informe JSON generado: {output_path}")

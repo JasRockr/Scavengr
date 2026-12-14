@@ -124,7 +124,7 @@ class OutputWriter:
             ProcessingError: Si ocurre un error durante la escritura
         """
         try:
-            with open(self.output_path, "w", encoding=self.encoding) as f:
+            with open(self.output_path, "w", encoding=self.encoding, newline="\n") as f:
                 json.dump(data, f, ensure_ascii=False, indent=2)
         except Exception as e:
             raise ProcessingError("la escritura del JSON", str(e)) from e

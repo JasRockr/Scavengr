@@ -104,7 +104,20 @@ En Windows, una consola clásica en cp1252 se simula en la terminal con `PYTHONL
 - Cada arreglo de un hallazgo lleva primero una prueba que falla contra el laboratorio y después el arreglo.
 - Para fusionar en `main` tienen que pasar los checks `test`, `lint`, `security` y `docs`.
 - Si cambias el comportamiento, actualiza el README, `docs/` y el CHANGELOG en el mismo PR. La plantilla del PR trae la lista de lo que hay que revisar.
-- En el CHANGELOG, un hallazgo corregido se cita entre paréntesis: `(C2)`. Si el arreglo es parcial, `(C5 parcial)`. `tests/unit/test_docs_alineadas.py` falla si el README, `docs/guide/` o la página de inicio (`index.html`) siguen anunciando como limitación un hallazgo que el CHANGELOG da por corregido, o si el README y `index.html` no listan los mismos abiertos. En `index.html`, esa lista va en el atributo `data-hallazgos` de la tarjeta "Limitaciones conocidas".
+- En el CHANGELOG, un hallazgo corregido se cita entre paréntesis: `(C2)`. Si el arreglo es parcial, `(C5 parcial)`. `tests/unit/test_docs_alineadas.py` falla si el README, `docs/guide/` o la página de inicio (`index.html`) siguen anunciando como limitación un hallazgo que el CHANGELOG da por corregido, o si el README y `index.html` no listan los mismos abiertos. En `index.html`, esa lista va en el atributo `data-hallazgos` de la tarjeta "Estado del proyecto".
+
+## Página de inicio
+
+`index.html` es una página estática e independiente de MkDocs, sin fuentes, scripts ni imágenes de terceros: no hace peticiones fuera del sitio. Lo comprueba `tests/unit/test_pagina_inicio.py`. El cambio de tema es lo único que usa JavaScript; sin él, la página queda en el tema oscuro.
+
+Las capturas de la terminal (`assets/capturas/`) y las filas del diccionario son la salida real de Scavengr contra el laboratorio. Se regeneran con un comando, que reemplaza solo los bloques entre `<!-- captura:NOMBRE -->` y `<!-- /captura:NOMBRE -->`:
+
+```bash
+docker compose -f tests/lab/docker-compose.yml up -d --wait
+python scripts/capturas_pagina.py
+```
+
+`tests/integration/lab/test_capturas_pagina.py` falla si las capturas publicadas ya no coinciden con la salida actual: si cambias lo que muestra `extract` o el diccionario, vuelve a correr el script en el mismo PR.
 
 ## Documentación
 

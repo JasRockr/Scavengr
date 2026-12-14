@@ -1,0 +1,21 @@
+/* La identidad de la página de inicio: ámbar en el tema oscuro, grafito en el claro.
+   Sin fuentes de terceros: Material usa las del sistema (font: false en mkdocs.yml). */
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #12161B;
+  --md-primary-fg-color--light: #1A1F26;
+  --md-primary-fg-color--dark: #0B0E11;
+  --md-primary-bg-color: #E6E8EB;
+  --md-accent-fg-color: #F2A33A;
+  --md-default-bg-color: #0B0E11;
+  --md-typeset-a-color: #F2A33A;
+}
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #2F343B;
+  --md-primary-fg-color--light: #3D434B;
+  --md-primary-fg-color--dark: #1F2937;
+  --md-accent-fg-color: #2F343B;
+  --md-typeset-a-color: #2F343B;
+}
+.md-header__title, .md-typeset h1, .md-typeset h2 {
+  font-family: ui-monospace, "Cascadia Mono", "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+}

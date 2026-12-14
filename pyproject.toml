@@ -21,8 +21,12 @@ maintainers = [
 keywords = ["database", "dbml", "metadata", "documentation", "schema", "data-dictionary", "clean-architecture", "cli", "tool", "scavengr"]
 classifiers = [
   "Development Status :: 3 - Alpha",
+  "Environment :: Console",
   "Intended Audience :: Developers",
+  "Intended Audience :: Information Technology",
   "Intended Audience :: System Administrators",
+  "Natural Language :: Spanish",
+  "Topic :: Security",
   "Topic :: Database :: Database Engines/Servers",
   "Topic :: Software Development :: Documentation",
   "Topic :: System :: Systems Administration",
@@ -45,10 +49,11 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/JasRockr/Scavengr"
+Homepage = "https://scavengr.jsonrivera.dev/"
+Documentation = "https://scavengr.jsonrivera.dev/docs/"
 Repository = "https://github.com/JasRockr/Scavengr.git"
 Issues = "https://github.com/JasRockr/Scavengr/issues"
-Documentation = "https://scavengr.jsonrivera.dev/docs/"
+Changelog = "https://scavengr.jsonrivera.dev/docs/changelog/"
 
 [project.optional-dependencies]
 postgres = ["psycopg2-binary>=2.9,<3"]
