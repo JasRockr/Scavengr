@@ -65,3 +65,17 @@ def test_readme_e_index_listan_los_mismos_abiertos():
 
 def test_los_abiertos_no_estan_cerrados():
     assert not (_tarjeta_index() & _cerrados())
+
+
+def test_readme_sin_enlaces_relativos():
+    """El README es la página del paquete en PyPI, donde un enlace relativo no lleva a
+    ningún lado: los enlaces y las imágenes van con su URL completa."""
+    import re
+    from pathlib import Path
+
+    texto = (Path(__file__).resolve().parents[2] / "README.md").read_text(encoding="utf-8")
+    relativos = [
+        destino for destino in re.findall(r"\]\(([^)\s]+)\)", texto)
+        if not re.match(r"(https?://|mailto:|#)", destino)
+    ]
+    assert relativos == []

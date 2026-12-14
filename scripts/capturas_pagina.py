@@ -7,6 +7,14 @@ Las capturas son la salida real de la CLI, nunca inventada:
 - assets/capturas/seguridad.svg: ``scavengr extract`` contra SQL Server con ``sa``, que
   termina con el aviso de seguridad.
 - La tabla del diccionario de index.html: filas reales de ``scavengr dictionary``.
+- assets/capturas/bienvenida.svg: la bienvenida del primer uso, seguida de ``scavengr
+  validate`` (para el README y la documentación, a 80 columnas). El título lleva la
+  versión de la release que se prepara (``0.0.5``), no la de desarrollo de cada commit.
+
+Con ``--instalador`` (necesita Docker) escribe además assets/capturas/instalador.svg: el
+modo de prueba de ``install/install.sh`` en un contenedor fijado por digest, con un
+usuario sin privilegios y pipx en una versión fija, para que la captura no cambie de un
+equipo a otro.
 
 En index.html, cada bloque generado va entre ``<!-- captura:NOMBRE -->`` y
 ``<!-- /captura:NOMBRE -->``; el script reemplaza solo eso.
@@ -35,6 +43,13 @@ from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
 ANCHO = 64  # columnas de la terminal capturada: legible en la columna de la página
+ANCHO_README = 80  # las del README y la documentación tienen más espacio
+
+# El contenedor del instalador: imagen y pipx fijos, para que la captura sea reproducible
+IMAGEN_INSTALADOR = "python@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e"
+PIPX_INSTALADOR = "1.21.3"
+ORDEN_INSTALADOR = ("sh install.sh --dry-run --engines postgres,mssql "
+                    "--from git+https://github.com/JasRockr/Scavengr")
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 # Credenciales públicas del laboratorio (las de tests/lab/docker-compose.yml)
@@ -60,8 +75,11 @@ def _plantilla_svg() -> str:
     from rich._export_format import CONSOLE_SVG_FORMAT
 
     sin_fuentes = re.sub(r"@font-face \{\{.*?\}\}\s*", "", CONSOLE_SVG_FORMAT, flags=re.S)
-    # Sin la ventana de rich (puntos y título): la página ya dibuja la suya
-    sin_fuentes = sin_fuentes.replace("{chrome}", "")
+    # Sin la ventana de rich (puntos y título): la página ya dibuja la suya. Sí con el
+    # fondo del terminal, para que se lea igual en el README (GitHub y PyPI en tema claro)
+    sin_fuentes = sin_fuentes.replace(
+        "{chrome}", '<rect fill="#12161B" x="0" y="0" width="{width}" height="{height}" rx="8"/>'
+    )
     return sin_fuentes.replace(
         "font-family: Fira Code, monospace;",
         'font-family: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, '
@@ -91,13 +109,21 @@ class _Terminal(io.TextIOWrapper):
 
 
 @contextlib.contextmanager
-def _entorno(carpeta: Path) -> Iterator[None]:
-    """Entorno limpio: sin variables DB_* ni .env ajenos, y la carpeta de trabajo propia."""
+def _entorno(carpeta: Path, ancho: int = ANCHO, bienvenida: bool = False) -> Iterator[None]:
+    """Entorno limpio: sin variables DB_* ni .env ajenos, y la carpeta de trabajo propia.
+
+    Sin ``bienvenida``, la del primer uso no sale; con ella, sale (carpeta de
+    configuración vacía).
+    """
     antes, cwd = dict(os.environ), os.getcwd()
     for clave in [k for k in os.environ if k.startswith("DB_") or k in ("NO_COLOR", "FORCE_COLOR")]:
         del os.environ[clave]
-    os.environ.update(HOME=str(carpeta), USERPROFILE=str(carpeta), COLUMNS=str(ANCHO),
-                      COLORTERM="truecolor", SCAVENGR_CACHE_DIR=str(carpeta / "cache"))
+    os.environ.update(HOME=str(carpeta), USERPROFILE=str(carpeta), COLUMNS=str(ancho),
+                      COLORTERM="truecolor", SCAVENGR_CACHE_DIR=str(carpeta / "cache"),
+                      SCAVENGR_NO_WELCOME="1", SCAVENGR_CONFIG_DIR=str(carpeta / "config"))
+    if bienvenida:
+        del os.environ["SCAVENGR_NO_WELCOME"]
+        os.environ["SCAVENGR_CONFIG_DIR"] = str(carpeta / "config-primer-uso")
     os.chdir(carpeta)
     try:
         yield
@@ -107,7 +133,7 @@ def _entorno(carpeta: Path) -> Iterator[None]:
         os.environ.update(antes)
 
 
-def _ejecutar(argv: List[str], carpeta: Path) -> str:
+def _ejecutar(argv: List[str], carpeta: Path, ancho: int = ANCHO, bienvenida: bool = False) -> str:
     """Ejecuta la CLI como en una terminal interactiva y devuelve su salida con color.
 
     stdout y stderr van al mismo stream, así queda el orden real. El indicador de
@@ -125,12 +151,16 @@ def _ejecutar(argv: List[str], carpeta: Path) -> str:
     def sin_progreso(self, message):  # noqa: ARG001 - misma firma que Console.status
         yield lambda _paso: None
 
+    # La versión de la release que se prepara: 0.0.5.dev104+g… cambiaría en cada commit
+    release = re.match(r"\d+(?:\.\d+)*", cli.__version__).group(0)
+
     salida, errores = sys.stdout, sys.stderr
     sys.stdout = sys.stderr = terminal
     try:
         # Una terminal moderna (como Windows Terminal o la de Linux y macOS): así la
         # captura es la misma en cualquier sistema donde se genere
-        with _entorno(carpeta), mock.patch.object(cli, "_interactive", lambda stream: True), \
+        with _entorno(carpeta, ancho, bienvenida), mock.patch.object(cli, "__version__", release), \
+                mock.patch.object(cli, "_interactive", lambda stream: True), \
                 mock.patch.object(cli.Console, "status", sin_progreso), \
                 mock.patch("rich.console.detect_legacy_windows", return_value=False), \
                 mock.patch.object(RichConsole, "_detect_color_system", return_value=ColorSystem.TRUECOLOR):
@@ -142,12 +172,12 @@ def _ejecutar(argv: List[str], carpeta: Path) -> str:
     return crudo.getvalue().decode("utf-8")
 
 
-def _svg(comando: str, salida: str, titulo: str) -> Tuple[str, str]:
+def _svg(comando: str, salida: str, titulo: str, ancho: int = ANCHO) -> Tuple[str, str]:
     """La captura en SVG y su transcripción en texto plano (para el atributo alt)."""
     from rich.console import Console
     from rich.text import Text
 
-    consola = Console(record=True, width=ANCHO, file=io.StringIO(), force_terminal=True,
+    consola = Console(record=True, width=ancho, file=io.StringIO(), force_terminal=True,
                       color_system="truecolor")
     consola.print(Text.assemble(("$ ", "bold #F2A33A"), (comando, "bold")))
     consola.print(Text.from_ansi(salida.rstrip("\n")))
@@ -194,6 +224,28 @@ def _driver_odbc() -> str:
     return drivers[-1]
 
 
+def _instalador() -> str:
+    """El modo de prueba de install.sh en un contenedor Linux, como en una terminal."""
+    import subprocess  # nosec B404 - solo docker, con argumentos fijos
+
+    guion = (
+        f"pip install -q --root-user-action=ignore pipx=={PIPX_INSTALADOR} >/dev/null 2>&1 && "
+        "useradd -m ana && cp /instalador/install.sh /home/ana/ && "
+        # script da una terminal (pty): el instalador usa sus colores
+        f"su ana -c 'cd ~ && stty cols {ANCHO_README} 2>/dev/null; "
+        f"script -qec \"{ORDEN_INSTALADOR}\" /dev/null'"
+    )
+    r = subprocess.run(  # nosec B603 B607
+        ["docker", "run", "--rm", "-v", f"{REPO / 'install'}:/instalador:ro",
+         IMAGEN_INSTALADOR, "sh", "-c", guion],
+        capture_output=True, timeout=600,
+    )
+    salida = r.stdout.decode("utf-8").replace("\r\n", "\n")
+    if r.returncode != 0:
+        raise SystemExit(f"El instalador terminó con código {r.returncode}:\n{salida}{r.stderr.decode()}")
+    return salida
+
+
 def _reemplazar(texto: str, nombre: str, contenido: str) -> str:
     patron = re.compile(rf"(<!-- captura:{nombre} -->)(.*?)(<!-- /captura:{nombre} -->)", re.S)
     if not patron.search(texto):
@@ -204,7 +256,10 @@ def _reemplazar(texto: str, nombre: str, contenido: str) -> str:
 def main(argv: List[str] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--raiz", type=Path, default=REPO, help="Copia del repositorio donde escribir")
-    raiz = parser.parse_args(argv).raiz
+    parser.add_argument("--instalador", action="store_true",
+                        help="También la captura del instalador (necesita Docker)")
+    opciones = parser.parse_args(argv)
+    raiz = opciones.raiz
 
     with tempfile.TemporaryDirectory() as tmp:
         carpeta = Path(tmp)
@@ -218,12 +273,24 @@ def main(argv: List[str] = None) -> int:
         seguridad_svg, seguridad_txt = _svg(comando, _ejecutar(comando.split()[1:], carpeta), "scavengr extract")
 
         _ejecutar(["dictionary", "-i", "esquema.dbml", "-o", "diccionario.json"], carpeta)
+
+        comando = "scavengr validate -i esquema.dbml"
+        bienvenida_svg, _ = _svg(
+            comando,
+            _ejecutar(comando.split()[1:], carpeta, ANCHO_README, bienvenida=True),
+            "scavengr: primer uso",
+            ANCHO_README,
+        )
         entradas = json.loads((carpeta / "diccionario.json").read_text(encoding="utf-8"))
 
     capturas = raiz / "assets" / "capturas"
     capturas.mkdir(parents=True, exist_ok=True)
     (capturas / "extract.svg").write_text(extract_svg, encoding="utf-8", newline="\n")
     (capturas / "seguridad.svg").write_text(seguridad_svg, encoding="utf-8", newline="\n")
+    (capturas / "bienvenida.svg").write_text(bienvenida_svg, encoding="utf-8", newline="\n")
+    if opciones.instalador:
+        instalador_svg, _ = _svg(ORDEN_INSTALADOR, _instalador(), "instalador", ANCHO_README)
+        (capturas / "instalador.svg").write_text(instalador_svg, encoding="utf-8", newline="\n")
 
     indice = raiz / "index.html"
     texto = indice.read_text(encoding="utf-8")

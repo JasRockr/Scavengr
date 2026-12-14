@@ -56,7 +56,7 @@ En una consola de Windows que no usa UTF-8, los caracteres que la consola no pue
 
 ## `init`
 
-Crea el archivo `.env` con la plantilla de configuración. Si ya existe, pregunta antes de sobrescribirlo.
+Crea el archivo `.env` con la plantilla de configuración, la misma que [`.env.example`](https://github.com/JasRockr/Scavengr/blob/main/.env.example): cada variable con lo que hace, las opcionales comentadas con su valor por defecto y, aparte, las variables de la consola que no van en un `.env`. Si ya existe, pregunta antes de sobrescribirlo.
 
 | Opción | Qué hace |
 | --- | --- |
@@ -379,7 +379,7 @@ scavengr info
 | `Paquete` | De qué carpeta se carga Scavengr (en otra carpeta que la del entorno: código fuente o instalación editable) |
 | `Dependencias` | `completas`, o cuáles faltan y cómo reinstalarlas |
 | `Comando scavengr` | Qué ejecuta el comando `scavengr` de tu `PATH`, y si es otra instalación |
-| `PostgreSQL`, `MySQL/MariaDB`, `SQL Server` | El driver instalado y su versión, o el `pip install` que lo instala (por ejemplo, `pip install "scavengr[postgres]"`). En SQL Server, además, los drivers ODBC disponibles |
+| `PostgreSQL`, `MySQL/MariaDB`, `SQL Server` | El driver instalado y su versión, o la orden que lo instala: `pip install "scavengr[postgres]"`, o, si Scavengr se instaló con pipx o uv, la de ese gestor con los extras que ya tienes (`pipx install --force "scavengr[postgres,mysql]"`). Si el paquete está pero no carga porque le falta una biblioteca del sistema (pyodbc sin unixODBC en Linux), dice `instalado, pero no carga` con el motivo, no `no instalado`. En SQL Server, además, los drivers ODBC disponibles |
 | `Configuración` | Qué archivos `.env` se cargarían, en orden. Nunca muestra su contenido |
 | `Caché` | Carpeta de la caché (ver [`cache`](#cache)) |
 | `Documentación`, `Fuentes legales`, `Repositorio` | Enlaces |

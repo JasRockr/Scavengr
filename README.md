@@ -4,7 +4,7 @@
 [![PyPI](https://img.shields.io/pypi/v/scavengr.svg)](https://pypi.org/project/scavengr/)
 [![Documentación](https://img.shields.io/badge/docs-scavengr.jsonrivera.dev-F2A33A.svg)](https://scavengr.jsonrivera.dev/docs/)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)
-[![Licencia](https://img.shields.io/github/license/JasRockr/Scavengr.svg)](LICENSE)
+[![Licencia](https://img.shields.io/github/license/JasRockr/Scavengr.svg)](https://github.com/JasRockr/Scavengr/blob/main/LICENSE)
 
 > _"Descubre lo que tus bases esconden."_
 
@@ -22,29 +22,55 @@ Con un usuario que puede escribir en SQL Server, que no tiene modo de solo lectu
 
 ![Salida de scavengr extract contra SQL Server con el usuario sa: termina con un aviso de seguridad porque el usuario puede escribir en la base](https://scavengr.jsonrivera.dev/assets/capturas/seguridad.svg)
 
-Son salidas reales de la CLI, que `scripts/capturas_pagina.py` regenera contra el laboratorio. Al redirigir la salida (o con `NO_COLOR`), la CLI escribe lo mismo en texto plano, una línea por mensaje.
+Son salidas reales de la CLI, que `scripts/capturas_pagina.py` regenera contra el laboratorio, como las del instalador y la bienvenida más abajo. Al redirigir la salida (o con `NO_COLOR`), la CLI escribe lo mismo en texto plano, una línea por mensaje.
 
 ## Estado del proyecto
 
-Scavengr está en alfa. En octubre de 2026 hice una [auditoría técnica](docs/auditoria-tecnica/README.md) con un laboratorio de bases reales y encontré fallos que dan resultados incorrectos sin avisar. Los estoy corrigiendo en la versión 0.0.5. Hasta entonces, ten en cuenta estas limitaciones:
+Scavengr está en alfa. En octubre de 2026 hice una [auditoría técnica](https://github.com/JasRockr/Scavengr/blob/main/docs/auditoria-tecnica/README.md) con un laboratorio de bases reales y encontré fallos que dan resultados incorrectos sin avisar. Los estoy corrigiendo en la versión 0.0.5. Hasta entonces, ten en cuenta estas limitaciones:
 
 - **Clasificación de sensibilidad:** se basa solo en el nombre de la columna y en un catálogo fijo en el código: un nombre que no está en el catálogo queda en BAJO. Las reglas configurables y el muestreo opcional de valores llegan en la Fase 1 (C5). Las citas legales de cada categoría y sus fuentes están en [Fuentes legales](https://scavengr.jsonrivera.dev/docs/legal/fuentes/).
 
 ## Instalación
 
-Necesitas Python 3.11 o superior.
+Necesitas Python 3.11 o superior. El instalador revisa el equipo, te pregunta qué motores vas a usar, te muestra un plan y solo después instala, aislado con [uv](https://docs.astral.sh/uv/) o [pipx](https://pipx.pypa.io/). No pide permisos de administrador ni envía datos.
 
 ```bash
-pip install scavengr                 # sin drivers de base de datos
-pip install "scavengr[postgres]"     # PostgreSQL (psycopg2-binary)
-pip install "scavengr[mysql]"        # MySQL/MariaDB (mysql-connector-python)
-pip install "scavengr[mssql]"        # SQL Server (pyodbc)
-pip install "scavengr[all-db]"       # los tres
+# Linux y macOS
+curl -fsSL https://scavengr.jsonrivera.dev/install.sh | sh
 ```
 
-La versión publicada en PyPI (0.0.4.post1) todavía declara Python 3.8+. La rama `main` ya exige 3.11, porque la 3.10 dejó de recibir parches de seguridad el 1 de octubre de 2026.
+```powershell
+# Windows (PowerShell)
+irm https://scavengr.jsonrivera.dev/install.ps1 | iex
+```
 
-Para SQL Server también necesitas un [driver ODBC de Microsoft](https://learn.microsoft.com/es-es/sql/connect/odbc/download-odbc-driver-for-sql-server) instalado en el sistema.
+![El instalador en modo de prueba: revisa el equipo (Python 3.14 y pipx), muestra el plan (instalar Scavengr con pipx con los drivers de PostgreSQL y SQL Server, agregar la carpeta del comando al PATH y mostrar scavengr info) y termina sin cambiar nada](https://scavengr.jsonrivera.dev/assets/capturas/instalador.svg)
+
+El instalador solo instala la 0.0.5 o una posterior: mientras PyPI tenga la 0.0.4.post1, se detiene sin cambiar nada y explica cómo instalar desde el código (`--from git+https://github.com/JasRockr/Scavengr`). Sus opciones (`--dry-run`, `--engines`, `--yes`…), cómo revisarlo antes de ejecutarlo y su huella SHA-256 están en [Instalación](https://scavengr.jsonrivera.dev/docs/guide/installation/). También desinstala, sin dejar restos y sin tocar tus `.env`: `--uninstall` (`-Uninstall` en Windows); ver [Desinstalar](https://scavengr.jsonrivera.dev/docs/guide/installation/#desinstalar).
+
+Las alternativas, de más a menos cercana al instalador:
+
+```bash
+# pipx o uv: el mismo resultado aislado, sin ejecutar un script descargado
+pipx install "scavengr[postgres]"          # o: uv tool install "scavengr[postgres]"
+
+# pip en un entorno virtual: para usar Scavengr como librería
+pip install "scavengr[postgres]"           # mysql, mssql o all-db para otros motores
+
+# desde el código, para contribuir o probar main
+git clone https://github.com/JasRockr/Scavengr.git && cd Scavengr
+pip install -e ".[dev,postgres,mysql,mssql]"
+```
+
+Sin extra, Scavengr no trae drivers: `postgres` (psycopg2-binary), `mysql` (mysql-connector-python), `mssql` (pyodbc) o `all-db`. PyPI tiene todavía la 0.0.4.post1, anterior a las correcciones de la auditoría y que declara Python 3.8+; hasta que se publique la 0.0.5, con pipx o uv usa `"scavengr[postgres] @ git+https://github.com/JasRockr/Scavengr"`.
+
+Para SQL Server también necesitas un [driver ODBC de Microsoft](https://learn.microsoft.com/es-es/sql/connect/odbc/download-odbc-driver-for-sql-server) instalado en el sistema; el instalador lo revisa.
+
+### El primer uso
+
+La primera vez que usas Scavengr en una terminal, antes del comando sale una bienvenida con los pasos para empezar y qué hace con la base. Sale una sola vez, nunca sin terminal (scripts, CI), y `SCAVENGR_NO_WELCOME=1` la omite:
+
+![La bienvenida del primer uso: el nombre de Scavengr, los pasos init, extract e info, qué lee de la base y los drivers instalados; después, la salida normal de scavengr validate](https://scavengr.jsonrivera.dev/assets/capturas/bienvenida.svg)
 
 ## Configuración
 
@@ -55,7 +81,7 @@ scavengr init            # crea .env en el directorio actual
 scavengr init --global   # crea ~/.scavengr.env
 ```
 
-También puedes copiar [`.env.example`](.env.example).
+`init` escribe la misma plantilla que [`.env.example`](https://github.com/JasRockr/Scavengr/blob/main/.env.example): cada variable con lo que hace y su valor por defecto, las opcionales comentadas.
 
 | Variable | Obligatoria | Para qué sirve |
 | --- | --- | --- |
@@ -68,10 +94,10 @@ También puedes copiar [`.env.example`](.env.example).
 | `DB_DRIVER` | No | Driver ODBC de SQL Server (`SQL Server` por defecto) |
 | `DB_ENCRYPT` | No | Cifrado en SQL Server: `yes`, `no` o `strict`. Sin definir, decide el driver |
 | `DB_TRUST_SERVER_CERTIFICATE` | No | En SQL Server, `yes` acepta un certificado autofirmado. Sin definir, decide el driver |
-| `SOURCE_SYSTEM_NAME` | No | Nombre del sistema que aparece en el diccionario |
-| `SOURCE_SYSTEM_VERSION` | No | Versión del sistema |
-| `SOURCE_ENVIRONMENT` | No | Entorno (`production` por defecto) |
+| `SOURCE_SYSTEM_NAME` | No | Nombre del sistema: el `Project` del DBML y el sistema origen del diccionario |
 | `OUTPUT_FILE_PREFIX` | No | Prefijo del archivo que genera `extract` sin `-o` (`diccionario_datos` por defecto) |
+
+Las variables de la consola (`SCAVENGR_CACHE_DIR`, `SCAVENGR_NO_WELCOME`, `NO_COLOR`…) no van en un `.env`: escritas ahí no tienen efecto. Van en tu perfil o antes del comando; están en [Configuración](https://scavengr.jsonrivera.dev/docs/guide/configuration/#variables-de-la-consola-no-van-en-un-env).
 
 Con `--env-file` se lee solo ese archivo; las variables del proceso completan lo que no defina. Sin `--env-file`, cada variable sale del primer nivel que la tenga: variables del proceso, `.env.local`, `.env` (los dos del directorio actual) y `~/.scavengr.env`. `extract` muestra qué archivos cargó.
 
@@ -170,9 +196,9 @@ pre-commit install
 | `bandit -r scavengr -ll` | Problemas de seguridad de severidad media o alta. Bloquea en CI |
 | `mypy scavengr` | Tipos. Informativo hasta la Fase 1 |
 | `mkdocs build --strict` | Arma la documentación y falla ante cualquier aviso. Requiere el extra `docs` |
-| `python scripts/capturas_pagina.py` | Regenera las capturas de la página de inicio (`index.html`, `assets/capturas/`) contra el laboratorio |
+| `python scripts/capturas_pagina.py --instalador` | Regenera las capturas (`index.html`, `assets/capturas/`) contra el laboratorio; `--instalador` necesita Docker |
 
-El CI (`.github/workflows/ci.yml`) corre las pruebas rápidas en Python 3.11 a 3.14 sobre Ubuntu y en 3.14 sobre Windows y macOS, y las del laboratorio en 3.11 y 3.14. Otro workflow (`docs.yml`) arma la documentación en cada PR y publica el sitio al fusionar en `main`: la página de inicio (`index.html` con sus capturas en `assets/`) en la raíz y la documentación en `/docs/`. Cómo verlo en local está en [DEPLOYMENT.md](DEPLOYMENT.md). Los checks `test`, `lint`, `security` y `docs` son obligatorios para fusionar en `main`.
+El CI (`.github/workflows/ci.yml`) corre las pruebas rápidas en Python 3.11 a 3.14 sobre Ubuntu y en 3.14 sobre Windows y macOS, y las del laboratorio en 3.11 y 3.14. Otro workflow (`docs.yml`) arma la documentación en cada PR y publica el sitio al fusionar en `main`: la página de inicio (`index.html` con sus capturas en `assets/`) en la raíz y la documentación en `/docs/`. Cómo verlo en local está en [DEPLOYMENT.md](https://github.com/JasRockr/Scavengr/blob/main/DEPLOYMENT.md). Los checks `test`, `lint`, `security` y `docs` son obligatorios para fusionar en `main`.
 
 La estructura sigue capas:
 
@@ -186,14 +212,14 @@ scavengr/
 └── cli.py            # línea de comandos
 ```
 
-Para contribuir, mira [docs/contributing.md](docs/contributing.md).
+Para contribuir, mira [docs/contributing.md](https://github.com/JasRockr/Scavengr/blob/main/docs/contributing.md).
 
 ## Roadmap
 
-La [auditoría técnica](docs/auditoria-tecnica/README.md#roadmap-por-fases) describe las fases hasta la v1.0: primero estabilizar (0.0.5), luego un modelo de datos propio con SQLAlchemy y pydbml, después la librería y las integraciones con dbt y BigQuery, y al final REST y MCP.
+La [auditoría técnica](https://github.com/JasRockr/Scavengr/blob/main/docs/auditoria-tecnica/README.md#roadmap-por-fases) describe las fases hasta la v1.0: primero estabilizar (0.0.5), luego un modelo de datos propio con SQLAlchemy y pydbml, después la librería y las integraciones con dbt y BigQuery, y al final REST y MCP.
 
 ## Licencia y contacto
 
-MIT. Ver [LICENSE](LICENSE).
+MIT. Ver [LICENSE](https://github.com/JasRockr/Scavengr/blob/main/LICENSE).
 
 Json Rivera ([@JasRockr](https://github.com/JasRockr)) · [jsonrivera@proton.me](mailto:jsonrivera@proton.me) · [Issues](https://github.com/JasRockr/Scavengr/issues)

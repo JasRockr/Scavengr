@@ -83,6 +83,7 @@ class TestExtractCommand:
                 "scavengr.config.env_config.EnvConfigManager"
             ) as MockEnvConfig:
                 mock_env_manager = MockEnvConfig.return_value
+                mock_env_manager.retired_warnings.return_value = []
                 mock_env_manager.validate_config.return_value = {
                     "valid": True,
                     "issues": [],
@@ -123,6 +124,7 @@ class TestExtractCommand:
 
         with mock.patch("scavengr.config.env_config.EnvConfigManager") as MockEnvConfig:
             mock_env_manager = MockEnvConfig.return_value
+            mock_env_manager.retired_warnings.return_value = []
             mock_env_manager.validate_config.return_value = {
                 "valid": True,
                 "issues": [],
@@ -152,6 +154,7 @@ class TestExtractCommand:
 
         with mock.patch("scavengr.config.env_config.EnvConfigManager") as MockEnvConfig:
             mock_env_manager = MockEnvConfig.return_value
+            mock_env_manager.retired_warnings.return_value = []
             mock_env_manager.validate_config.return_value = {
                 "valid": False,
                 "issues": ["DB_HOST no configurado", "DB_TYPE inválido"],
@@ -173,6 +176,7 @@ class TestExtractCommand:
 
         with mock.patch("scavengr.config.env_config.EnvConfigManager") as MockEnvConfig:
             mock_env_manager = MockEnvConfig.return_value
+            mock_env_manager.retired_warnings.return_value = []
             mock_env_manager.validate_config.return_value = {
                 "valid": True,
                 "issues": [],
@@ -201,6 +205,7 @@ class TestExtractCommand:
 
         with mock.patch("scavengr.config.env_config.EnvConfigManager") as MockEnvConfig:
             mock_env_manager = MockEnvConfig.return_value
+            mock_env_manager.retired_warnings.return_value = []
             mock_env_manager.validate_config.return_value = {
                 "valid": True,
                 "issues": [],
@@ -232,6 +237,7 @@ class TestExtractCommand:
 
         with mock.patch("scavengr.config.env_config.EnvConfigManager") as MockEnvConfig:
             mock_env_manager = MockEnvConfig.return_value
+            mock_env_manager.retired_warnings.return_value = []
             mock_env_manager.validate_config.return_value = {
                 "valid": True,
                 "issues": [],
@@ -275,6 +281,7 @@ class TestExtractCommand:
 
         with mock.patch("scavengr.config.env_config.EnvConfigManager") as MockEnvConfig:
             mock_env_manager = MockEnvConfig.return_value
+            mock_env_manager.retired_warnings.return_value = []
             mock_env_manager.validate_config.return_value = {
                 "valid": True,
                 "issues": [],

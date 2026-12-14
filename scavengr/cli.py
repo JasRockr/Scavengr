@@ -474,6 +474,28 @@ class Console:
         """Error (stderr, en rojo)."""
         self.errors([message])
 
+    def welcome(self, banner: str, title: str, lines: Sequence[str]) -> None:
+        """La bienvenida del primer uso (stderr): el nombre y un panel con ``lines``."""
+        if not self.rich_err:
+            for line in [title, *lines]:
+                self._write(sys.stderr, line, "", False)
+            return
+        from rich.panel import Panel
+        from rich.text import Text
+
+        console = self._rich(True)
+        console.print(Text(banner, style="acento"), end="")
+        console.print(
+            Panel(
+                Text("\n".join(lines)),
+                title=Text(title, style="bold"),
+                title_align="left",
+                border_style="acento",
+                box=self._box(True),
+                expand=False,
+            )
+        )
+
 
 class _ConsoleLogHandler(logging.Handler):
     """Lleva los avisos y errores de la librería a la consola, con el mismo formato."""
@@ -580,11 +602,21 @@ def _driver(module: str, package: str, extra: str) -> str:
 
     try:
         loaded = importlib.import_module(module)
+    except ModuleNotFoundError as e:
+        if e.name in (module, module.split(".")[0]):
+            return f"no instalado ({_add_driver_hint(extra)})"
+        return f"instalado, pero no carga: falta el módulo {e.name}"
     except ImportError as e:
-        if getattr(e, "name", None) in (None, module, module.split(".")[0]):
-            return f'no instalado (pip install "scavengr[{extra}]")'
-        # El paquete está, pero le falta una librería del sistema (libodbc en Linux)
-        return f"instalado, pero no carga: {e}"
+        # El paquete está, pero no carga: le falta una biblioteca del sistema. Python
+        # da aquí name=<el módulo> igual que si faltara, así que solo el tipo lo distingue
+        # En una línea: en macOS el error de dlopen trae varias, e info da una por dato
+        detail = f"instalado, pero no carga: {' '.join(str(e).split())}"
+        if "odbc" in str(e).lower():
+            detail += (
+                " (instala unixODBC y el driver ODBC de Microsoft: "
+                "https://learn.microsoft.com/sql/connect/odbc/download-odbc-driver-for-sql-server)"
+            )
+        return detail
     version = getattr(loaded, "__version__", None) or getattr(loaded, "version", "")
     return f"{package} {str(version).split()[0]}".strip()
 
@@ -793,6 +825,130 @@ def _environment_info() -> Tuple[List[Tuple[str, str]], List[str]]:
     ], warnings
 
 
+def default_config_dir() -> Path:
+    """Carpeta de configuración del usuario para la CLI.
+
+    ``SCAVENGR_CONFIG_DIR`` si está definida; si no, la del sistema: ``%APPDATA%\\Scavengr``
+    en Windows, ``~/Library/Application Support/Scavengr`` en macOS y
+    ``$XDG_CONFIG_HOME/scavengr`` (o ``~/.config/scavengr``) en Linux. Hoy solo guarda
+    la marca de la bienvenida.
+
+    Returns:
+        Path: La carpeta (no se crea aquí).
+    """
+    configured = os.environ.get("SCAVENGR_CONFIG_DIR")
+    if configured:
+        return Path(configured)
+    if sys.platform == "win32":
+        base = os.environ.get("APPDATA")
+        return (Path(base) if base else Path.home() / "AppData" / "Roaming") / "Scavengr"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "Scavengr"
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    return (Path(xdg) if xdg else Path.home() / ".config") / "scavengr"
+
+
+# Drivers de cada motor: (módulo que se importa, nombre del motor, extra que lo instala)
+_ENGINES = [
+    ("psycopg2", "PostgreSQL", "postgres"),
+    ("mysql.connector", "MySQL/MariaDB", "mysql"),
+    ("pyodbc", "SQL Server", "mssql"),
+]
+
+
+def _installed_engines() -> List[str]:
+    """Los motores con su driver instalado (sin importarlos)."""
+    import importlib.util
+
+    found = []
+    for module, name, _extra in _ENGINES:
+        try:
+            installed = importlib.util.find_spec(module) is not None
+        except (ImportError, ValueError):
+            installed = False
+        if installed:
+            found.append(name)
+    return found
+
+
+def _add_driver_hint(extra: str) -> str:
+    """La orden para agregar el driver de ``extra`` a esta instalación.
+
+    pipx y uv instalan Scavengr en un entorno propio, donde ``pip install`` no llega:
+    se reinstala con su gestor, repitiendo los extras que ya están para no quitarlos.
+    """
+    parts = [part.lower() for part in Path(sys.prefix).parts]
+    if "pipx" in parts:
+        manager = "pipx install --force"
+    elif "uv" in parts and "tools" in parts:
+        manager = "uv tool install --force"
+    else:
+        return f'pip install "scavengr[{extra}]"'
+    installed = set(_installed_engines())
+    extras = [e for _module, name, e in _ENGINES if name in installed or e == extra]
+    return f'{manager} "scavengr[{",".join(extras)}]"'
+
+
+def _welcome_disabled() -> bool:
+    """True si ``SCAVENGR_NO_WELCOME`` pide omitir la bienvenida."""
+    value = os.environ.get("SCAVENGR_NO_WELCOME", "").strip().lower()
+    return value not in ("", "0", "false", "no")
+
+
+def _welcome(console: Console) -> None:
+    """La bienvenida del primer uso, solo en una terminal interactiva.
+
+    Se recuerda con la marca ``welcome`` en `default_config_dir`, que guarda solo la
+    versión y la fecha. Si no se puede guardar, la bienvenida lo dice.
+    """
+    if _welcome_disabled() or not (console.rich_out and console.rich_err):
+        return
+    marker = default_config_dir() / "welcome"
+    if marker.exists():
+        return
+    from datetime import date
+
+    unsaved = ""
+    try:
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        with open(marker, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(f"version: {__version__}\nfecha: {date.today().isoformat()}\n")
+    except OSError as e:
+        unsaved = f"No se pudo guardar que ya la viste ({e}), así que saldrá otra vez."
+
+    engines = _installed_engines()
+    lines = [
+        "Para empezar:",
+        "  1. scavengr init                      crea un .env de ejemplo",
+        "  2. scavengr extract -o esquema.dbml   lee la base y escribe el DBML",
+        "  3. scavengr info                      revisa la instalación y los drivers",
+        "",
+        "Solo lee la estructura de la base (tablas, columnas, llaves e índices), nunca el "
+        "contenido de las tablas, y abre la sesión en solo lectura cuando el motor lo "
+        "permite.",
+        f"Drivers instalados: {', '.join(engines)}"
+        if engines
+        else "No hay ningún driver de base de datos instalado: 'scavengr info' dice cómo "
+        "instalar el de tu motor.",
+        f"Documentación: {_DOCS_URL}",
+        "",
+        unsaved or "Este mensaje sale solo la primera vez.",
+        "Para no verlo nunca: SCAVENGR_NO_WELCOME=1.",
+    ]
+    console.welcome(_BANNER, f"Scavengr {__version__} - {_TAGLINE}", lines)
+
+
+def _generation_config(env_manager: Any) -> Dict[str, Any]:
+    """``get_generation_config()`` sin su DeprecationWarning: la CLI ya lo avisa en la
+    consola con ``retired_warnings()``."""
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        config: Dict[str, Any] = env_manager.get_generation_config()
+    return config
+
+
 def _legacy_cache() -> Optional[Any]:
     """La caché de versiones anteriores (``.scavengr_cache/`` en el directorio actual)."""
     from scavengr.infrastructure.cache import MetadataCache
@@ -853,10 +1009,10 @@ class ScavengrCLI:
                     )
                 return False
 
-            self.console.warnings(validation["warnings"])
+            self.console.warnings(validation["warnings"] + env_manager.retired_warnings())
 
             db_config: Dict[str, Any] = env_manager.get_db_config()
-            generation_config: Dict[str, Any] = env_manager.get_generation_config()
+            generation_config: Dict[str, Any] = _generation_config(env_manager)
         except ConfigError as e:
             return self._fail(str(e))
 
@@ -1046,7 +1202,8 @@ class ScavengrCLI:
             env_manager: EnvConfigManager = EnvConfigManager(
                 getattr(args, "env_file", None)
             )
-            generation_config: Dict[str, Any] = env_manager.get_generation_config()
+            self.console.warnings(env_manager.retired_warnings())
+            generation_config: Dict[str, Any] = _generation_config(env_manager)
 
             from scavengr.application import DictionaryResult, GenerateDictionary
 
@@ -1216,33 +1373,10 @@ class ScavengrCLI:
                     self.console.info("Inicialización cancelada; el archivo no cambió.")
                     return True
 
-            # Contenido del archivo .env de ejemplo
-            env_content: str = """
-# ====================================================================
-# SCAVENGR - CONFIGURACIÓN DE VARIABLES DE ENTORNO
-# ====================================================================
+            # La misma plantilla que .env.example
+            from scavengr.config.env_template import ENV_TEMPLATE
 
-# CONFIGURACIÓN DE BASE DE DATOS (REQUERIDA)
-DB_TYPE=postgresql
-DB_HOST=localhost
-DB_PORT=5432
-DB_NAME=mi_base_datos
-DB_USER=usuario_bd
-DB_PASSWORD=contraseña_segura
-
-# CONFIGURACIÓN DEL SISTEMA (OPCIONAL)
-SOURCE_SYSTEM_NAME=Mi Sistema
-SOURCE_SYSTEM_VERSION=1.0
-SOURCE_ENVIRONMENT=production
-OUTPUT_FILE_PREFIX=diccionario_datos
-
-# ====================================================================
-# INSTRUCCIONES:
-# 1. Edite las variables DB_* con sus credenciales reales
-# 2. Mantenga este archivo seguro (no lo comparta)
-# 3. Para más información: https://github.com/JasRockr/Scavengr#configuración
-# ====================================================================
-"""
+            env_content: str = ENV_TEMPLATE
 
             # Crear directorio si no existe
             os.makedirs(os.path.dirname(env_path), exist_ok=True)
@@ -1651,6 +1785,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     _configure_logging(args.verbose, console)
     logger.debug(f"Argumentos: {vars(args)}")
+    _welcome(console)
 
     if not args.command:
         parser.print_help()

@@ -4,38 +4,29 @@ Esta guía va de la instalación al informe final, con lo que deberías ver en c
 
 ## 1. Instalar
 
+Con el instalador, que te pregunta qué motores vas a usar y te muestra un plan antes de cambiar nada:
+
 === "Windows (PowerShell)"
 
     ```powershell
-    py -m venv .venv
-    .venv\Scripts\Activate.ps1
-    pip install "scavengr[postgres]"
-    ```
-
-=== "Windows (cmd)"
-
-    ```bat
-    py -m venv .venv
-    .venv\Scripts\activate.bat
-    pip install "scavengr[postgres]"
+    irm https://scavengr.jsonrivera.dev/install.ps1 | iex
     ```
 
 === "Linux / macOS"
 
     ```bash
-    python3 -m venv .venv
-    source .venv/bin/activate
-    pip install "scavengr[postgres]"
+    curl -fsSL https://scavengr.jsonrivera.dev/install.sh | sh
     ```
 
-Cambia `postgres` por `mysql`, `mssql` o `all-db` según tu motor ([Instalación](installation.md)). Comprueba que quedó instalado:
+Hasta que se publique la 0.0.5 en PyPI, el instalador se detiene sin cambiar nada y te da la alternativa: instalar desde el código con `--from git+https://github.com/JasRockr/Scavengr` (`-From` en Windows). Si prefieres pipx, uv o pip en un entorno virtual, están en [Instalación](installation.md), con el driver de cada motor.
+
 
 ```text
 $ scavengr --version
 Scavengr 0.0.5
 ```
 
-Si la consola responde que `scavengr` no existe, el entorno virtual no está activo; también puedes usar `python -m scavengr` en lugar de `scavengr`.
+Si la consola responde que `scavengr` no existe, abre una terminal nueva: el instalador agregó la carpeta del comando al `PATH`, y las terminales abiertas antes no lo ven. Si instalaste con pip, activa el entorno virtual. La primera vez que uses Scavengr en una terminal verás una [bienvenida](installation.md#el-primer-uso) antes del comando.
 
 ## 2. Configurar la conexión
 
@@ -51,7 +42,7 @@ Próximos pasos:
    3. Ejecute: scavengr extract -o mi-esquema.dbml
 ```
 
-Abre el `.env` y completa `DB_TYPE`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` y `DB_PASSWORD`. Si prefieres no guardar la contraseña en un archivo, defínela como variable del proceso; gana a los `.env` implícitos:
+Abre el `.env` y completa `DB_TYPE`, `DB_HOST`, `DB_NAME`, `DB_USER` y `DB_PASSWORD`. Si la base no escucha en el puerto por defecto del motor, quita el `#` de `DB_PORT` y pon el tuyo; cada variable lleva al lado lo que hace. Si prefieres no guardar la contraseña en un archivo, defínela como variable del proceso; gana a los `.env` implícitos:
 
 === "Windows (PowerShell)"
 

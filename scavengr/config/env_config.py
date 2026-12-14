@@ -9,6 +9,7 @@ Version: 0.0.3
 
 import logging
 import os
+import warnings
 from typing import Any, Dict, List, Optional, Tuple
 
 from dotenv import dotenv_values
@@ -18,6 +19,10 @@ from scavengr.utils.exceptions import ConfigError
 
 logger = logging.getLogger(__name__)
 
+
+# Se leían, pero ninguna salida las usó nunca: si están definidas, se avisa que no tienen
+# efecto. get_generation_config() sigue devolviendo sus claves por compatibilidad.
+RETIRED_VARIABLES = ("SOURCE_SYSTEM_VERSION", "SOURCE_ENVIRONMENT")
 
 _YES = ("yes", "true", "1", "on")
 _NO = ("no", "false", "0", "off")
@@ -214,8 +219,30 @@ class EnvConfigManager:
 
         return config
 
+    def retired_warnings(self) -> List[str]:
+        """Un aviso por cada variable retirada que esté definida (ver ``RETIRED_VARIABLES``)."""
+        return [
+            f"{variable} no tiene efecto: ninguna salida de Scavengr la usa y se "
+            "retirará. Puedes quitarla de tu configuración."
+            for variable in RETIRED_VARIABLES
+            if variable in self._values
+        ]
+
     def get_generation_config(self) -> Dict[str, Any]:
-        """Obtener configuración para generación de diccionarios."""
+        """Obtener configuración para generación de diccionarios.
+
+        ``source_system.version`` y ``source_system.environment`` siguen por
+        compatibilidad, pero ninguna salida los usa: si sus variables están definidas,
+        emite un ``DeprecationWarning``.
+        """
+        defined = [v for v in RETIRED_VARIABLES if v in self._values]
+        if defined:
+            warnings.warn(
+                f"{', '.join(defined)} no tiene efecto y se retirará; "
+                "source_system.version y source_system.environment también.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
         return {
             "source_system": {
                 "name": self._get("SOURCE_SYSTEM_NAME", "Sistema de Base de Datos"),

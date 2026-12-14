@@ -154,6 +154,8 @@ class TestCli:
             lambda self: {"valid": True, "issues": [], "warnings": []},
         )
         monkeypatch.setattr("scavengr.config.env_config.EnvConfigManager.get_db_config", lambda self: dict(CONFIG))
+        # Sin depender del .env de quien corre las pruebas
+        monkeypatch.setattr("scavengr.config.env_config.EnvConfigManager.retired_warnings", lambda self: [])
         with mock.patch("scavengr.application.ExtractMetadata") as uso:
             uso.return_value.execute.return_value = resultado
             codigo = cli.main(["extract", "-o", "e.dbml"])
@@ -173,6 +175,8 @@ class TestCliSeguridad:
             lambda self: {"valid": True, "issues": [], "warnings": []},
         )
         monkeypatch.setattr("scavengr.config.env_config.EnvConfigManager.get_db_config", lambda self: dict(CONFIG))
+        # Sin depender del .env de quien corre las pruebas
+        monkeypatch.setattr("scavengr.config.env_config.EnvConfigManager.retired_warnings", lambda self: [])
         with mock.patch("scavengr.application.ExtractMetadata") as uso:
             uso.return_value.execute.return_value = resultado
             codigo = cli.main(["extract", "-o", "e.dbml"])
