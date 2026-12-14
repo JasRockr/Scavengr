@@ -32,11 +32,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple
 
-# Importar versión dinámica de setuptools-scm
-try:
-    from scavengr._version import __version__
-except ImportError:
-    __version__ = "unknown"
+# La versión del paquete (setuptools-scm), o "unknown" en una copia sin instalar
+from scavengr import __version__
 
 # Importar utilidades centralizadas
 from scavengr.utils import (

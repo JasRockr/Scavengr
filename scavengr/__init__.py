@@ -28,9 +28,10 @@ logging.getLogger(__name__).addHandler(logging.NullHandler())
 
 # Intentar importar la versión desde un archivo separado
 try:
-    from scavengr._version import __version__
+    from scavengr._version import __version__ as __version__
 except ImportError:
-    __version__ = "0.0.1"
+    # Copia sin instalar (sin el _version.py que genera setuptools-scm): no se inventa
+    __version__ = "unknown"
 
 # Metadatos del paquete
 __author__ = "Json Rivera"
