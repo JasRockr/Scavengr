@@ -103,6 +103,28 @@ def test_driver_instalado_que_no_carga_no_se_da_por_ausente(capsys, monkeypatch)
     assert "no instalado" not in linea
 
 
+def test_motivo_de_varias_lineas_queda_en_una(capsys, monkeypatch):
+    # En macOS, el error de dlopen ocupa varias líneas (visto en macos-latest): info
+    # escribe una línea por dato, así que el motivo va en una sola
+    importar = importlib.import_module
+
+    def dlopen_macos(name, *args, **kwargs):
+        if name == "pyodbc":
+            raise ImportError(
+                "dlopen(/x/pyodbc.so, 0x0002): Library not loaded: /opt/homebrew/lib/libodbc.2.dylib\n"
+                "  Referenced from: /x/pyodbc.so\n  Reason: tried: '/opt/homebrew/lib/libodbc.2.dylib' (no such file)",
+                name="pyodbc",
+            )
+        return importar(name, *args, **kwargs)
+
+    monkeypatch.setattr(importlib, "import_module", dlopen_macos)
+    _, out, _ = _info(capsys)
+    etiquetas = [linea.split(":", 1)[0] for linea in out.splitlines()[1:]]
+    assert "  Referenced from" not in etiquetas and etiquetas[7] == "SQL Server"
+    linea = next(linea for linea in out.splitlines() if linea.startswith("SQL Server:"))
+    assert "Referenced from: /x/pyodbc.so Reason:" in linea
+
+
 @pytest.mark.parametrize(
     "prefijo, orden",
     [
