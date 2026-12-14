@@ -145,7 +145,7 @@ La caché vive en la carpeta de caché del usuario (`%LOCALAPPDATA%\Scavengr\Cac
 
 ### `validate`
 
-Revisa el archivo con la gramática completa de DBML (con [pydbml](https://pypi.org/project/pydbml/)) y da la línea y la columna de un error de sintaxis. Después informa todos los problemas de una vez: tablas o columnas repetidas, tablas sin columnas, índices vacíos o con columnas que no existen, y relaciones hacia tablas o columnas que no existen o de una columna hacia sí misma. Coincide con el parser oficial (`@dbml/core`) en un corpus de archivos válidos e inválidos. Las tablas sin PK y los patrones de PostgreSQL (camelCase, tipos con espacios) son advertencias.
+Revisa el archivo con la gramática completa de DBML (con [pydbml](https://pypi.org/project/pydbml/)) y da la línea y la columna de un error de sintaxis. Después informa todos los problemas de una vez: tablas o columnas repetidas, tablas sin columnas, índices vacíos o con columnas que no existen, y relaciones hacia tablas o columnas que no existen o de una columna hacia sí misma. Coincide con el parser oficial (`@dbml/core`) en un corpus de archivos válidos e inválidos. El esquema vacío y las tablas sin PK son advertencias, porque el archivo sigue siendo DBML válido.
 
 ### `dictionary`
 

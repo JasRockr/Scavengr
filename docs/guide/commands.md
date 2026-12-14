@@ -229,7 +229,7 @@ Revisa el archivo con la gramática completa de DBML ([pydbml](https://pypi.org/
 
 Las tablas se identifican por `schema.tabla`; un nombre sin esquema es de `public`, como en DBML. `validate` coincide con `@dbml/core` en un corpus de archivos válidos e inválidos que se prueba en cada cambio.
 
-Son advertencias, porque el archivo sigue siendo DBML válido: el esquema vacío, las tablas sin PK y, en PostgreSQL, los identificadores camelCase y los tipos con espacios.
+Son advertencias, porque el archivo sigue siendo DBML válido: el esquema vacío y las tablas sin PK.
 
 La revisión de la gramática tarda alrededor de un segundo por cada 40 tablas de 30 columnas.
 

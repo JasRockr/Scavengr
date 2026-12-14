@@ -1146,8 +1146,6 @@ class ScavengrCLI:
         """
         categories = {
             "sin_pk": 0,
-            "pg_camelcase": 0,
-            "pg_tipos_espacios": 0,
             "sin_tablas": 0,
         }
 
@@ -1155,10 +1153,6 @@ class ScavengrCLI:
             msg = warning.message.lower()
             if "no tiene primary key" in msg:
                 categories["sin_pk"] += 1
-            elif "camelcase" in msg:
-                categories["pg_camelcase"] += 1
-            elif "tipo con espacios" in msg:
-                categories["pg_tipos_espacios"] += 1
             elif "no se encontraron tablas" in msg:
                 categories["sin_tablas"] += 1
 
@@ -1166,22 +1160,6 @@ class ScavengrCLI:
         parts = []
         if categories["sin_pk"] > 0:
             parts.append(_plural(categories["sin_pk"], "tabla sin PK", "tablas sin PK"))
-        if categories["pg_camelcase"] > 0:
-            parts.append(
-                _plural(
-                    categories["pg_camelcase"],
-                    "identificador CamelCase",
-                    "identificadores CamelCase",
-                )
-            )
-        if categories["pg_tipos_espacios"] > 0:
-            parts.append(
-                _plural(
-                    categories["pg_tipos_espacios"],
-                    "tipo con espacios",
-                    "tipos con espacios",
-                )
-            )
         if categories["sin_tablas"] > 0:
             parts.append("esquema vacío")
 
