@@ -357,8 +357,11 @@ class TestVersionDelFormato:
         config = {"type": "postgresql", "host": "h", "name": "n"}
         path = cache._get_cache_path(cache._generate_cache_key(config))
         # Así guardaba la versión anterior: FK de 5 campos y sin versión de formato
-        vieja = {"timestamp": datetime.now().isoformat(), "db_config": config,
-                 "metadata": {"foreign_keys": [("fk", "t", "c", "u", "id")]}}
+        vieja = {
+            "timestamp": datetime.now().isoformat(),
+            "db_config": config,
+            "metadata": {"foreign_keys": [("fk", "t", "c", "u", "id")]},
+        }
         path.write_bytes(pickle.dumps(vieja))
 
         assert cache.load(config) is None

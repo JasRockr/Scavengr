@@ -1,6 +1,5 @@
 """Tests unitarios para core.services - RegexInferenceService."""
 
-
 from scavengr.core.services import RegexInferenceService
 
 

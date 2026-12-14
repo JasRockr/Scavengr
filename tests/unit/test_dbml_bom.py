@@ -18,16 +18,26 @@ def _con_bom(tmp_path, texto):
 
 def test_parser_lee_las_tablas(tmp_path):
     (tabla,) = DBMLParser(str(_con_bom(tmp_path, DBML))).parse()["tables"]
-    assert tabla.name == "ventas.pedidos" and [c.name for c in tabla.columns] == ["id", "estado"]
+    assert tabla.name == "ventas.pedidos" and [c.name for c in tabla.columns] == [
+        "id",
+        "estado",
+    ]
 
 
 def test_validate_y_dictionary(tmp_path):
     path = _con_bom(tmp_path, DBML)
     assert ValidateDBML().execute(str(path)).tables_count == 1
-    assert GenerateDictionary().execute(str(path), str(tmp_path / "d.json"), "json").entries_count == 2
+    assert (
+        GenerateDictionary()
+        .execute(str(path), str(tmp_path / "d.json"), "json")
+        .entries_count
+        == 2
+    )
 
 
 def test_error_de_sintaxis_en_su_linea(tmp_path):
-    path = _con_bom(tmp_path, "Table ventas.pedidos {\n  id bigint [pk\n  estado varchar(20)\n}\n")
+    path = _con_bom(
+        tmp_path, "Table ventas.pedidos {\n  id bigint [pk\n  estado varchar(20)\n}\n"
+    )
     (error,) = ValidateDBML().execute(str(path)).get_errors()
     assert (error.line, error.column) == (3, 3)

@@ -1,6 +1,5 @@
 """Tests unitarios para core.services - SensitivityAnalyzerService."""
 
-
 from scavengr.core.services import SensitivityAnalyzerService
 
 

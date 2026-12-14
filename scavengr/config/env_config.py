@@ -28,7 +28,9 @@ _YES = ("yes", "true", "1", "on")
 _NO = ("no", "false", "0", "off")
 
 
-def _odbc_flag(env_var: str, value: Optional[str], extra: Tuple[str, ...] = ()) -> Optional[str]:
+def _odbc_flag(
+    env_var: str, value: Optional[str], extra: Tuple[str, ...] = ()
+) -> Optional[str]:
     """Normaliza una opción sí/no de ODBC; `None` si no se configuró.
 
     Raises:
@@ -44,7 +46,9 @@ def _odbc_flag(env_var: str, value: Optional[str], extra: Tuple[str, ...] = ()) 
     if normalized in extra:
         return normalized
     allowed = ", ".join(("yes", "no") + extra)
-    raise ConfigError(f"Valor inválido para {env_var}: '{value}'. Valores aceptados: {allowed}.")
+    raise ConfigError(
+        f"Valor inválido para {env_var}: '{value}'. Valores aceptados: {allowed}."
+    )
 
 
 def _read_env_file(path: str) -> Dict[str, str]:
@@ -299,7 +303,6 @@ class EnvConfigManager:
 
         except ConfigError as e:
             issues.append(str(e))
-
 
         return {"valid": len(issues) == 0, "issues": issues, "warnings": warnings}
 

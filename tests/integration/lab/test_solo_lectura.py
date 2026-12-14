@@ -35,7 +35,10 @@ def test_admin_no_puede_escribir_por_la_conexion_de_scavengr(lab_env_file, engin
             connector.execute_query(ESCRITURA[engine])
     finally:
         connector.close()
-    assert "read only" in str(error.value).lower() or "read-only" in str(error.value).lower()
+    assert (
+        "read only" in str(error.value).lower()
+        or "read-only" in str(error.value).lower()
+    )
 
 
 @pytest.mark.parametrize("engine", list(ESCRITURA))
@@ -50,7 +53,9 @@ def test_la_lectura_sigue_funcionando(lab_env_file, engine):
 
 @pytest.mark.parametrize("engine", list(ESCRITURA))
 def test_extraccion_en_sesion_de_solo_lectura(lab_env_file, tmp_path, engine):
-    result = ExtractMetadata(_config(lab_env_file(engine, "admin"))).execute(str(tmp_path / "a.dbml"))
+    result = ExtractMetadata(_config(lab_env_file(engine, "admin"))).execute(
+        str(tmp_path / "a.dbml")
+    )
 
     assert result.success
     assert result.read_only_session is True
@@ -58,7 +63,9 @@ def test_extraccion_en_sesion_de_solo_lectura(lab_env_file, tmp_path, engine):
 
 
 def test_mssql_avisa_si_el_usuario_puede_escribir(lab_env_file, tmp_path):
-    result = ExtractMetadata(_config(lab_env_file("mssql", "admin"))).execute(str(tmp_path / "a.dbml"))
+    result = ExtractMetadata(_config(lab_env_file("mssql", "admin"))).execute(
+        str(tmp_path / "a.dbml")
+    )
 
     assert result.success
     assert result.read_only_session is False
@@ -68,7 +75,9 @@ def test_mssql_avisa_si_el_usuario_puede_escribir(lab_env_file, tmp_path):
 
 
 def test_mssql_lector_no_recibe_ese_aviso(lab_env_file, tmp_path):
-    result = ExtractMetadata(_config(lab_env_file("mssql", "lector"))).execute(str(tmp_path / "l.dbml"))
+    result = ExtractMetadata(_config(lab_env_file("mssql", "lector"))).execute(
+        str(tmp_path / "l.dbml")
+    )
 
     assert result.success
     assert result.security_warnings == []

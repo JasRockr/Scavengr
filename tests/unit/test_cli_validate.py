@@ -95,7 +95,9 @@ class TestValidateCommand:
                 assert result is True
                 mock_use_case.execute.assert_called_once_with(dbml_file)
 
-    def test_validate_shows_warnings(self, cli, mock_validate_result_with_warnings, capsys):
+    def test_validate_shows_warnings(
+        self, cli, mock_validate_result_with_warnings, capsys
+    ):
         """Test: validate muestra advertencias encontradas."""
         with tempfile.TemporaryDirectory() as tmpdir:
             dbml_file = os.path.join(tmpdir, "schema.dbml")

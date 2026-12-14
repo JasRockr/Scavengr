@@ -58,7 +58,11 @@ def test_mensajes_nombran_la_tabla_y_la_columna(archivo, esperado):
 
 
 def test_error_de_sintaxis_con_linea_y_columna():
-    (error,) = ValidateDBML().execute(str(CORPUS / "invalidos" / "corchete_sin_cerrar.dbml")).get_errors()
+    (error,) = (
+        ValidateDBML()
+        .execute(str(CORPUS / "invalidos" / "corchete_sin_cerrar.dbml"))
+        .get_errors()
+    )
     assert (error.line, error.column) == (3, 1)
     assert error.message.startswith("Sintaxis DBML inválida: ")
 
@@ -77,7 +81,9 @@ def test_sin_esquema_es_public():
 def test_cli_muestra_linea_y_columna(capsys):
     from scavengr.cli import main
 
-    codigo = main(["validate", "-i", str(CORPUS / "invalidos" / "corchete_sin_cerrar.dbml")])
+    codigo = main(
+        ["validate", "-i", str(CORPUS / "invalidos" / "corchete_sin_cerrar.dbml")]
+    )
 
     assert codigo == 1
     assert "Línea 3, columna 1: Sintaxis DBML inválida: " in capsys.readouterr().err

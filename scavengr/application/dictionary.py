@@ -142,28 +142,20 @@ class GenerateDictionary:
             logger.debug("Paso 1: Validando archivo de entrada...")
             if not os.path.exists(input_path):
                 raise FileNotFoundError(f"Archivo no encontrado: {input_path}")
-            logger.debug(
-                f"Archivo DBML válido: {os.path.getsize(input_path)} bytes"
-            )
+            logger.debug(f"Archivo DBML válido: {os.path.getsize(input_path)} bytes")
 
             # Paso 2: Parsear DBML
             logger.debug("Paso 2: Parseando archivo DBML...")
             schema = self._parse_dbml(input_path)
-            logger.debug(
-                f"Esquema parseado: {len(schema.tables)} tablas encontradas"
-            )
+            logger.debug(f"Esquema parseado: {len(schema.tables)} tablas encontradas")
 
             # Paso 3: Generar entradas del diccionario
             logger.debug("Paso 3: Generando entradas del diccionario...")
             entries = self._generate_dictionary_entries(schema)
-            logger.debug(
-                f"Diccionario generado: {len(entries)} entradas procesadas"
-            )
+            logger.debug(f"Diccionario generado: {len(entries)} entradas procesadas")
 
             # Paso 4: Exportar a formato deseado
-            logger.debug(
-                f"Paso 4: Exportando a formato {output_format.upper()}..."
-            )
+            logger.debug(f"Paso 4: Exportando a formato {output_format.upper()}...")
             self._export_dictionary(entries, output_path, output_format)
 
             # Paso 5: Construir resultado
@@ -370,7 +362,9 @@ class GenerateDictionary:
         try:
             return compute()
         except Exception as e:
-            logger.debug(f"Fallo calculando {label} de {self._current_column}", exc_info=True)
+            logger.debug(
+                f"Fallo calculando {label} de {self._current_column}", exc_info=True
+            )
             key = (label, f"{type(e).__name__}: {e}")
             self._field_errors.setdefault(key, []).append(self._current_column)
             return ""
@@ -379,7 +373,9 @@ class GenerateDictionary:
         """Un aviso por cada combinación de campo y error."""
         warnings = []
         for (label, error), columns in self._field_errors.items():
-            shown = ", ".join(columns[:10]) + (f" y {len(columns) - 10} más" if len(columns) > 10 else "")
+            shown = ", ".join(columns[:10]) + (
+                f" y {len(columns) - 10} más" if len(columns) > 10 else ""
+            )
             noun = "columna" if len(columns) == 1 else "columnas"
             warnings.append(
                 f"No se pudo calcular {label} de {len(columns)} {noun} ({shown}): {error}. "

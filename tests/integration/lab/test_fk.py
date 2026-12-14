@@ -52,7 +52,11 @@ def test_fk_exactas_en_el_dominio(lab_env_file, engine):
 def test_compuesta_es_una_sola_fk(lab_env_file, engine):
     schema = _extraer(lab_env_file(engine))
     origen, destino = COMPUESTA[engine]
-    compuestas = [r for r in schema.relationships if r.from_table == origen and r.to_table == destino]
+    compuestas = [
+        r
+        for r in schema.relationships
+        if r.from_table == origen and r.to_table == destino
+    ]
     assert len(compuestas) == 1, [(r.from_column, r.to_column) for r in compuestas]
 
 
@@ -61,8 +65,13 @@ def test_dbml_de_las_fk_valido_y_completo(lab_env_file, dbml_check, tmp_path, en
     """El DBML de tablas y FK (sin índices, que son A2/A3) lo acepta @dbml/core con las refs justas,
     y el parser de Scavengr lee las mismas FK que se escribieron."""
     schema = _extraer(lab_env_file(engine))
-    solo_fk = DatabaseSchema(name=schema.name, tables=schema.tables, relationships=schema.relationships,
-                             indexes=[], metadata=schema.metadata)
+    solo_fk = DatabaseSchema(
+        name=schema.name,
+        tables=schema.tables,
+        relationships=schema.relationships,
+        indexes=[],
+        metadata=schema.metadata,
+    )
     dbml = DBMLFormatter(schema=solo_fk, metadata=schema.metadata).format()
 
     resultado = dbml_check(dbml)
@@ -100,6 +109,13 @@ def test_compuesta_llega_al_diccionario(lab_env_file, tmp_path, engine):
     import json
 
     origen, destino = COMPUESTA[engine]
-    filas = {f["NOMBRE_DATO"]: f for f in json.loads(salida.read_text(encoding="utf-8")) if f["TABLA"] == origen}
+    filas = {
+        f["NOMBRE_DATO"]: f
+        for f in json.loads(salida.read_text(encoding="utf-8"))
+        if f["TABLA"] == origen
+    }
     for columna in ("pedido_id", "linea"):
-        assert (filas[columna]["TABLA_MAESTRA"], filas[columna]["CAMPO_MAESTRO"]) == (destino, columna)
+        assert (filas[columna]["TABLA_MAESTRA"], filas[columna]["CAMPO_MAESTRO"]) == (
+            destino,
+            columna,
+        )

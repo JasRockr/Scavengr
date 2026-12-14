@@ -30,7 +30,16 @@ def group_index_rows(rows: List[Tuple[Any, ...]]) -> List[Tuple[Any, ...]]:
         Los índices salen en el orden en que aparecen por primera vez.
     """
     grouped: Dict[Tuple[Any, Any, Any], Dict[str, Any]] = {}
-    for schema, table, name, index_type, is_unique, position, column, expression in rows:
+    for (
+        schema,
+        table,
+        name,
+        index_type,
+        is_unique,
+        position,
+        column,
+        expression,
+    ) in rows:
         entry = grouped.setdefault(
             (schema, table, name),
             {
@@ -40,7 +49,9 @@ def group_index_rows(rows: List[Tuple[Any, ...]]) -> List[Tuple[Any, ...]]:
             },
         )
         is_expression = column is None
-        entry["items"].append((position, expression if is_expression else column, is_expression))
+        entry["items"].append(
+            (position, expression if is_expression else column, is_expression)
+        )
 
     result: List[Tuple[Any, ...]] = []
     for (schema, table, name), entry in grouped.items():
@@ -259,7 +270,15 @@ class MetadataScanner(ABC):
             constraint["references_columns"].append(ref_column)
 
         # Índices: (schema, table, index, type, is_unique, columns, is_expression)
-        for schema, table, name, index_type, is_unique, idx_columns, is_expression in indexes:
+        for (
+            schema,
+            table,
+            name,
+            index_type,
+            is_unique,
+            idx_columns,
+            is_expression,
+        ) in indexes:
             if (schema, table) in tables:
                 tables[(schema, table)]["indexes"].append(
                     {

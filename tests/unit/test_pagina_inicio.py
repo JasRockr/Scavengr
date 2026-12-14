@@ -65,7 +65,9 @@ def test_imagenes_locales_y_con_texto_alternativo():
 def test_capturas_generadas_y_sin_fuentes_de_terceros():
     texto = INDICE.read_text(encoding="utf-8")
     for nombre in ("extract", "seguridad", "diccionario"):
-        bloque = re.search(rf"<!-- captura:{nombre} -->(.*?)<!-- /captura:{nombre} -->", texto, re.S)
+        bloque = re.search(
+            rf"<!-- captura:{nombre} -->(.*?)<!-- /captura:{nombre} -->", texto, re.S
+        )
         assert bloque and bloque.group(1).strip(), nombre
     for svg in (RAIZ / "assets" / "capturas").glob("*.svg"):
         contenido = svg.read_text(encoding="utf-8")

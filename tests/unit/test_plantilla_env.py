@@ -35,7 +35,10 @@ def _variables_del_entorno():
     for archivo in PAQUETE.rglob("*.py"):
         texto = archivo.read_text(encoding="utf-8")
         encontradas |= set(
-            re.findall(r'(?:environ\.get|getenv)\(\s*"((?:SCAVENGR_|NO_|FORCE_)[A-Z_]*)"', texto)
+            re.findall(
+                r'(?:environ\.get|getenv)\(\s*"((?:SCAVENGR_|NO_|FORCE_)[A-Z_]*)"',
+                texto,
+            )
         )
     return encontradas
 

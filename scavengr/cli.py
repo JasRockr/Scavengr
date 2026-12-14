@@ -66,7 +66,9 @@ VERBOSE_LOG_FORMAT = "%(asctime)s %(levelname)-7s %(name)s: %(message)s"
 class ScavengrHelpFormatter(argparse.RawDescriptionHelpFormatter):
     """Ayuda en texto plano, con los ejemplos tal cual (sin terminal interactiva)."""
 
-    def add_usage(self, usage: Any, actions: Any, groups: Any, prefix: Any = None) -> None:
+    def add_usage(
+        self, usage: Any, actions: Any, groups: Any, prefix: Any = None
+    ) -> None:
         super().add_usage(usage, actions, groups, "Uso: " if prefix is None else prefix)
 
 
@@ -107,7 +109,11 @@ def _interactive(stream: Any) -> bool:
     except (AttributeError, ValueError):
         return False
     # Una instalación incompleta (sin rich) usa la salida plana en vez de fallar
-    return tty and supports_color(stream) and not _missing_dependencies(["rich", "rich_argparse"])
+    return (
+        tty
+        and supports_color(stream)
+        and not _missing_dependencies(["rich", "rich_argparse"])
+    )
 
 
 # Dependencias obligatorias: (módulo que se importa, paquete que lo instala)
@@ -160,7 +166,9 @@ def _help_formatter() -> Any:
         def add_usage(
             self, usage: Any, actions: Any, groups: Any, prefix: Any = None
         ) -> None:
-            super().add_usage(usage, actions, groups, "Uso: " if prefix is None else prefix)
+            super().add_usage(
+                usage, actions, groups, "Uso: " if prefix is None else prefix
+            )
 
     return ScavengrRichHelpFormatter
 
@@ -304,13 +312,14 @@ class Console:
         if not messages:
             return
         if self.rich_err:
-            self._panel(
-                True, "Errores", [f"- {m.rstrip()}" for m in messages], "error"
-            )
+            self._panel(True, "Errores", [f"- {m.rstrip()}" for m in messages], "error")
             return
         for message in messages:
             self._write(
-                sys.stderr, f"Error: {message.rstrip()}", self.BOLD + self.RED, self.color_err
+                sys.stderr,
+                f"Error: {message.rstrip()}",
+                self.BOLD + self.RED,
+                self.color_err,
             )
 
     def failure(self, message: str) -> None:
@@ -321,12 +330,13 @@ class Console:
             self._rich(True).print(Text(message.rstrip(), style="error"))
             return
         self._write(
-            sys.stderr, f"Error: {message.rstrip()}", self.BOLD + self.RED, self.color_err
+            sys.stderr,
+            f"Error: {message.rstrip()}",
+            self.BOLD + self.RED,
+            self.color_err,
         )
 
-    def summary(
-        self, plain: str, title: str, rows: Sequence[Tuple[str, str]]
-    ) -> None:
+    def summary(self, plain: str, title: str, rows: Sequence[Tuple[str, str]]) -> None:
         """Resumen de un comando que terminó bien.
 
         En la terminal, ``title`` y una tabla con ``rows``; sin ella, la línea ``plain``
@@ -385,7 +395,9 @@ class Console:
         ) as current:
             yield lambda new: current.update(Text(new))
 
-    def details(self, title: str, rows: Sequence[Tuple[str, str]], banner: str = "") -> None:
+    def details(
+        self, title: str, rows: Sequence[Tuple[str, str]], banner: str = ""
+    ) -> None:
         """Una ficha de datos.
 
         En la terminal, ``banner`` (si lo hay) en el acento, ``title`` y una tabla; sin
@@ -639,7 +651,9 @@ def _installation(launcher: Path) -> Tuple[Optional[Path], Optional[str], Path]:
         for info in sorted(site_dir.glob("scavengr-*.dist-info")):
             version = None
             try:
-                for line in (info / "METADATA").read_text(encoding="utf-8").splitlines():
+                for line in (
+                    (info / "METADATA").read_text(encoding="utf-8").splitlines()
+                ):
                     if line.startswith("Version:"):
                         version = line.split(":", 1)[1].strip()
                         break
@@ -705,7 +719,9 @@ def _is_this_installation(launcher: Path) -> bool:
     running = {os.path.normcase(str(Path(p).resolve())) for p in sys.path if p}
     if site_dir is not None:
         return os.path.normcase(str(site_dir.resolve())) in running
-    return os.path.normcase(str(prefix)) == os.path.normcase(str(Path(sys.prefix).resolve()))
+    return os.path.normcase(str(prefix)) == os.path.normcase(
+        str(Path(sys.prefix).resolve())
+    )
 
 
 def _installation_report() -> Tuple[List[Tuple[str, str]], List[str]]:
@@ -717,15 +733,24 @@ def _installation_report() -> Tuple[List[Tuple[str, str]], List[str]]:
 
     in_venv = sys.prefix != sys.base_prefix
     rows.append(
-        ("Entorno", f"venv en {sys.prefix}" if in_venv else f"fuera de un venv ({sys.prefix})")
+        (
+            "Entorno",
+            f"venv en {sys.prefix}" if in_venv else f"fuera de un venv ({sys.prefix})",
+        )
     )
     package_dir = Path(scavengr.__file__).resolve().parent
-    inside = str(package_dir).lower().startswith(str(Path(sys.prefix).resolve()).lower())
+    inside = (
+        str(package_dir).lower().startswith(str(Path(sys.prefix).resolve()).lower())
+    )
     rows.append(
         (
             "Paquete",
             f"{package_dir}"
-            + ("" if inside else " (fuera de este entorno: código fuente o instalación editable)"),
+            + (
+                ""
+                if inside
+                else " (fuera de este entorno: código fuente o instalación editable)"
+            ),
         )
     )
     missing = _missing_dependencies()
@@ -785,13 +810,19 @@ def _environment_info() -> Tuple[List[Tuple[str, str]], List[str]]:
         import pyodbc
 
         odbc = [d for d in pyodbc.drivers() if "SQL Server" in d]
-        sql_server += f" ({', '.join(odbc)})" if odbc else " (sin drivers ODBC de SQL Server)"
+        sql_server += (
+            f" ({', '.join(odbc)})" if odbc else " (sin drivers ODBC de SQL Server)"
+        )
 
     try:
         from scavengr.config.env_config import EnvConfigManager
 
         files = EnvConfigManager(None).loaded_files
-        config = ", ".join(files) if files else "variables del proceso (no hay archivos .env)"
+        config = (
+            ", ".join(files)
+            if files
+            else "variables del proceso (no hay archivos .env)"
+        )
     except ConfigError as e:
         config = f"no se pudo leer: {e}"
     except ImportError as e:
@@ -813,7 +844,10 @@ def _environment_info() -> Tuple[List[Tuple[str, str]], List[str]]:
         *install_rows,
         ("Sistema", platform.platform()),
         ("PostgreSQL", _driver("psycopg2", "psycopg2", "postgres")),
-        ("MySQL/MariaDB", _driver("mysql.connector", "mysql-connector-python", "mysql")),
+        (
+            "MySQL/MariaDB",
+            _driver("mysql.connector", "mysql-connector-python", "mysql"),
+        ),
         ("SQL Server", sql_server),
         command_row,
         ("Configuración", config),
@@ -841,7 +875,9 @@ def default_config_dir() -> Path:
         return Path(configured)
     if sys.platform == "win32":
         base = os.environ.get("APPDATA")
-        return (Path(base) if base else Path.home() / "AppData" / "Roaming") / "Scavengr"
+        return (
+            Path(base) if base else Path.home() / "AppData" / "Roaming"
+        ) / "Scavengr"
     if sys.platform == "darwin":
         return Path.home() / "Library" / "Application Support" / "Scavengr"
     xdg = os.environ.get("XDG_CONFIG_HOME")
@@ -995,7 +1031,9 @@ class ScavengrCLI:
                 f"Configuración cargada desde: {', '.join(env_manager.loaded_files)}"
             )
         else:
-            self.console.info("Configuración: variables del proceso (no hay archivos .env)")
+            self.console.info(
+                "Configuración: variables del proceso (no hay archivos .env)"
+            )
 
         try:
             validation: Dict[str, Any] = env_manager.validate_config()
@@ -1009,7 +1047,9 @@ class ScavengrCLI:
                     )
                 return False
 
-            self.console.warnings(validation["warnings"] + env_manager.retired_warnings())
+            self.console.warnings(
+                validation["warnings"] + env_manager.retired_warnings()
+            )
 
             db_config: Dict[str, Any] = env_manager.get_db_config()
             generation_config: Dict[str, Any] = _generation_config(env_manager)
@@ -1028,7 +1068,9 @@ class ScavengrCLI:
         force_refresh: bool = getattr(args, "force_refresh", False)
 
         if force_refresh and not use_cache:
-            self.console.warning("--force-refresh requiere --cache; se activa la caché.")
+            self.console.warning(
+                "--force-refresh requiere --cache; se activa la caché."
+            )
             use_cache = True
 
         if use_cache:
@@ -1125,13 +1167,27 @@ class ScavengrCLI:
         if categories["sin_pk"] > 0:
             parts.append(_plural(categories["sin_pk"], "tabla sin PK", "tablas sin PK"))
         if categories["pg_camelcase"] > 0:
-            parts.append(_plural(categories["pg_camelcase"], "identificador CamelCase", "identificadores CamelCase"))
+            parts.append(
+                _plural(
+                    categories["pg_camelcase"],
+                    "identificador CamelCase",
+                    "identificadores CamelCase",
+                )
+            )
         if categories["pg_tipos_espacios"] > 0:
-            parts.append(_plural(categories["pg_tipos_espacios"], "tipo con espacios", "tipos con espacios"))
+            parts.append(
+                _plural(
+                    categories["pg_tipos_espacios"],
+                    "tipo con espacios",
+                    "tipos con espacios",
+                )
+            )
         if categories["sin_tablas"] > 0:
             parts.append("esquema vacío")
 
-        total = _plural(len(warnings), "advertencia encontrada", "advertencias encontradas")
+        total = _plural(
+            len(warnings), "advertencia encontrada", "advertencias encontradas"
+        )
         if not parts:
             return total
 
@@ -1217,7 +1273,9 @@ class ScavengrCLI:
             return self._fail(str(e))
 
         if not result.success:
-            return self._fail(f"No se pudo generar el diccionario: {result.error_message}")
+            return self._fail(
+                f"No se pudo generar el diccionario: {result.error_message}"
+            )
 
         # Campos que no se pudieron calcular: el diccionario sale, pero no en silencio (N16)
         self.console.warnings(result.warnings)

@@ -29,8 +29,18 @@ Table ventas.pedidos {
 
 SERVICIOS = [
     ("mask_service", "generate_mask", "MASCARA", "la máscara"),
-    ("quality_service", "generate_criteria", "CRITERIOS_CALIDAD", "los criterios de calidad"),
-    ("relationship_analyzer", "analyze_relationship", "TIPO_RELACION", "el tipo de relación"),
+    (
+        "quality_service",
+        "generate_criteria",
+        "CRITERIOS_CALIDAD",
+        "los criterios de calidad",
+    ),
+    (
+        "relationship_analyzer",
+        "analyze_relationship",
+        "TIPO_RELACION",
+        "el tipo de relación",
+    ),
 ]
 
 
@@ -55,11 +65,15 @@ class TestDiccionario:
         assert DictionaryResult(success=True).warnings == []
 
     def test_sin_fallos_sin_avisos(self, dbml, tmp_path):
-        result = GenerateDictionary().execute(str(dbml), str(tmp_path / "d.json"), "json")
+        result = GenerateDictionary().execute(
+            str(dbml), str(tmp_path / "d.json"), "json"
+        )
         assert result.success and result.warnings == []
 
     @pytest.mark.parametrize("servicio, metodo, campo, nombre", SERVICIOS)
-    def test_fallo_de_un_servicio_se_avisa(self, dbml, tmp_path, servicio, metodo, campo, nombre):
+    def test_fallo_de_un_servicio_se_avisa(
+        self, dbml, tmp_path, servicio, metodo, campo, nombre
+    ):
         use_case = GenerateDictionary()
         _romper(use_case, servicio, metodo, ValueError("dato raro"))
         salida = tmp_path / "d.json"
@@ -94,7 +108,9 @@ class TestDiccionario:
             monkeypatch.delenv(var)
         monkeypatch.chdir(tmp_path)
 
-        codigo = cli.main(["dictionary", "-i", str(dbml), "-o", str(tmp_path / "d.xlsx")])
+        codigo = cli.main(
+            ["dictionary", "-i", str(dbml), "-o", str(tmp_path / "d.xlsx")]
+        )
         salida = capsys.readouterr()
 
         assert codigo == 0
@@ -121,7 +137,9 @@ class TestConfigManagerObsoleto:
     def test_obsoleto(self, sin_config):
         self._manager()
 
-    @pytest.mark.parametrize("metodo", ["load_config", "get_db_config", "get_available_connections"])
+    @pytest.mark.parametrize(
+        "metodo", ["load_config", "get_db_config", "get_available_connections"]
+    )
     def test_sin_configuracion_es_error(self, sin_config, metodo):
         with pytest.raises(ConfigError, match="DB_TYPE"):
             getattr(self._manager(), metodo)()
@@ -129,7 +147,13 @@ class TestConfigManagerObsoleto:
     def test_valida_las_claves_de_la_configuracion_real(self, sin_config):
         """Antes exigía DB_TYPE/DB_NAME…, que la configuración normalizada no tiene."""
         manager = self._manager()
-        normalizada = {"type": "postgresql", "host": "h", "name": "scv", "user": "u", "password": "p"}
+        normalizada = {
+            "type": "postgresql",
+            "host": "h",
+            "name": "scv",
+            "user": "u",
+            "password": "p",
+        }
 
         assert manager.validate_connection_config(normalizada) is True
         with pytest.raises(ConfigError, match="name"):

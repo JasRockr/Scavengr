@@ -1,6 +1,5 @@
 """Tests unitarios para core.entities."""
 
-
 from scavengr.core.entities import Column, DatabaseSchema, Relationship, Table
 
 

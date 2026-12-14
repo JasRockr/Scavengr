@@ -53,7 +53,9 @@ from scavengr.utils.exceptions import ConnectionFailed, ProcessingError
 logger = logging.getLogger(__name__)
 
 
-def _config_value(config: Dict[str, Any], key: str, legacy_key: str, default: Any) -> Any:
+def _config_value(
+    config: Dict[str, Any], key: str, legacy_key: str, default: Any
+) -> Any:
     """Lee una opción de la configuración normalizada (la que arma EnvConfigManager).
 
     Acepta todavía la clave vieja (`DB_PORT`, `DB_DRIVER`) para quien construía el
@@ -233,7 +235,9 @@ class MSSQLConnector(DatabaseConnector):
 
             # Validar la conexión
             if not self.connection:
-                raise ConnectionFailed("No se pudo establecer la conexión a SQL Server.")
+                raise ConnectionFailed(
+                    "No se pudo establecer la conexión a SQL Server."
+                )
 
             return self.connection
         except mssql_errors as e:
@@ -260,7 +264,9 @@ class MySQLConnector(DatabaseConnector):
             )
 
         try:
-            port = _config_value(self.config, "port", "DB_PORT", DatabaseDefaults.MYSQL_PORT)
+            port = _config_value(
+                self.config, "port", "DB_PORT", DatabaseDefaults.MYSQL_PORT
+            )
 
             self.connection = mysql.connect(
                 host=self.config["host"],

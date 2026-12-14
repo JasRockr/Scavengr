@@ -45,13 +45,21 @@ class TestCifradoMSSQL:
 
     @pytest.mark.parametrize(
         "valor, esperado",
-        [("yes", "yes"), ("true", "yes"), ("1", "yes"), ("NO", "no"), ("false", "no"),
-         ("strict", "strict")],
+        [
+            ("yes", "yes"),
+            ("true", "yes"),
+            ("1", "yes"),
+            ("NO", "no"),
+            ("false", "no"),
+            ("strict", "strict"),
+        ],
     )
     def test_encrypt_se_normaliza(self, entorno, valor, esperado):
         assert entorno(DB_ENCRYPT=valor)["encrypt"] == esperado
 
-    @pytest.mark.parametrize("valor, esperado", [("yes", "yes"), ("True", "yes"), ("0", "no")])
+    @pytest.mark.parametrize(
+        "valor, esperado", [("yes", "yes"), ("True", "yes"), ("0", "no")]
+    )
     def test_trust_se_normaliza(self, entorno, valor, esperado):
         config = entorno(DB_TRUST_SERVER_CERTIFICATE=valor)
         assert config["trust_server_certificate"] == esperado

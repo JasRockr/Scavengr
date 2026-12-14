@@ -45,7 +45,9 @@ def _tres_archivos(entorno, **extra):
     """`.env.local`, `.env` y el global, cada uno con un DB_HOST distinto."""
     _escribir(entorno["cwd"] / ".env.local", DB_HOST="local", **{**COMPLETA, **extra})
     _escribir(entorno["cwd"] / ".env", DB_HOST="dotenv", **{**COMPLETA, **extra})
-    _escribir(entorno["home"] / ".scavengr.env", DB_HOST="global", **{**COMPLETA, **extra})
+    _escribir(
+        entorno["home"] / ".scavengr.env", DB_HOST="global", **{**COMPLETA, **extra}
+    )
 
 
 class TestEnvFileExclusivo:
@@ -59,7 +61,9 @@ class TestEnvFileExclusivo:
     def test_env_file_no_hereda_la_contrasena_de_otros_archivos(self, entorno):
         _tres_archivos(entorno)
         sin_password = {k: v for k, v in COMPLETA.items() if k != "DB_PASSWORD"}
-        elegido = _escribir(entorno["tmp"] / "lab.env", DB_HOST="elegido", **sin_password)
+        elegido = _escribir(
+            entorno["tmp"] / "lab.env", DB_HOST="elegido", **sin_password
+        )
 
         with pytest.raises(ConfigError, match="DB_PASSWORD"):
             EnvConfigManager(str(elegido)).get_db_config()
@@ -68,9 +72,13 @@ class TestEnvFileExclusivo:
         """Lo que el archivo no define puede venir del proceso (p. ej. la contraseña en CI)."""
         monkeypatch.setenv("DB_PASSWORD", "del-proceso")
         sin_password = {k: v for k, v in COMPLETA.items() if k != "DB_PASSWORD"}
-        elegido = _escribir(entorno["tmp"] / "lab.env", DB_HOST="elegido", **sin_password)
+        elegido = _escribir(
+            entorno["tmp"] / "lab.env", DB_HOST="elegido", **sin_password
+        )
 
-        assert EnvConfigManager(str(elegido)).get_db_config()["password"] == "del-proceso"
+        assert (
+            EnvConfigManager(str(elegido)).get_db_config()["password"] == "del-proceso"
+        )
 
     def test_env_file_inexistente_es_error(self, entorno):
         _tres_archivos(entorno)
@@ -95,7 +103,9 @@ class TestPrecedenciaSinEnvFile:
             (("global",), "global"),
         ],
     )
-    def test_gana_el_nivel_mas_alto_presente(self, entorno, monkeypatch, presentes, esperado):
+    def test_gana_el_nivel_mas_alto_presente(
+        self, entorno, monkeypatch, presentes, esperado
+    ):
         if "local" in presentes:
             _escribir(entorno["cwd"] / ".env.local", DB_HOST="local", **COMPLETA)
         if "dotenv" in presentes:
@@ -149,7 +159,9 @@ class TestSinEfectosEnElProceso:
 class TestPuertoInvalido:
     def test_db_port_no_numerico_es_error(self, entorno):
         """Antes se cambiaba en silencio por el puerto por defecto, que puede ser otra base."""
-        elegido = _escribir(entorno["tmp"] / "lab.env", DB_HOST="h", DB_PORT="54x3", **COMPLETA)
+        elegido = _escribir(
+            entorno["tmp"] / "lab.env", DB_HOST="h", DB_PORT="54x3", **COMPLETA
+        )
 
         with pytest.raises(ConfigError, match="DB_PORT"):
             EnvConfigManager(str(elegido)).get_db_config()

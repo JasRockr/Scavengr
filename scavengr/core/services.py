@@ -1084,86 +1084,270 @@ _CATEGORIAS: Dict[str, Dict[str, str]] = {
 # Términos por categoría. Varias palabras = deben aparecer seguidas; se comparan sin
 # tildes y por palabra completa (``fe`` no coincide con ``fecha``).
 _REGLAS: List[Tuple[str, List[str]]] = [
-    ("sensible", [
-        # origen racial o étnico
-        "raza", "etnia", "etnico", "origen etnico", "origen racial",
-        # orientación política
-        "orientacion politica", "partido politico", "afiliacion politica", "ideologia",
-        "militancia",
-        # convicciones religiosas o filosóficas
-        "religion", "creencia", "creencia religiosa", "convicciones religiosas",
-        # sindicatos, organizaciones sociales, derechos humanos
-        "sindicato", "sindical", "afiliacion sindical", "organizacion social",
-        "derechos humanos",
-        # salud
-        "salud", "enfermedad", "diagnostico", "medicamento", "patologia", "discapacidad",
-        "eps", "ips", "historia clinica", "seguridad social", "tipo sangre",
-        "grupo sanguineo", "factor rh", "incapacidad medica", "embarazo",
-        # vida sexual
-        "orientacion sexual", "vida sexual", "identidad genero",
-        # biométricos y genéticos
-        "huella", "huella dactilar", "biometrico", "biometria", "reconocimiento facial",
-        "rostro", "adn", "genetico",
-    ]),
-    ("pago", [
-        "tarjeta", "tarjeta credito", "tarjeta debito", "numero tarjeta", "credit card",
-        "card number", "cvv", "cvv2", "cvc", "pan",
-    ]),
-    ("credencial", [
-        "password", "passwd", "pwd", "contrasena", "clave", "token", "secret",
-        "api key", "private key", "secret key", "access key", "pin",
-    ]),
-    ("financiero", [
-        "salario", "sueldo", "ingreso", "ingresos", "salary", "income", "saldo",
-        "cuenta bancaria", "numero cuenta", "cuenta ahorros", "cuenta corriente", "iban",
-        "patrimonio", "historial crediticio", "score crediticio",
-    ]),
-    ("personal", [
-        # identificación
-        "cedula", "dni", "nit", "identificacion", "documento", "documento identidad",
-        "pasaporte", "rut", "curp", "ssn", "licencia conduccion",
-        # contacto
-        "email", "mail", "correo", "telefono", "tel", "celular", "cel", "movil", "phone",
-        "mobile", "direccion", "address", "domicilio", "residencia",
-        # nombre
-        "nombre", "nombres", "apellido", "apellidos", "name", "first name", "last name",
-        "full name", "nombre completo",
-        # nacimiento, familia
-        "nacimiento", "fecha nacimiento", "fecha nac", "fec nac", "birthdate",
-        "birth date", "dob", "lugar nacimiento", "conyuge", "parentesco", "familiar",
-        "acudiente",
-        # imagen
-        "foto", "fotografia",
-    ]),
-    ("indirecto", [
-        "edad", "sexo", "genero", "gender", "sex", "tipo documento", "nacionalidad",
-        "ip", "ip address", "direccion ip", "mac address", "latitud", "longitud",
-        "geolocalizacion", "coordenadas", "gps", "placa", "ocupacion", "cargo", "puesto",
-        "email corporativo", "telefono oficina", "extension", "username",
-    ]),
-    ("publico", [
-        "estado civil", "profesion", "oficio", "servidor publico",
-    ]),
-    ("comercial", [
-        "precio compra", "margen", "utilidad", "descuento especial", "condicion pago",
-    ]),
+    (
+        "sensible",
+        [
+            # origen racial o étnico
+            "raza",
+            "etnia",
+            "etnico",
+            "origen etnico",
+            "origen racial",
+            # orientación política
+            "orientacion politica",
+            "partido politico",
+            "afiliacion politica",
+            "ideologia",
+            "militancia",
+            # convicciones religiosas o filosóficas
+            "religion",
+            "creencia",
+            "creencia religiosa",
+            "convicciones religiosas",
+            # sindicatos, organizaciones sociales, derechos humanos
+            "sindicato",
+            "sindical",
+            "afiliacion sindical",
+            "organizacion social",
+            "derechos humanos",
+            # salud
+            "salud",
+            "enfermedad",
+            "diagnostico",
+            "medicamento",
+            "patologia",
+            "discapacidad",
+            "eps",
+            "ips",
+            "historia clinica",
+            "seguridad social",
+            "tipo sangre",
+            "grupo sanguineo",
+            "factor rh",
+            "incapacidad medica",
+            "embarazo",
+            # vida sexual
+            "orientacion sexual",
+            "vida sexual",
+            "identidad genero",
+            # biométricos y genéticos
+            "huella",
+            "huella dactilar",
+            "biometrico",
+            "biometria",
+            "reconocimiento facial",
+            "rostro",
+            "adn",
+            "genetico",
+        ],
+    ),
+    (
+        "pago",
+        [
+            "tarjeta",
+            "tarjeta credito",
+            "tarjeta debito",
+            "numero tarjeta",
+            "credit card",
+            "card number",
+            "cvv",
+            "cvv2",
+            "cvc",
+            "pan",
+        ],
+    ),
+    (
+        "credencial",
+        [
+            "password",
+            "passwd",
+            "pwd",
+            "contrasena",
+            "clave",
+            "token",
+            "secret",
+            "api key",
+            "private key",
+            "secret key",
+            "access key",
+            "pin",
+        ],
+    ),
+    (
+        "financiero",
+        [
+            "salario",
+            "sueldo",
+            "ingreso",
+            "ingresos",
+            "salary",
+            "income",
+            "saldo",
+            "cuenta bancaria",
+            "numero cuenta",
+            "cuenta ahorros",
+            "cuenta corriente",
+            "iban",
+            "patrimonio",
+            "historial crediticio",
+            "score crediticio",
+        ],
+    ),
+    (
+        "personal",
+        [
+            # identificación
+            "cedula",
+            "dni",
+            "nit",
+            "identificacion",
+            "documento",
+            "documento identidad",
+            "pasaporte",
+            "rut",
+            "curp",
+            "ssn",
+            "licencia conduccion",
+            # contacto
+            "email",
+            "mail",
+            "correo",
+            "telefono",
+            "tel",
+            "celular",
+            "cel",
+            "movil",
+            "phone",
+            "mobile",
+            "direccion",
+            "address",
+            "domicilio",
+            "residencia",
+            # nombre
+            "nombre",
+            "nombres",
+            "apellido",
+            "apellidos",
+            "name",
+            "first name",
+            "last name",
+            "full name",
+            "nombre completo",
+            # nacimiento, familia
+            "nacimiento",
+            "fecha nacimiento",
+            "fecha nac",
+            "fec nac",
+            "birthdate",
+            "birth date",
+            "dob",
+            "lugar nacimiento",
+            "conyuge",
+            "parentesco",
+            "familiar",
+            "acudiente",
+            # imagen
+            "foto",
+            "fotografia",
+        ],
+    ),
+    (
+        "indirecto",
+        [
+            "edad",
+            "sexo",
+            "genero",
+            "gender",
+            "sex",
+            "tipo documento",
+            "nacionalidad",
+            "ip",
+            "ip address",
+            "direccion ip",
+            "mac address",
+            "latitud",
+            "longitud",
+            "geolocalizacion",
+            "coordenadas",
+            "gps",
+            "placa",
+            "ocupacion",
+            "cargo",
+            "puesto",
+            "email corporativo",
+            "telefono oficina",
+            "extension",
+            "username",
+        ],
+    ),
+    (
+        "publico",
+        [
+            "estado civil",
+            "profesion",
+            "oficio",
+            "servidor publico",
+        ],
+    ),
+    (
+        "comercial",
+        [
+            "precio compra",
+            "margen",
+            "utilidad",
+            "descuento especial",
+            "condicion pago",
+        ],
+    ),
 ]
 
 # Palabras que indican que la columna no describe a una persona: anulan la coincidencia
 _CONTEXTO_NO_PERSONAL = {
-    "producto", "productos", "product", "empresa", "company", "proveedor", "supplier",
-    "articulo", "item", "sku", "categoria", "category", "bodega", "almacen", "sucursal",
-    "tienda", "store", "archivo", "file", "tabla", "table", "campo", "field", "sistema",
-    "system", "servidor", "server", "through", "inventario", "stock",
+    "producto",
+    "productos",
+    "product",
+    "empresa",
+    "company",
+    "proveedor",
+    "supplier",
+    "articulo",
+    "item",
+    "sku",
+    "categoria",
+    "category",
+    "bodega",
+    "almacen",
+    "sucursal",
+    "tienda",
+    "store",
+    "archivo",
+    "file",
+    "tabla",
+    "table",
+    "campo",
+    "field",
+    "sistema",
+    "system",
+    "servidor",
+    "server",
+    "through",
+    "inventario",
+    "stock",
     # conteos y agregados
-    "count", "cnt", "conteo", "qty", "cantidad",
+    "count",
+    "cnt",
+    "conteo",
+    "qty",
+    "cantidad",
 }
 
 
 def _tokens(column_name: str) -> List[str]:
     """``NumeroDocumento`` -> [numero, documento]; ``dirección_IP`` -> [direccion, ip]."""
     sin_tildes = "".join(
-        c for c in unicodedata.normalize("NFKD", column_name) if not unicodedata.combining(c)
+        c
+        for c in unicodedata.normalize("NFKD", column_name)
+        if not unicodedata.combining(c)
     )
     tokens: List[str] = []
     for parte in re.split(r"[^A-Za-z0-9]+", sin_tildes):
@@ -1817,7 +2001,6 @@ class DescriptionGeneratorService:
             and not cleaned_desc.isdigit()
             and len(cleaned_desc.split()) >= 2
         ):  # Al menos 2 palabras
-
             # Capitalizar primera letra si es necesario
             if cleaned_desc[0].islower():
                 cleaned_desc = cleaned_desc[0].upper() + cleaned_desc[1:]

@@ -188,9 +188,7 @@ class ExtractMetadata:
                 logger.debug("Paso 0: Verificando cache...")
                 raw_metadata = self.cache.load(self.db_config, self.force_refresh)
                 if raw_metadata:
-                    logger.info(
-                        "Metadatos cargados desde cache (sin conexión a BD)"
-                    )
+                    logger.info("Metadatos cargados desde cache (sin conexión a BD)")
 
             from_cache = raw_metadata is not None
 
@@ -198,7 +196,9 @@ class ExtractMetadata:
             if raw_metadata is None:
                 # Paso 1: Conectar a la base de datos
                 logger.debug("Paso 1: Conectando a base de datos...")
-                self._step(f"Conectando a {self.db_config.get('type')} en {self.db_config.get('host')}…")
+                self._step(
+                    f"Conectando a {self.db_config.get('type')} en {self.db_config.get('host')}…"
+                )
                 self._connect()
                 logger.debug("Conexión establecida exitosamente")
 
@@ -377,9 +377,7 @@ class ExtractMetadata:
         elif not raw_metadata.get("primary_keys"):
             n = len(schema.tables)
             sujeto = (
-                "La tabla no tiene"
-                if n == 1
-                else f"Ninguna de las {n} tablas tiene"
+                "La tabla no tiene" if n == 1 else f"Ninguna de las {n} tablas tiene"
             )
             warnings.append(
                 f"{sujeto} llave primaria visible: puede que el usuario no tenga "
@@ -447,7 +445,8 @@ class ExtractMetadata:
             full_name = f"{schema_name}.{table_name}"
             table_info = tables_dict.get(full_name)
             matches = [
-                col for col in (table_info["columns"] if table_info else [])
+                col
+                for col in (table_info["columns"] if table_info else [])
                 if col.name == column_name
             ]
             for col in matches:
@@ -542,7 +541,9 @@ class ExtractMetadata:
                 "extraction_date": datetime.now().isoformat(),
                 # Lo que no tiene lugar en las tablas del DBML: el formatter lo escribe
                 # comentado (N20, N26)
-                "unextracted": [tuple(row) for row in raw_metadata.get("unextracted", [])],
+                "unextracted": [
+                    tuple(row) for row in raw_metadata.get("unextracted", [])
+                ],
                 "orphan_primary_keys": orphan_primary_keys,
             },
         )

@@ -17,12 +17,27 @@ LAB_DIR = Path(__file__).resolve().parents[2] / "lab"
 
 # Credenciales públicas del laboratorio (las mismas de docker-compose.yml y los .sql)
 LAB = {
-    "postgres": {"host": "localhost", "port": 5433, "database": "scv",
-                 "admin": ("postgres", "postgres"), "lector": ("lector", "Lect0r!;x=1")},
-    "mariadb": {"host": "127.0.0.1", "port": 3307, "database": "scv",
-                "admin": ("root", "root"), "lector": ("scv", "x")},
-    "mssql": {"host": "localhost", "port": 14333, "database": "scv",
-              "admin": ("sa", "Scavengr_Lab_2026!"), "lector": ("lector", "Lect0r!;x=1")},
+    "postgres": {
+        "host": "localhost",
+        "port": 5433,
+        "database": "scv",
+        "admin": ("postgres", "postgres"),
+        "lector": ("lector", "Lect0r!;x=1"),
+    },
+    "mariadb": {
+        "host": "127.0.0.1",
+        "port": 3307,
+        "database": "scv",
+        "admin": ("root", "root"),
+        "lector": ("scv", "x"),
+    },
+    "mssql": {
+        "host": "localhost",
+        "port": 14333,
+        "database": "scv",
+        "admin": ("sa", "Scavengr_Lab_2026!"),
+        "lector": ("lector", "Lect0r!;x=1"),
+    },
 }
 
 
@@ -47,7 +62,9 @@ def _odbc_driver() -> str:
     configured = os.environ.get("SCAVENGR_LAB_ODBC_DRIVER")
     if configured:
         return configured
-    drivers = sorted(d for d in pyodbc.drivers() if d.startswith("ODBC Driver") and "SQL Server" in d)
+    drivers = sorted(
+        d for d in pyodbc.drivers() if d.startswith("ODBC Driver") and "SQL Server" in d
+    )
     if not drivers:
         _lab_unavailable("no hay un driver ODBC de SQL Server instalado")
     return drivers[-1]
@@ -60,13 +77,25 @@ def _connect(engine: str, user: str) -> Any:
         if engine == "postgres":
             import psycopg2
 
-            return psycopg2.connect(host=cfg["host"], port=cfg["port"], dbname=cfg["database"],
-                                    user=name, password=password, connect_timeout=5)
+            return psycopg2.connect(
+                host=cfg["host"],
+                port=cfg["port"],
+                dbname=cfg["database"],
+                user=name,
+                password=password,
+                connect_timeout=5,
+            )
         if engine == "mariadb":
             import mysql.connector
 
-            return mysql.connector.connect(host=cfg["host"], port=cfg["port"], database=cfg["database"],
-                                           user=name, password=password, connection_timeout=5)
+            return mysql.connector.connect(
+                host=cfg["host"],
+                port=cfg["port"],
+                database=cfg["database"],
+                user=name,
+                password=password,
+                connection_timeout=5,
+            )
         import pyodbc
 
         conn_str = (
@@ -102,7 +131,9 @@ def _env_line(key: str, value: Any) -> str:
 
 
 @pytest.fixture
-def lab_env_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., Path]:
+def lab_env_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Callable[..., Path]:
     """Escribe un .env del laboratorio y aísla el entorno, como lo vería un usuario de la CLI.
 
     El directorio actual y el home apuntan a `tmp_path` (sin `.env` ni `~/.scavengr.env`
@@ -120,7 +151,9 @@ def lab_env_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..
         cfg = LAB[engine]
         name, password = cfg[user]
         values = {
-            "DB_TYPE": {"postgres": "postgresql", "mariadb": "mysql", "mssql": "mssql"}[engine],
+            "DB_TYPE": {"postgres": "postgresql", "mariadb": "mysql", "mssql": "mssql"}[
+                engine
+            ],
             "DB_HOST": cfg["host"],
             "DB_PORT": cfg["port"],
             "DB_NAME": cfg["database"],
@@ -132,7 +165,10 @@ def lab_env_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..
             # Certificado autofirmado del contenedor; ODBC 18 cifra por defecto
             values["DB_TRUST_SERVER_CERTIFICATE"] = "yes"
         path = tmp_path / f"{engine}-{user}.env"
-        path.write_text("\n".join(_env_line(k, v) for k, v in values.items()) + "\n", encoding="utf-8")
+        path.write_text(
+            "\n".join(_env_line(k, v) for k, v in values.items()) + "\n",
+            encoding="utf-8",
+        )
         return path
 
     yield factory
@@ -150,8 +186,13 @@ def dbml_check(tmp_path: Path) -> Callable[[str], Dict[str, Any]]:
     def check(dbml: str) -> Dict[str, Any]:
         path = tmp_path / "check.dbml"
         path.write_text(dbml, encoding="utf-8")
-        out = subprocess.run([node, str(LAB_DIR / "dbmlcheck.js"), str(path)],
-                             capture_output=True, text=True, encoding="utf-8", check=False).stdout
+        out = subprocess.run(
+            [node, str(LAB_DIR / "dbmlcheck.js"), str(path)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        ).stdout
         return {"valid": out.startswith("VALID"), "output": out.strip()}
 
     return check

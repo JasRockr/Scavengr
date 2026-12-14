@@ -27,13 +27,16 @@ def _col(tabla, nombre):
 
 class TestColumnas:
     def test_nombres_entre_comillas(self, tmp_path):
-        tablas, _ = _parse(tmp_path, """
+        tablas, _ = _parse(
+            tmp_path,
+            """
             Table public.clientes {
               id integer [pk, not null]
               "FechaNacimiento" date
               "Nombre Completo" varchar(120) [not null]
             }
-        """)
+        """,
+        )
         cols = tablas["public.clientes"].columns
         assert [c.name for c in cols] == ["id", "FechaNacimiento", "Nombre Completo"]
         assert _col(tablas["public.clientes"], "Nombre Completo").is_nullable is False
@@ -42,7 +45,10 @@ class TestColumnas:
         "linea, tipo",
         [
             ('u "int(10) unsigned"', "int(10) unsigned"),
-            ('t "timestamp(3) with time zone" [not null]', "timestamp(3) with time zone"),
+            (
+                't "timestamp(3) with time zone" [not null]',
+                "timestamp(3) with time zone",
+            ),
             ("e enum('x','y')", "enum('x','y')"),
             ("d decimal(12, 2)", "decimal(12, 2)"),
             ("a text[] [not null]", "text[]"),
@@ -57,13 +63,16 @@ class TestColumnas:
 
     def test_atributos_con_comas_y_corchetes_en_cadenas(self, tmp_path):
         """`pk` y `not null` como atributo, no como texto dentro de una nota o un default."""
-        tablas, _ = _parse(tmp_path, """
+        tablas, _ = _parse(
+            tmp_path,
+            """
             Table s.t {
               a int [note: 'no es pk, ni not null ] de nada']
               b int [default: `'[x]'`, pk]
               c varchar(10) [note: 'primary key no'] // comentario con [pk]
             }
-        """)
+        """,
+        )
         t = tablas["s.t"]
         assert [(c.name, c.is_pk, c.is_nullable) for c in t.columns] == [
             ("a", False, True),
@@ -73,7 +82,9 @@ class TestColumnas:
 
     def test_nota_multilinea_y_llaves_en_cadenas(self, tmp_path):
         """El texto de una nota no son columnas, y una `}` dentro de una cadena no cierra la tabla."""
-        tablas, _ = _parse(tmp_path, """
+        tablas, _ = _parse(
+            tmp_path,
+            """
             Table s.t as T [headercolor: #3498DB] {
               a int [default: `'}'`]
               Note: '''
@@ -88,7 +99,8 @@ class TestColumnas:
             Table s.u {
               c int
             }
-        """)
+        """,
+        )
         assert [c.name for c in tablas["s.t"].columns] == ["a", "b"]
         assert [i.name for i in tablas["s.t"].indexes] == ["ix"]
         assert [c.name for c in tablas["s.u"].columns] == ["c"]
@@ -96,19 +108,24 @@ class TestColumnas:
 
 class TestTablasYReferencias:
     def test_tabla_entre_comillas(self, tmp_path):
-        tablas, _ = _parse(tmp_path, """
+        tablas, _ = _parse(
+            tmp_path,
+            """
             Table dbo."Order Details" {
               "Id" int [pk]
             }
             Table "Ventas"."Pedidos" {
               id int
             }
-        """)
+        """,
+        )
         assert set(tablas) == {"dbo.Order Details", "Ventas.Pedidos"}
         assert _col(tablas["dbo.Order Details"], "Id").is_pk
 
     def test_referencias_entre_comillas(self, tmp_path):
-        _, refs = _parse(tmp_path, """
+        _, refs = _parse(
+            tmp_path,
+            """
             Table dbo."Clientes" {
               "Id" int [pk]
               a int
@@ -121,8 +138,12 @@ class TestTablasYReferencias:
               y int
             }
             Ref: dbo."Order Details".(x, y) > dbo."Clientes".(a, b)
-        """)
-        assert sorted((r.from_table, tuple(r.columns), r.to_table, tuple(r.ref_columns)) for r in refs) == [
+        """,
+        )
+        assert sorted(
+            (r.from_table, tuple(r.columns), r.to_table, tuple(r.ref_columns))
+            for r in refs
+        ) == [
             ("dbo.Order Details", ("cliente",), "dbo.Clientes", ("Id",)),
             ("dbo.Order Details", ("x", "y"), "dbo.Clientes", ("a", "b")),
         ]
@@ -146,8 +167,19 @@ def _schema_con_nombres_raros():
             Column(name="ClienteId", type="int"),
         ],
     )
-    fk = Relationship(from_table="dbo.Order Details", from_column="ClienteId", to_table="dbo.Clientes", to_column="Id")
-    return DatabaseSchema(name="scv", tables=[clientes, detalle], relationships=[fk], indexes=[], metadata={})
+    fk = Relationship(
+        from_table="dbo.Order Details",
+        from_column="ClienteId",
+        to_table="dbo.Clientes",
+        to_column="Id",
+    )
+    return DatabaseSchema(
+        name="scv",
+        tables=[clientes, detalle],
+        relationships=[fk],
+        indexes=[],
+        metadata={},
+    )
 
 
 class TestFormatter:
@@ -160,11 +192,21 @@ class TestFormatter:
         """Todo lo que escribe el formatter vuelve igual al leerlo (C4)."""
         schema = _schema_con_nombres_raros()
         path = tmp_path / "rt.dbml"
-        path.write_text(DBMLFormatter(schema=schema, metadata={}).format(), encoding="utf-8")
+        path.write_text(
+            DBMLFormatter(schema=schema, metadata={}).format(), encoding="utf-8"
+        )
 
         result = DBMLParser(str(path)).parse()
-        leidas = {(t.name, c.name, c.type, c.is_pk) for t in result["tables"] for c in t.columns}
-        esperadas = {(f"{t.schema}.{t.name}", c.name, c.type, c.is_pk) for t in schema.tables for c in t.columns}
+        leidas = {
+            (t.name, c.name, c.type, c.is_pk)
+            for t in result["tables"]
+            for c in t.columns
+        }
+        esperadas = {
+            (f"{t.schema}.{t.name}", c.name, c.type, c.is_pk)
+            for t in schema.tables
+            for c in t.columns
+        }
         assert leidas == esperadas
         ((rel),) = result["relationships"]
         assert (rel.from_table, rel.columns, rel.to_table, rel.ref_columns) == (

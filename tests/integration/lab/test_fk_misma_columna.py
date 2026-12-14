@@ -31,13 +31,17 @@ def fk_misma_columna(lab_connect):
         cur.execute("DROP SCHEMA prueba_a4 CASCADE")
 
 
-def test_extract_omite_la_fk_avisa_y_el_dbml_es_valido(fk_misma_columna, lab_env_file, tmp_path, dbml_check):
+def test_extract_omite_la_fk_avisa_y_el_dbml_es_valido(
+    fk_misma_columna, lab_env_file, tmp_path, dbml_check
+):
     config = EnvConfigManager(str(lab_env_file("postgres"))).get_db_config()
     salida = tmp_path / "pg.dbml"
     result = ExtractMetadata(config).execute(str(salida))
     assert result.success, result.error_message
 
-    assert any("fk_misma" in w and "prueba_a4.emp" in w for w in result.warnings), result.warnings
+    assert any("fk_misma" in w and "prueba_a4.emp" in w for w in result.warnings), (
+        result.warnings
+    )
     dbml = salida.read_text(encoding="utf-8")
     assert "jefe_id integer [ref: > prueba_a4.emp.id]" in dbml
     assert "// Ref fk_misma: prueba_a4.emp.id > prueba_a4.emp.id" in dbml

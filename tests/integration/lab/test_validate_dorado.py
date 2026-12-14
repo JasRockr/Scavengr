@@ -19,5 +19,7 @@ ARCHIVOS = sorted(CORPUS.glob("*/*.dbml"))
 @pytest.mark.parametrize("path", ARCHIVOS, ids=lambda p: f"{p.parent.name}/{p.stem}")
 def test_validate_coincide_con_dbml_core(path, dbml_check):
     oficial = dbml_check(path.read_text(encoding="utf-8"))["valid"]
-    assert oficial == (path.parent.name == "validos"), "archivo en la carpeta equivocada"
+    assert oficial == (path.parent.name == "validos"), (
+        "archivo en la carpeta equivocada"
+    )
     assert ValidateDBML().execute(str(path)).is_valid == oficial
