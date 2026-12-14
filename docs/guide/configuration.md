@@ -49,12 +49,12 @@ También puedes definir las variables en la consola. Duran lo que dure la sesió
     scavengr extract -o esquema.dbml
     ```
 
-Sin archivos `.env`, `extract` lo dice en la primera línea:
+Sin archivos `.env`, `extract` lo dice en la primera línea. Así sale contra el laboratorio (con `DB_PORT=5433`):
 
 ```text
 $ scavengr extract -o esquema.dbml
 Configuración: variables del proceso (no hay archivos .env)
-Base de datos: postgresql en localhost:5432
+Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
 Aviso: La base tiene objetos que esta versión no extrae: 1 tabla particionada, 1 vista, 2 comentarios. Van listados al inicio del DBML.
 DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 1,963 bytes)

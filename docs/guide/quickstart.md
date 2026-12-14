@@ -81,7 +81,10 @@ La primera línea dice qué archivos de configuración se leyeron, la segunda a 
 $ scavengr extract -o esquema.dbml
 Configuración cargada desde: C:\proyectos\mi-bd\.env
 Base de datos: postgresql en localhost:5433
-Error: No se pudo conectar a PostgreSQL: connection to server at "localhost" (127.0.0.1), port 5433 failed: Connection refused
+Error: No se pudo conectar a PostgreSQL: connection to server at "localhost" (::1), port 5433 failed: Connection refused (0x0000274D/10061)
+	Is the server running on that host and accepting TCP/IP connections?
+connection to server at "localhost" (127.0.0.1), port 5433 failed: Connection refused (0x0000274D/10061)
+	Is the server running on that host and accepting TCP/IP connections?
 ```
 
 ## 4. Revisar el DBML
@@ -100,7 +103,7 @@ Las advertencias no hacen fallar el comando. Abre el archivo en [dbdiagram.io](h
 
 ```text
 $ scavengr dictionary -i esquema.dbml -o diccionario.xlsx
-Diccionario generado: diccionario.xlsx (33 entradas, EXCEL, 10,108 bytes)
+Diccionario generado: diccionario.xlsx (33 entradas, EXCEL, 10,112 bytes)
 
 $ scavengr report -i esquema.dbml -o informe.xlsx
 Informe generado: informe.xlsx (XLSX, 7 tablas, 33 columnas, calidad 49.39%)

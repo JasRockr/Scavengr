@@ -115,8 +115,8 @@ Cada comando dice qué hizo y termina con código 0 si salió bien o 1 si no. Lo
 
 ```text
 $ scavengr extract -o esquema.dbml
-Configuración cargada desde: .env
-Base de datos: postgresql en localhost:5432
+Configuración cargada desde: C:\proyectos\mi-bd\.env
+Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
 Aviso: La base tiene objetos que esta versión no extrae: 1 tabla particionada, 1 vista, 2 comentarios. Van listados al inicio del DBML.
 DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 1,963 bytes)
@@ -167,7 +167,7 @@ Crea el archivo `.env` con la plantilla. Si ya existe, pregunta antes de sobresc
 
 ### `info`
 
-Muestra la versión de Scavengr y de Python, los drivers instalados de cada motor (o cómo instalar el que falte), qué archivos `.env` se cargarían (nunca su contenido), la carpeta de la caché y los enlaces a la documentación. Sirve para revisar el entorno o adjuntarlo a un reporte.
+Muestra la versión de Scavengr y de Python, los drivers instalados de cada motor (o la orden para instalar el que falte, con el gestor que instaló Scavengr), qué archivos `.env` se cargarían (nunca su contenido), la carpeta de la caché y los enlaces a la documentación. Avisa, sin tocar nada, de otras instalaciones de Scavengr en el `PATH`. Sirve para revisar el entorno o adjuntarlo a un reporte.
 
 ## Permisos en la base de datos
 

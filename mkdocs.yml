@@ -109,6 +109,8 @@ nav:
       - Comandos CLI: guide/commands.md
   - Fuentes legales: legal/fuentes.md
   - API Reference:
+      - Config:
+          - EnvConfigManager: api/config/env_config.md
       - Core:
           - Entidades: api/core/entities.md
           - Interfaces: api/core/interfaces.md
@@ -122,12 +124,14 @@ nav:
           - Database:
               - Connector: api/infrastructure/database/connector.md
               - Scanners: api/infrastructure/database/scanners.md
+          - Cache: api/infrastructure/cache/metadata_cache.md
           - Exporters: api/infrastructure/exporters/output_writer.md
           - Formatters: api/infrastructure/formatters/dbml_formatter.md
           - Parsers: api/infrastructure/parsers/dbml_parser.md
       - Utils:
           - Constants: api/utils/constants.md
           - Exceptions: api/utils/exceptions.md
+          - Logging: api/utils/logging_config.md
           - Validators: api/utils/validators.md
   - Contribuir: contributing.md
   - Changelog: changelog.md
