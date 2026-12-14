@@ -236,7 +236,7 @@ class MetadataCache:
             else:
                 # Se convierte antes de abrir el archivo: si falla, no queda a medias
                 content = json.dumps(_to_json(cache_data), ensure_ascii=False)
-                with open(cache_path, "w", encoding="utf-8") as f:
+                with open(cache_path, "w", encoding="utf-8", newline="\n") as f:
                     f.write(content)
             if os.name == "posix":
                 os.chmod(cache_path, 0o600)

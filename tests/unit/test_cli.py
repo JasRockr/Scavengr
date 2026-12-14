@@ -101,8 +101,9 @@ class TestInitCommand:
 
                         # Verificar que se intentó abrir el archivo correcto
                         expected_path = os.path.join(temp_home, ".scavengr.env")
+                        # Con LF en cualquier sistema (N28)
                         mock_file.assert_called_once_with(
-                            expected_path, "w", encoding="utf-8"
+                            expected_path, "w", encoding="utf-8", newline="\n"
                         )
 
                         # Verificar que se escribió contenido

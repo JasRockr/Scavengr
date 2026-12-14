@@ -113,6 +113,9 @@ def _ejecutar(argv: List[str], carpeta: Path) -> str:
     stdout y stderr van al mismo stream, así queda el orden real. El indicador de
     progreso se apaga: en una terminal se borra al terminar y no forma parte del resultado.
     """
+    from rich.color import ColorSystem
+    from rich.console import Console as RichConsole
+
     from scavengr import cli
 
     crudo = io.BytesIO()
@@ -129,7 +132,8 @@ def _ejecutar(argv: List[str], carpeta: Path) -> str:
         # captura es la misma en cualquier sistema donde se genere
         with _entorno(carpeta), mock.patch.object(cli, "_interactive", lambda stream: True), \
                 mock.patch.object(cli.Console, "status", sin_progreso), \
-                mock.patch("rich.console.detect_legacy_windows", return_value=False):
+                mock.patch("rich.console.detect_legacy_windows", return_value=False), \
+                mock.patch.object(RichConsole, "_detect_color_system", return_value=ColorSystem.TRUECOLOR):
             codigo = cli.main(argv)
     finally:
         sys.stdout, sys.stderr = salida, errores

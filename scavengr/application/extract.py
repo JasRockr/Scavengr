@@ -575,7 +575,7 @@ class ExtractMetadata:
         self._dbml_gaps = list(formatter.gaps)
 
         # Guardar archivo
-        with open(output_path, "w", encoding="utf-8") as f:
+        with open(output_path, "w", encoding="utf-8", newline="\n") as f:
             f.write(dbml_content)
 
         logger.info(f"Archivo DBML guardado: {output_path}")
