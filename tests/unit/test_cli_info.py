@@ -73,12 +73,60 @@ def test_driver_que_falta_dice_como_instalarlo(capsys, monkeypatch):
 
     def sin_psycopg2(name, *args, **kwargs):
         if name.startswith("psycopg2"):
-            raise ImportError("No module named 'psycopg2'", name="psycopg2")
+            raise ModuleNotFoundError("No module named 'psycopg2'", name="psycopg2")
         return importar(name, *args, **kwargs)
 
     monkeypatch.setattr(importlib, "import_module", sin_psycopg2)
     _, out, _ = _info(capsys)
     assert 'PostgreSQL: no instalado (pip install "scavengr[postgres]")' in out
+
+
+def test_driver_instalado_que_no_carga_no_se_da_por_ausente(capsys, monkeypatch):
+    # pyodbc en un Linux sin unixODBC: el paquete está, pero su biblioteca del sistema
+    # no. Python da ImportError con name='pyodbc' (visto en python:3.14-slim); decir
+    # "no instalado" y sugerir reinstalarlo no lo arregla
+    importar = importlib.import_module
+
+    def sin_libodbc(name, *args, **kwargs):
+        if name == "pyodbc":
+            raise ImportError(
+                "libodbc.so.2: cannot open shared object file: No such file or directory",
+                name="pyodbc",
+            )
+        return importar(name, *args, **kwargs)
+
+    monkeypatch.setattr(importlib, "import_module", sin_libodbc)
+    _, out, _ = _info(capsys)
+    linea = next(linea for linea in out.splitlines() if linea.startswith("SQL Server:"))
+    assert "instalado, pero no carga: libodbc.so.2" in linea
+    assert "unixODBC" in linea
+    assert "no instalado" not in linea
+
+
+@pytest.mark.parametrize(
+    "prefijo, orden",
+    [
+        # pipx y uv instalan cada herramienta en su propio entorno: pip install
+        # instalaría el driver en otro Python. Se repiten los extras que ya están,
+        # porque reinstalar con otros extras los quitaría
+        (
+            ".local/share/pipx/venvs/scavengr",
+            'pipx install --force "scavengr[postgres,mssql]"',
+        ),
+        (
+            "AppData/Roaming/uv/data/tools/scavengr",
+            'uv tool install --force "scavengr[postgres,mssql]"',
+        ),
+        (".local/share/uv/tools/scavengr", 'uv tool install --force "scavengr[postgres,mssql]"'),
+        ("proyecto/.venv", 'pip install "scavengr[postgres]"'),
+    ],
+)
+def test_driver_que_falta_con_la_orden_del_gestor(
+    capsys, monkeypatch, tmp_path, prefijo, orden
+):
+    monkeypatch.setattr(cli.sys, "prefix", str(tmp_path / prefijo))
+    monkeypatch.setattr(cli, "_installed_engines", lambda: ["SQL Server"])
+    assert cli._add_driver_hint("postgres") == orden
 
 
 def test_muestra_que_archivos_se_cargan_nunca_su_contenido(capsys, tmp_path):
