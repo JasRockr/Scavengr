@@ -4,15 +4,13 @@ Este módulo implementa la lógica de aplicación para validar la sintaxis
 y estructura de archivos DBML.
 
 Examples:
-    >>> from scavengr.application.validate import ValidateDBML
-    >>> use_case = ValidateDBML()
-    >>> result = use_case.execute("schema.dbml")
-    >>> print(result.is_valid)
+    >>> from scavengr.application.validate import ValidateDBML  # doctest: +SKIP
+    >>> use_case = ValidateDBML()  # doctest: +SKIP
+    >>> result = use_case.execute("schema.dbml")  # doctest: +SKIP
+    >>> print(result.is_valid)  # doctest: +SKIP
     True
 
 Author: Json Rivera
-Date: 2025-09-26
-Version: 0.0.1
 """
 
 import logging
@@ -35,7 +33,7 @@ class ValidationIssue:
     """Representa un problema encontrado durante la validación.
 
     Attributes:
-        severity (str): Nivel de severidad ('error', 'warning', 'info').
+        severity (str): ``error`` (el archivo no es DBML válido) o ``warning``.
         line (Optional[int]): Número de línea donde ocurre el problema.
         column (Optional[int]): Columna dentro de esa línea, si se conoce.
         message (str): Descripción del problema.
@@ -113,9 +111,9 @@ class ValidateDBML:
     5. Integridad de relaciones
 
     Examples:
-        >>> use_case = ValidateDBML()
-        >>> result = use_case.execute("schema.dbml")
-        >>> if result.is_valid:
+        >>> use_case = ValidateDBML()  # doctest: +SKIP
+        >>> result = use_case.execute("schema.dbml")  # doctest: +SKIP
+        >>> if result.is_valid:  # doctest: +SKIP
         ...     print(f"Válido: {result.tables_count} tablas")
         ... else:
         ...     for error in result.get_errors():
@@ -124,8 +122,7 @@ class ValidateDBML:
 
     def __init__(self) -> None:
         """Inicializa el caso de uso de validación."""
-        # Note: DBMLParser actual requiere file_path en constructor
-        # No inicializamos el parser aquí
+        # Sin estado: el parser recibe la ruta del archivo, así que se crea en execute()
         pass
 
     def execute(self, file_path: str) -> ValidationResult:
@@ -223,9 +220,6 @@ class ValidateDBML:
                     message=f"El parser de DBML rechaza el archivo: {check.message}",
                 )
             )
-
-        # Validación 6: Validaciones de calidad (problemas de generación)
-        issues.extend(self._validate_quality_issues(schema))
 
         is_valid = not any(issue.severity == "error" for issue in issues)
         tables_count = len(schema.tables)
@@ -472,148 +466,3 @@ class ValidateDBML:
                     )
 
         return issues
-
-    def _validate_quality_issues(self, schema: DatabaseSchema) -> List[ValidationIssue]:
-        """Valida problemas de calidad de generación DBML.
-
-        Detecta problemas que serán "arreglados" automáticamente durante la generación:
-        1. PostgreSQL: Identificadores CamelCase sin escapar
-        2. PostgreSQL: Tipos con espacios sin normalizar
-
-        Args:
-            schema (DatabaseSchema): Esquema a validar.
-
-        Returns:
-            List[ValidationIssue]: Lista de problemas de calidad detectados.
-        """
-        issues = []
-
-        # Agrupar columnas por tabla para análisis más eficiente
-        for table in schema.tables:
-            # Detectar problemas PostgreSQL
-            pgsql_issues = self._detect_postgresql_issues(table)
-            issues.extend(pgsql_issues)
-
-        return issues
-
-    def _detect_postgresql_issues(self, table: Table) -> List[ValidationIssue]:
-        """Detecta problemas de PostgreSQL.
-
-        Args:
-            table: Tabla a analizar.
-
-        Returns:
-            List[ValidationIssue]: Lista de problemas PostgreSQL.
-        """
-        issues: List[ValidationIssue] = []
-
-        # Verificar si es tabla PostgreSQL
-        if not self._is_postgresql_table(table):
-            return issues
-
-        for column in table.columns:
-            col_name = column.name
-            col_type = column.type or ""
-
-            # Detectar CamelCase sin escapar
-            if self._has_camelcase(col_name):
-                issues.append(
-                    ValidationIssue(
-                        severity="warning",
-                        message=(
-                            f"[PostgreSQL] Identificador CamelCase detectado '{col_name}' "
-                            f"en tabla '{table.name}' sera escapado automaticamente "
-                            'con comillas dobles ("ValidoDesde")'
-                        ),
-                        context=f"Columna: {col_name}",
-                    )
-                )
-
-            # Detectar tipos con espacios
-            if " " in col_type:
-                issues.append(
-                    ValidationIssue(
-                        severity="warning",
-                        message=(
-                            f"[PostgreSQL] Tipo con espacios detectado '{col_type}' "
-                            f"en columna '{col_name}' de tabla '{table.name}' "
-                            "sera normalizado automaticamente (ej: 'timestamp without time zone' -> 'timestamp')"
-                        ),
-                        context=f"Columna: {col_name} | Tipo: {col_type}",
-                    )
-                )
-
-        return issues
-
-    def _is_postgresql_table(self, table: Table) -> bool:
-        """Verifica si la tabla proviene de PostgreSQL.
-
-        Args:
-            table: Tabla a verificar.
-
-        Returns:
-            bool: True si es tabla PostgreSQL.
-        """
-        # Heurística: Verificar metadatos
-        metadata = getattr(table, "metadata", {})
-        engine = (
-            metadata.get("engine", "").lower() if isinstance(metadata, dict) else ""
-        )
-
-        if "postgres" in engine or "postgresql" in engine or "pg" in engine:
-            return True
-
-        # Por convención: Si tiene tipos específicos de PostgreSQL
-        for column in table.columns:
-            col_type = (column.type or "").lower()
-            pgsql_types = [
-                "serial",
-                "bigserial",
-                "smallserial",
-                "bytea",
-                "timestamp without time zone",
-                "timestamp with time zone",
-                "character varying",
-                "smallint",
-                "uuid",
-                "json",
-                "jsonb",
-            ]
-            if any(pgsql_type in col_type for pgsql_type in pgsql_types):
-                return True
-
-        return False
-
-    def _has_camelcase(self, identifier: str) -> bool:
-        """Verifica si un identificador contiene CamelCase.
-
-        Args:
-            identifier (str): Identificador a verificar.
-
-        Returns:
-            bool: True si contiene CamelCase.
-        """
-        # CamelCase: Tiene mayúsculas internas (no al inicio de palabra)
-        # Ejemplo: ValidoDesde, FechaModificacion, userID
-
-        # Ignorar si es todo mayúsculas (CONSTANTE) o todo minúsculas
-        if identifier.isupper() or identifier.islower():
-            return False
-
-        # Ignorar si es snake_case puro
-        if "_" in identifier:
-            # Verificar cada parte del snake_case
-            parts = identifier.split("_")
-            has_camelcase_part = False
-            for part in parts:
-                if (
-                    part
-                    and not part[0].isupper()
-                    and any(c.isupper() for c in part[1:])
-                ):
-                    has_camelcase_part = True
-                    break
-            return has_camelcase_part
-
-        # Si no tiene guión bajo y tiene mayúsculas internas, es CamelCase
-        return any(c.isupper() for c in identifier[1:])

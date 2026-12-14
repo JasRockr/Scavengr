@@ -1,23 +1,20 @@
 """scavengr.core.interfaces
 ===========================
 
-Interfaces (Ports) del dominio.
-Define contratos que deben implementar los adaptadores de infraestructura.
+Interfaces (puertos) previstas para los adaptadores de infraestructura.
 
-Siguiendo el principio de Inversión de Dependencias (DIP):
-- El dominio define QUÉ necesita (interfaces)
-- La infraestructura implementa CÓMO lo hace (adaptadores)
+Hoy ningún adaptador las implementa y sus firmas no coinciden: ``DBMLFormatter.format()``
+no recibe el esquema, ``DBMLParser.parse()`` devuelve un diccionario y ``OutputWriter``
+escribe con ``write()``. Se exportan como contrato para el modelo canónico de la Fase 1.
 
 Author: Json Rivera
-Date: 2025-09-26
-Version: 0.0.1
 """
 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any, List, Optional, Tuple, Union
+from typing import Any, List, Tuple, Union
 
 from scavengr.core.entities import DatabaseSchema
 
@@ -42,11 +39,12 @@ class IMetadataScanner(ABC):
         pass
 
     @abstractmethod
-    def get_columns(self) -> List[Tuple[str, str, bool, bool, Optional[str]]]:
+    def get_columns(self) -> List[Tuple[Any, ...]]:
         """Obtiene información de columnas de las tablas.
 
         Returns:
-            List[Tuple]: Lista de tuplas con (table, column, is_pk, is_fk, default).
+            List[Tuple]: Una fila por columna: (schema, table, column, data_type,
+            max_length, precision, is_nullable, default), como los escáneres.
         """
         pass
 

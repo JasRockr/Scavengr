@@ -7,7 +7,6 @@ Esta capa contiene los casos de uso que orquestan los componentes del dominio
 y la infraestructura para implementar las funcionalidades de la aplicación.
 
 Casos de Uso Disponibles:
-    - InitConfiguration: Inicialización y configuración del entorno
     - ExtractMetadata: Extracción de metadatos desde bases de datos
     - ValidateDBML: Validación de archivos DBML
     - GenerateDictionary: Generación de diccionarios de datos
@@ -20,10 +19,10 @@ Principios:
     - Testeable y mantenible
 
 Examples:
-    >>> from scavengr.application import ExtractMetadata
-    >>> use_case = ExtractMetadata(db_config, gen_config)
-    >>> result = use_case.execute("output.dbml")
-    >>> print(result.success)
+    >>> from scavengr.application import ExtractMetadata  # doctest: +SKIP
+    >>> use_case = ExtractMetadata(db_config, gen_config)  # doctest: +SKIP
+    >>> result = use_case.execute("output.dbml")  # doctest: +SKIP
+    >>> print(result.success)  # doctest: +SKIP
     True
 """
 

@@ -1,11 +1,10 @@
 """
-Módulo para el análisis de archivos DBML.
-Parsea archivos DBML y genera una estructura de datos que representa el esquema.
-Este módulo combina las mejores características para procesar archivos DBML de manera robusta.
+Lector de archivos DBML: tablas, columnas, índices y referencias, a las entidades del
+dominio. Es tolerante a propósito (lee lo que puede); la validez del archivo la revisa
+``dbml_syntax`` con la gramática completa. Lo que no lee (``Enum``, ``TableGroup``…)
+lo avisa en ``warnings``.
 
 Author: Json Rivera
-Date: 2025-09-26
-Version: 0.0.1
 """
 
 import os
@@ -320,7 +319,6 @@ class DBMLParser:
     def parse(self) -> Dict[str, Any]:
         """
         Parsea el archivo DBML y devuelve un diccionario con la estructura del esquema.
-        Versión robusta con mejor validación y manejo de errores.
 
         Returns:
             Dict[str, Any]: Estructura del esquema de la base de datos
@@ -356,7 +354,7 @@ class DBMLParser:
             # Convertir a lista de objetos Table para compatibilidad
             tables_list = list(self.tables.values())
 
-            # Construir resultado con formato esperado por data_generator
+            # El resultado: lo que leen dictionary, report y validate
             schema = {
                 "tables": tables_list,
                 "relationships": self.relationships,
@@ -371,7 +369,6 @@ class DBMLParser:
     def _parse_tables(self, content: str) -> None:
         """
         Parsea las definiciones de tablas con mejor manejo de atributos.
-        Versión robusta que combina ambas implementaciones.
 
         Args:
             content: Contenido del archivo DBML
@@ -464,7 +461,7 @@ class DBMLParser:
                     ),
                     ref_table=ref_table,
                     ref_column=ref_column,
-                    attributes=attributes,  # Mantenemos para compatibilidad
+                    attributes=attributes,  # los atributos tal como vienen en el DBML
                 )
             )
 
@@ -618,10 +615,7 @@ class DBMLParser:
         self.relationships.append(rel)
 
     def _identify_master_tables(self) -> None:
-        """
-        Identificar tablas maestras basadas en relaciones.
-        Lógica robusta de /src.
-        """
+        """Marca como maestras las tablas que son destino de alguna referencia."""
         # Tablas que son referenciadas por otras
         referenced_tables = set()
         for rel in self.relationships:

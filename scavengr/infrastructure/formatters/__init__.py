@@ -1,8 +1,7 @@
 """scavengr.infrastructure.formatters
 ======================================
 
-Formateadores de salida.
-Transforma entidades del dominio a formatos específicos (DBML, JSON, etc.).
+Escritura de DBML (``DBMLFormatter``).
 """
 
 from scavengr.infrastructure.formatters.dbml_formatter import DBMLFormatter

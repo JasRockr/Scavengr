@@ -1,10 +1,11 @@
 """
-Módulo para gestión segura de configuración basada en variables de entorno.
-Toda la configuración se obtiene desde archivos .env
+Configuración de la conexión y de las salidas.
+
+Combina las variables del proceso con los archivos ``.env`` (``.env.local``, ``.env`` y
+``~/.scavengr.env``, o solo el de ``--env-file``) sin escribir en ``os.environ``. El
+orden de precedencia está en ``EnvConfigManager``.
 
 Author: Json Rivera
-Date: 2025-10-09
-Version: 0.0.3
 """
 
 import logging
@@ -73,9 +74,10 @@ def _read_env_file(path: str) -> Dict[str, str]:
 
 
 class EnvConfigManager:
-    """
-    Gestor de configuración simple basado solo en variables de entorno.
-    Una sola fuente de configuración desde archivos .env
+    """Lee la configuración de las variables del proceso y de los archivos ``.env``.
+
+    La precedencia y los archivos que se leen están en ``__init__``; ``loaded_files``
+    dice cuáles se cargaron.
     """
 
     def __init__(self, env_file: Optional[str] = None):
@@ -256,27 +258,53 @@ class EnvConfigManager:
             "file_prefix": self._get("OUTPUT_FILE_PREFIX", "diccionario_datos"),
         }
 
+    def _fixed_values(self, method: str, values: Dict[str, Any]) -> Dict[str, Any]:
+        """Valores fijos de un getter obsoleto, con su DeprecationWarning."""
+        warnings.warn(
+            f"{method}() está obsoleto: devuelve valores fijos que nada los aplica "
+            "(ninguna conexión usa ese tiempo de espera ni reintenta) y se quitará "
+            "tras dos versiones menores.",
+            DeprecationWarning,
+            stacklevel=3,
+        )
+        return values
+
     def get_logging_config(self) -> Dict[str, Any]:
-        """Obtener configuración básica de logging (mantenido por compatibilidad)."""
-        return {"level": "INFO", "debug_mode": False}
+        """Obsoleto: valores fijos que nada aplica. Se quitará tras dos versiones menores."""
+        return self._fixed_values(
+            "get_logging_config", {"level": "INFO", "debug_mode": False}
+        )
 
     def get_security_config(self) -> Dict[str, Any]:
-        """Obtener configuración básica de seguridad (mantenido por compatibilidad)."""
-        return {"connection_timeout": 30, "max_retries": 3}
+        """Obsoleto: ``connection_timeout`` y ``max_retries`` son valores fijos que
+        ninguna conexión aplica. Se quitará tras dos versiones menores."""
+        return self._fixed_values(
+            "get_security_config", {"connection_timeout": 30, "max_retries": 3}
+        )
 
     def get_advanced_config(self) -> Dict[str, Any]:
-        """Obtener configuración básica (mantenido por compatibilidad)."""
-        return {}
+        """Obsoleto: devuelve un diccionario vacío. Se quitará tras dos versiones menores."""
+        return self._fixed_values("get_advanced_config", {})
 
     def get_all_config(self) -> Dict[str, Any]:
-        """Obtener toda la configuración consolidada."""
-        return {
-            "database": self.get_db_config(),
-            "generation": self.get_generation_config(),
-            "logging": self.get_logging_config(),
-            "security": self.get_security_config(),
-            "advanced": self.get_advanced_config(),
-        }
+        """Obsoleto: junta la configuración con los getters de valores fijos. Usa
+        ``get_db_config()`` y ``get_generation_config()``. Se quitará tras dos
+        versiones menores."""
+        warnings.warn(
+            "get_all_config() está obsoleto: incluye valores fijos que nada los aplica; "
+            "usa get_db_config() y get_generation_config().",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", DeprecationWarning)
+            return {
+                "database": self.get_db_config(),
+                "generation": self.get_generation_config(),
+                "logging": self.get_logging_config(),
+                "security": self.get_security_config(),
+                "advanced": self.get_advanced_config(),
+            }
 
     def validate_config(self) -> Dict[str, Any]:
         """

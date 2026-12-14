@@ -5,8 +5,6 @@ Helpers para interfaz de usuario y feedback visual en consola.
 Provee funciones para mostrar mensajes coloreados y formateados.
 
 Author: Json Rivera
-Date: 2025-09-26
-Version: 0.0.1
 """
 
 import sys
@@ -23,9 +21,9 @@ def provide_user_feedback(message: str, level: str = "info") -> None:
         level: Nivel del mensaje (info, warning, error, success).
 
     Examples:
-        >>> provide_user_feedback("Operacion exitosa", "success")
-        >>> provide_user_feedback("Advertencia detectada", "warning")
-        >>> provide_user_feedback("Error critico", "error")
+        >>> provide_user_feedback("Operacion exitosa", "success")  # doctest: +SKIP
+        >>> provide_user_feedback("Advertencia detectada", "warning")  # doctest: +SKIP
+        >>> provide_user_feedback("Error critico", "error")  # doctest: +SKIP
 
     Deprecated:
         Desde la 0.0.5. La librería no escribe en la consola; esta función se quitará

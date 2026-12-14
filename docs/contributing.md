@@ -124,6 +124,10 @@ Escribe las capturas de la página de inicio y las del README y la documentació
 
 `tests/integration/lab/test_capturas_pagina.py` falla si las capturas publicadas ya no coinciden con la salida actual: si cambias lo que muestra `extract`, el diccionario, la bienvenida o el instalador, vuelve a correr el script en el mismo PR.
 
+## Instaladores
+
+`install/install.sh` (POSIX sh) e `install/install.ps1` (Windows PowerShell 5.1 y 7, solo ASCII) se prueban en modo de prueba en `tests/unit/test_instalador.py`: `install.sh` en Linux y macOS, `install.ps1` en Windows. El job `installer` del CI los revisa con ShellCheck y PSScriptAnalyzer, y los ejecuta de verdad, instalando y desinstalando, en Linux, macOS y Windows, con pipx y con uv. Para probarlos en local sin tocar tu equipo, usa `--dry-run` (`-DryRun`) y `--from .` (`-From .`).
+
 ## Documentación
 
 ```bash
@@ -136,4 +140,4 @@ La referencia de la API sale de los docstrings (estilo Google). Si un docstring 
 
 ## Reportar un error
 
-Abre un [issue](https://github.com/JasRockr/Scavengr/issues) con los pasos para reproducirlo, lo que esperabas, lo que pasó, y tu sistema operativo, versión de Python, versión de Scavengr y motor de base de datos. No pegues credenciales ni datos reales.
+Abre un [issue](https://github.com/JasRockr/Scavengr/issues) con los pasos para reproducirlo, lo que esperabas, lo que pasó, el motor de base de datos y la salida de `scavengr info` (versión de Scavengr y de Python, sistema, drivers e instalación; no muestra contraseñas ni el contenido de tus `.env`). No pegues credenciales ni datos reales. Si es una vulnerabilidad, no abras un issue: sigue la [política de seguridad](https://github.com/JasRockr/Scavengr/blob/main/SECURITY.md).

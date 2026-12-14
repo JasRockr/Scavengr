@@ -115,8 +115,8 @@ Cada comando dice qué hizo y termina con código 0 si salió bien o 1 si no. Lo
 
 ```text
 $ scavengr extract -o esquema.dbml
-Configuración cargada desde: .env
-Base de datos: postgresql en localhost:5432
+Configuración cargada desde: C:\proyectos\mi-bd\.env
+Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
 Aviso: La base tiene objetos que esta versión no extrae: 1 tabla particionada, 1 vista, 2 comentarios. Van listados al inicio del DBML.
 DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 1,963 bytes)
@@ -145,7 +145,7 @@ La caché vive en la carpeta de caché del usuario (`%LOCALAPPDATA%\Scavengr\Cac
 
 ### `validate`
 
-Revisa el archivo con la gramática completa de DBML (con [pydbml](https://pypi.org/project/pydbml/)) y da la línea y la columna de un error de sintaxis. Después informa todos los problemas de una vez: tablas o columnas repetidas, tablas sin columnas, índices vacíos o con columnas que no existen, y relaciones hacia tablas o columnas que no existen o de una columna hacia sí misma. Coincide con el parser oficial (`@dbml/core`) en un corpus de archivos válidos e inválidos. Las tablas sin PK y los patrones de PostgreSQL (camelCase, tipos con espacios) son advertencias.
+Revisa el archivo con la gramática completa de DBML (con [pydbml](https://pypi.org/project/pydbml/)) y da la línea y la columna de un error de sintaxis. Después informa todos los problemas de una vez: tablas o columnas repetidas, tablas sin columnas, índices vacíos o con columnas que no existen, y relaciones hacia tablas o columnas que no existen o de una columna hacia sí misma. Coincide con el parser oficial (`@dbml/core`) en un corpus de archivos válidos e inválidos. El esquema vacío y las tablas sin PK son advertencias, porque el archivo sigue siendo DBML válido.
 
 ### `dictionary`
 
@@ -167,7 +167,7 @@ Crea el archivo `.env` con la plantilla. Si ya existe, pregunta antes de sobresc
 
 ### `info`
 
-Muestra la versión de Scavengr y de Python, los drivers instalados de cada motor (o cómo instalar el que falte), qué archivos `.env` se cargarían (nunca su contenido), la carpeta de la caché y los enlaces a la documentación. Sirve para revisar el entorno o adjuntarlo a un reporte.
+Muestra la versión de Scavengr y de Python, los drivers instalados de cada motor (o la orden para instalar el que falte, con el gestor que instaló Scavengr), qué archivos `.env` se cargarían (nunca su contenido), la carpeta de la caché y los enlaces a la documentación. Avisa, sin tocar nada, de otras instalaciones de Scavengr en el `PATH`. Sirve para revisar el entorno o adjuntarlo a un reporte.
 
 ## Permisos en la base de datos
 

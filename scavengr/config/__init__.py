@@ -1,6 +1,6 @@
 """
-Este archivo de inicio permite que los subdirectorios se comporten como paquetes Python.
+Configuración: la conexión y las salidas (``EnvConfigManager``, que lee las variables
+del proceso y los ``.env``) y la plantilla de ``init`` (``env_template``).
 
 Author: Json Rivera
-Date: 2025-09-26
 """

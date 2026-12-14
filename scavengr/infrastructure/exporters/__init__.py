@@ -1,8 +1,7 @@
 """scavengr.infrastructure.exporters
 ======================================
 
-Exportadores de datos.
-Implementa IExporter para diferentes formatos (Excel, CSV, JSON, etc.).
+Escritura del diccionario de datos en CSV, Excel o JSON (``OutputWriter``).
 """
 
 from scavengr.infrastructure.exporters.output_writer import OutputWriter

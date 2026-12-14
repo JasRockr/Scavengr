@@ -15,8 +15,6 @@ Architecture:
     - utils/: Utilidades transversales (logging, validación, excepciones)
 
 Author: Json Rivera
-Date: 2025-10-09
-Version: 0.0.3
 """
 
 import logging
@@ -28,9 +26,10 @@ logging.getLogger(__name__).addHandler(logging.NullHandler())
 
 # Intentar importar la versión desde un archivo separado
 try:
-    from scavengr._version import __version__
+    from scavengr._version import __version__ as __version__
 except ImportError:
-    __version__ = "0.0.1"
+    # Copia sin instalar (sin el _version.py que genera setuptools-scm): no se inventa
+    __version__ = "unknown"
 
 # Metadatos del paquete
 __author__ = "Json Rivera"
@@ -43,9 +42,7 @@ if sys.version_info < (3, 11):
     raise RuntimeError("Scavengr requiere Python 3.11 o superior")
 
 # Exportar componentes principales para uso como librería
-# NOTA: Se mantiene compatibilidad con rutas antiguas mediante deprecation warnings
 try:
-    # Importar desde nuevas ubicaciones (Clean Architecture)
     from scavengr.config.env_config import EnvConfigManager
     from scavengr.core.entities import (
         Column,

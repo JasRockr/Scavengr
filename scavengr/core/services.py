@@ -1,20 +1,18 @@
 """Servicios de dominio para lógica de negocio de Scavengr.
 
-Este módulo contiene la lógica de negocio pura extraída de data_generator.py,
-siguiendo los principios de Clean Architecture. Los servicios son independientes
-de la infraestructura y pueden ser reutilizados en diferentes contextos.
+Servicios de dominio: no dependen de la base ni de los formatos de salida.
 
 Servicios disponibles:
-    - RegexInferenceService: Inferencia de patrones regex basados en tipos y nombres
-    - MaskGeneratorService: Generación de máscaras de formato
-    - QualityCriteriaService: Generación de criterios de calidad
-    - RelationshipAnalyzer: Análisis de relaciones entre tablas
-
-Principios Aplicados:
-    - DRY: Lógica centralizada y reutilizable
-    - SRP: Cada servicio tiene una única responsabilidad
-    - KISS: Implementaciones simples y claras
-    - Clean Architecture: Sin dependencias de infraestructura
+    - RegexInferenceService: patrón de validación sugerido por tipo y nombre
+    - MaskGeneratorService: máscara de formato (cómo luce el dato: ``AAAA-MM-DD``)
+    - ExampleGeneratorService: valores de ejemplo inventados, nunca leídos de la base
+    - QualityCriteriaService: criterios de calidad de una columna
+    - RelationshipAnalyzer: tipo de relación de una columna (PK, FK 1:N…)
+    - ModuleClassifierService: módulo funcional estimado de una tabla
+    - SensitivityAnalyzerService: nivel de sensibilidad por el nombre, con su norma
+    - ObservationGeneratorService: observaciones y recomendaciones de una columna
+    - DescriptionGeneratorService: descripción de una columna
+    - StatisticsAnalyzerService: métricas del esquema para ``report``
 
 Examples:
     >>> service = RegexInferenceService()
@@ -23,8 +21,6 @@ Examples:
     ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$
 
 Author: Json Rivera
-Date: 2025-01-06
-Version: 1.0.0
 """
 
 import re
@@ -267,9 +263,10 @@ class RegexInferenceService:
 
         Examples:
             >>> service = RegexInferenceService()
-            >>> desc = service.get_regex_description("^[0-9]{8,10}$")
-            >>> print(desc)
-            Código de barras: 8 a 13 dígitos
+            >>> regex = service.infer_regex("varchar(255)", "email")
+            >>> print(service.get_regex_description(regex))
+            Formato de email válido
+            Debe contener @ y dominio con extensión de al menos 2 caracteres
         """
         if not regex:
             return ""
@@ -476,10 +473,11 @@ class QualityCriteriaService:
     Examples:
         >>> service = QualityCriteriaService()
         >>> column = Column(name="email", type="varchar(255)", is_nullable=False, is_pk=False)
-        >>> criteria = service.generate_criteria(column, None, "^[a-zA-Z0-9._%+-]+@.*$")
-        >>> print(criteria)
+        >>> regex = RegexInferenceService().infer_regex("varchar(255)", "email")
+        >>> print(service.generate_criteria(column, None, regex))
         • Campo obligatorio: No admite valores nulos
         • Formato de email válido
+        • Debe contener @ y dominio con extensión de al menos 2 caracteres
     """
 
     BULLET = "• "  # Viñeta Unicode segura
@@ -502,6 +500,7 @@ class QualityCriteriaService:
             str: Criterios de calidad en formato texto con viñetas.
 
         Examples:
+            >>> service = QualityCriteriaService()
             >>> column = Column(name="id", type="int", is_nullable=False, is_pk=True)
             >>> criteria = service.generate_criteria(column, None, None)
             >>> print(criteria)
@@ -562,9 +561,9 @@ class RelationshipAnalyzer:
 
     Examples:
         >>> analyzer = RelationshipAnalyzer()
-        >>> rel_type = analyzer.analyze_relationship(column, relationship, "usuarios")
-        >>> print(rel_type)
-        FK (1:N)
+        >>> column = Column(name="usuario_id", type="int", ref_table="usuarios", ref_column="id")
+        >>> analyzer.analyze_relationship(column, None, "pedidos")
+        'FK (1:N) - Relación con usuarios'
     """
 
     def __init__(self) -> None:
@@ -2254,11 +2253,14 @@ class StatisticsAnalyzerService:
     - Recomendaciones de optimización
 
     Examples:
-        >>> service = StatisticsAnalyzerService()
-        >>> schema = DatabaseSchema(...)
-        >>> stats = service.analyze_schema(schema)
-        >>> print(stats['calidad']['score_general'])
-        85.5
+        >>> tabla = Table(name="usuarios", columns=[
+        ...     Column(name="id", type="int", is_pk=True, is_nullable=False),
+        ...     Column(name="email", type="varchar(255)", is_nullable=False),
+        ... ])
+        >>> schema = DatabaseSchema(tables=[tabla], relationships=[], indexes=[])
+        >>> stats = StatisticsAnalyzerService().analyze_schema(schema)
+        >>> stats["calidad_datos"]["score_general"]
+        80.0
     """
 
     def __init__(self) -> None:
@@ -2644,7 +2646,11 @@ class StatisticsAnalyzerService:
                 {
                     "prioridad": "ALTA",
                     "categoria": "Integridad Referencial",
-                    "recomendacion": f"Definir claves primarias en {len(tables_without_pk)} tablas sin PK",
+                    "recomendacion": (
+                        "Definir clave primaria en 1 tabla sin PK"
+                        if len(tables_without_pk) == 1
+                        else f"Definir claves primarias en {len(tables_without_pk)} tablas sin PK"
+                    ),
                     "tablas_afectadas": tables_without_pk[:5],
                 }
             )
@@ -2661,7 +2667,11 @@ class StatisticsAnalyzerService:
                 {
                     "prioridad": "MEDIA",
                     "categoria": "Relaciones",
-                    "recomendacion": f"{len(orphan_tables)} tablas sin relaciones - Revisar diseño",
+                    "recomendacion": (
+                        f"{len(orphan_tables)} "
+                        f"{'tabla' if len(orphan_tables) == 1 else 'tablas'} sin relaciones"
+                        " - Revisar diseño"
+                    ),
                     "tablas_afectadas": orphan_tables[:5],
                 }
             )
@@ -2696,7 +2706,15 @@ class StatisticsAnalyzerService:
                 {
                     "prioridad": "CRÍTICA",
                     "categoria": "Seguridad",
-                    "recomendacion": f"{critical_count} campos críticos detectados - Implementar encriptación y auditoría",
+                    "recomendacion": (
+                        f"{critical_count} "
+                        + (
+                            "campo crítico detectado"
+                            if critical_count == 1
+                            else "campos críticos detectados"
+                        )
+                        + " - Implementar encriptación y auditoría"
+                    ),
                     "tablas_afectadas": [],
                 }
             )

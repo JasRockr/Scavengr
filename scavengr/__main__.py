@@ -12,8 +12,6 @@ Examples:
     $ python -m scavengr dictionary -i schema.dbml -o dict.xlsx
 
 Author: Json Rivera
-Date: 2025-09-26
-Version: 0.0.1
 """
 
 import sys

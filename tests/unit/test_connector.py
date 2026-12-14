@@ -193,8 +193,8 @@ class TestDatabaseConnectorBase:
         )
         assert result == [(1,)]
 
-    def test_execute_query_insert_commits(self, postgresql_config):
-        """Debe hacer commit en queries INSERT."""
+    def test_execute_query_rechaza_insert(self, postgresql_config):
+        """Un INSERT no se ejecuta ni se confirma: el conector solo lee (PR 10f)."""
         connector = DatabaseConnector(postgresql_config)
         mock_connection = mock.MagicMock()
         mock_cursor = mock.MagicMock()
@@ -202,11 +202,11 @@ class TestDatabaseConnectorBase:
         connector.connection = mock_connection
         connector.cursor = mock_cursor
 
-        result = connector.execute_query("INSERT INTO users VALUES (1, 'test')")
+        with pytest.raises(ProcessingError, match="solo ejecuta consultas de lectura"):
+            connector.execute_query("INSERT INTO users VALUES (1, 'test')")
 
-        mock_cursor.execute.assert_called_once()
-        mock_connection.commit.assert_called_once()
-        assert result is True
+        mock_cursor.execute.assert_not_called()
+        mock_connection.commit.assert_not_called()
 
     def test_execute_query_rollback_on_error(self, postgresql_config):
         """Debe hacer rollback en caso de error."""

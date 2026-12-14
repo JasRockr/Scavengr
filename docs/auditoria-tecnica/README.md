@@ -107,16 +107,17 @@ catalog = sg.scan(
     schemas=["ventas", "rrhh"],
     include={"views", "comments"},
 )
-result = sg.classify(catalog, rules=["co-ley1581", "pci"],
-                     sampling=sg.Sampling(enabled=False))
+result = sg.classify(
+    catalog, rules=["co-ley1581", "pci"], sampling=sg.Sampling(enabled=False)
+)
 
 for f in result.findings(min_level="ALTO"):
     print(f.fqn, f.level, f.category, f.confidence, f.reasons)
 
 result.export("xlsx", "diccionario.xlsx")
 result.export("dbml", "erp.dbml")
-result.export("dbt", "models/")      # schema.yml con meta y policy tags
-payload = catalog.model_dump_json()   # formato con versión
+result.export("dbt", "models/")  # schema.yml con meta y policy tags
+payload = catalog.model_dump_json()  # formato con versión
 ```
 
 Para que sea una buena dependencia:

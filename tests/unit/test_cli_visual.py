@@ -69,7 +69,7 @@ class TestSinTerminal:
         assert codigo == 0
         assert (
             out
-            == f"DBML válido: {dbml} (2 tablas, 1 relaciones)\n1 advertencia encontrada (1 tabla sin PK)\n"
+            == f"DBML válido: {dbml} (2 tablas, 1 relación)\n1 advertencia encontrada (1 tabla sin PK)\n"
         )
         assert err == "Aviso: Tabla 'ventas.items_hist' no tiene primary key definida\n"
 

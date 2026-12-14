@@ -48,8 +48,9 @@ Sin terminal (al redirigir a un archivo, en un pipe, en CI o con `NO_COLOR`), la
 Con `--verbose`, además del resumen sale el detalle de cada paso por la salida de errores, con este formato:
 
 ```text
-2026-12-12 16:57:03,170 INFO    scavengr.application.validate: Validando archivo: esquema.dbml
-2026-12-12 16:57:03,171 INFO    scavengr.application.validate: Archivo parseado exitosamente
+2026-12-14 08:52:22,111 DEBUG   scavengr.cli: Argumentos: {'verbose': True, 'command': 'validate', 'input': 'esquema.dbml'}
+2026-12-14 08:52:22,124 INFO    scavengr.application.validate: Validando archivo: esquema.dbml
+2026-12-14 08:52:22,306 INFO    scavengr.application.validate: Validación exitosa: 7 tablas, 4 relaciones
 ```
 
 En una consola de Windows que no usa UTF-8, los caracteres que la consola no puede mostrar salen como `?` en lugar de detener el comando.
@@ -67,9 +68,9 @@ $ scavengr init
 Configuración local creada: C:\proyectos\mi-bd\.env
 
 Próximos pasos:
-   1. Edite el archivo .env en este directorio
-   2. Configure sus credenciales de base de datos
-   3. Ejecute: scavengr extract -o mi-esquema.dbml
+   1. Edita el archivo .env de esta carpeta
+   2. Completa la conexión: DB_TYPE, DB_HOST, DB_NAME, DB_USER y DB_PASSWORD
+   3. Ejecuta: scavengr extract -o esquema.dbml
 ```
 
 Si el archivo ya existe, pregunta `¿Sobrescribir? (y/N)`; con cualquier respuesta que no sea `y` o `s`, lo deja como está y termina con código 0.
@@ -95,9 +96,9 @@ scavengr extract --cache --force-refresh -o esquema.dbml
 Salida:
 
 ```text
-$ scavengr extract --env-file prod.env -o esquema.dbml
-Configuración cargada desde: prod.env
-Base de datos: postgresql en db.interna:5433
+$ scavengr extract --env-file pg.env -o esquema.dbml
+Configuración cargada desde: pg.env
+Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
 Aviso: La base tiene objetos que esta versión no extrae: 1 tabla particionada, 1 vista, 2 comentarios. Van listados al inicio del DBML.
 DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 1,963 bytes)
@@ -191,13 +192,13 @@ Muestra o borra la caché que crea `extract --cache`.
 ```text
 $ scavengr cache info
 Caché: C:\Users\ana\AppData\Local\Scavengr\Cache
-3 entradas, 10.3 KB
-  mssql localhost:14333/scv (sa)  hace 1 min  vigente  2.9 KB
-  postgresql localhost:5433/scv (lector)  hace 1 min  vigente  3.7 KB
-  postgresql localhost:5433/scv (postgres)  hace 1 min  vigente  3.7 KB
+3 entradas, 9.3 KB
+  mssql localhost:14333/scv (sa)  hace 1 min  vigente  2.6 KB
+  postgresql localhost:5433/scv (lector)  hace 1 min  vigente  3.9 KB
+  mssql localhost:14333/scv (lector)  hace 1 min  vigente  2.8 KB
 
 $ scavengr cache clear
-¿Borrar 3 entradas (10.3 KB) de la caché? (y/N): y
+¿Borrar 3 entradas (9.3 KB) de la caché? (y/N): y
 Se borraron 3 entradas de la caché.
 ```
 
@@ -229,7 +230,7 @@ Revisa el archivo con la gramática completa de DBML ([pydbml](https://pypi.org/
 
 Las tablas se identifican por `schema.tabla`; un nombre sin esquema es de `public`, como en DBML. `validate` coincide con `@dbml/core` en un corpus de archivos válidos e inválidos que se prueba en cada cambio.
 
-Son advertencias, porque el archivo sigue siendo DBML válido: el esquema vacío, las tablas sin PK y, en PostgreSQL, los identificadores camelCase y los tipos con espacios.
+Son advertencias, porque el archivo sigue siendo DBML válido: el esquema vacío y las tablas sin PK.
 
 La revisión de la gramática tarda alrededor de un segundo por cada 40 tablas de 30 columnas.
 
@@ -253,7 +254,14 @@ Error: El índice 'UQ__clientes__AB6E616485BC283F' de la tabla 'rrhh.clientes' u
 Error: DBML inválido: roto.dbml (3 errores)
 ```
 
-`roto.dbml` es un DBML que generaba la 0.0.4 contra SQL Server. Un error de sintaxis sale con su línea y su columna:
+`roto.dbml` es un DBML que generaba la 0.0.4 contra SQL Server. Un error de sintaxis sale con su línea y su columna; con este `sintaxis.dbml`, al que le falta el `]` de la línea 2:
+
+```text
+Table ventas.pedidos {
+  id int [pk
+  estado varchar(20)
+}
+```
 
 ```text
 $ scavengr validate -i sintaxis.dbml
@@ -281,16 +289,16 @@ Salida:
 
 ```text
 $ scavengr dictionary -i esquema.dbml -o diccionario.xlsx
-Diccionario generado: diccionario.xlsx (33 entradas, EXCEL, 10,108 bytes)
+Diccionario generado: diccionario.xlsx (33 entradas, EXCEL, 10,112 bytes)
 ```
 
-Si un campo no se puede calcular para alguna columna (la máscara, los criterios de calidad o el tipo de relación), el diccionario se genera igual con ese campo vacío, pero `dictionary` lo avisa antes del resumen, con las columnas afectadas y el error:
+Si un campo no se puede calcular para alguna columna (la máscara, los criterios de calidad o el tipo de relación), el diccionario se genera igual con ese campo vacío, pero `dictionary` lo avisa antes del resumen, un aviso por campo y error, con las columnas afectadas (hasta 10):
 
 ```text
-$ scavengr dictionary -i esquema.dbml -o diccionario.xlsx
-Aviso: No se pudo calcular la máscara de 2 columnas (ventas.clientes.id, ventas.clientes.email): ValueError: regex sin cerrar. Ese campo quedó vacío en el diccionario.
-Diccionario generado: diccionario.xlsx (2 entradas, EXCEL, 5,961 bytes)
+Aviso: No se pudo calcular <campo> de <N> columnas (<tabla.columna>, …): <error>. Ese campo quedó vacío en el diccionario.
 ```
+
+En una ejecución normal no ocurre: el aviso existe para que un fallo de los servicios que calculan esos campos nunca deje el diccionario incompleto en silencio.
 
 Si `-o` apunta a una carpeta donde no se puede escribir, falla antes de leer el DBML: `Error: No se puede escribir en …`. Con una extensión que no es `.xlsx`, `.csv` ni `.json` también falla sin escribir nada; `.xls` no se acepta porque el archivo que se genera es `.xlsx`:
 
@@ -304,7 +312,7 @@ Si el DBML trae bloques que Scavengr no lee (`Enum`, `TableGroup`, `Note`, `Reco
 ```text
 $ scavengr dictionary -i con-enum.dbml -o diccionario.xlsx
 Aviso: El DBML tiene bloques que Scavengr no lee: 1 Enum (ventas.estado_pedido).
-Diccionario generado: diccionario.xlsx (33 entradas, EXCEL, 10,108 bytes)
+Diccionario generado: diccionario.xlsx (33 entradas, EXCEL, 10,112 bytes)
 ```
 
 El CSV va en UTF-8 con BOM, que es lo que Excel necesita para mostrar bien los acentos. El JSON va en UTF-8 sin BOM, como pide el estándar; cualquier programa lo lee sin pasos extra.
@@ -316,7 +324,7 @@ Los 19 campos de cada fila:
 | `TABLA`, `NOMBRE_DATO` | Tabla (con esquema) y columna |
 | `TIPO_DE_DATO`, `LONGITUD` | Tipo y longitud o precisión |
 | `DESCRIPCION` | Descripción generada a partir del nombre |
-| `REGEX`, `MASCARA` | Patrón de validación sugerido y máscara para ocultar el dato |
+| `REGEX`, `MASCARA` | Patrón de validación sugerido y máscara de formato: cómo luce el dato (`AAAA-MM-DD`, `usuario@dominio.com`), no un valor real |
 | `CRITERIOS_CALIDAD` | Reglas de calidad sugeridas |
 | `TABLA_MAESTRA`, `CAMPO_MAESTRO`, `TIPO_RELACION` | A qué tabla y columna apunta, si es FK |
 | `ES_MAESTRA`, `ES_PK`, `ES_NULLABLE` | Si la tabla es maestra, si la columna es PK y si acepta nulos |

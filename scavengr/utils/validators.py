@@ -5,8 +5,6 @@ Validadores de archivos y permisos para Scavengr.
 Provee funciones para validar existencia de archivos, formatos y permisos.
 
 Author: Json Rivera
-Date: 2025-09-26
-Version: 0.0.1
 """
 
 import os
@@ -38,8 +36,8 @@ def validate_file_exists(filepath: str, file_type: str = "archivo") -> Path:
         FileNotFoundError: Si el archivo no existe.
 
     Examples:
-        >>> path = validate_file_exists("schema.dbml", "DBML")
-        >>> print(path.exists())
+        >>> path = validate_file_exists("schema.dbml", "DBML")  # doctest: +SKIP
+        >>> print(path.exists())  # doctest: +SKIP
         True
     """
     path_obj = Path(filepath)
@@ -106,8 +104,8 @@ def validate_write_permissions(filepath: str) -> Path:
         ValidationError: Si no se puede escribir en la ubicación.
 
     Examples:
-        >>> path = validate_write_permissions("output/result.xlsx")
-        >>> print(path.parent.exists())
+        >>> path = validate_write_permissions("output/result.xlsx")  # doctest: +SKIP
+        >>> print(path.parent.exists())  # doctest: +SKIP
         True
     """
     path_obj = Path(filepath)
@@ -143,11 +141,11 @@ def validate_input_file_format(filepath: str) -> Path:
         ValidationError: Si el formato no es soportado o el archivo está vacío.
 
     Examples:
-        >>> path = validate_input_file_format("schema.dbml")
-        >>> print(path.suffix)
+        >>> path = validate_input_file_format("schema.dbml")  # doctest: +SKIP
+        >>> print(path.suffix)  # doctest: +SKIP
         .dbml
     """
-    path_obj = validate_file_exists(filepath, "entrada")
+    path_obj = validate_file_exists(filepath, "Archivo DBML")
 
     # Validar extensión
     extension = path_obj.suffix.lower()
@@ -161,6 +159,6 @@ def validate_input_file_format(filepath: str) -> Path:
 
     # Validar que no esté vacío
     if path_obj.stat().st_size == 0:
-        raise ValidationError(f"El archivo {path_obj} esta vacio")
+        raise ValidationError(f"El archivo {path_obj} está vacío")
 
     return path_obj

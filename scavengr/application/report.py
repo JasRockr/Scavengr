@@ -5,15 +5,13 @@ analíticos avanzados desde archivos DBML, usando los servicios de dominio
 para análisis estadístico y calidad de datos.
 
 Examples:
-    >>> from scavengr.application.report import GenerateReport
-    >>> use_case = GenerateReport()
-    >>> result = use_case.execute("schema.dbml", "report.xlsx")
-    >>> print(result.success)
+    >>> from scavengr.application.report import GenerateReport  # doctest: +SKIP
+    >>> use_case = GenerateReport()  # doctest: +SKIP
+    >>> result = use_case.execute("schema.dbml", "report.xlsx")  # doctest: +SKIP
+    >>> print(result.success)  # doctest: +SKIP
     True
 
 Author: Json Rivera
-Date: 2025-10-09
-Version: 0.0.3
 """
 
 import logging
@@ -65,22 +63,26 @@ class GenerateReport:
     que incluyen estadísticas, análisis de calidad y recomendaciones de mejora.
 
     Args:
-        version (str): Versión de Scavengr para incluir en metadatos.
+        version (Optional[str]): Versión de Scavengr para los metadatos del informe.
+            Por defecto, la del paquete instalado.
 
     Examples:
-        >>> use_case = GenerateReport("0.0.1")
-        >>> result = use_case.execute("schema.dbml", "report.xlsx")
-        >>> if result.success:
+        >>> use_case = GenerateReport()  # doctest: +SKIP
+        >>> result = use_case.execute("schema.dbml", "report.xlsx")  # doctest: +SKIP
+        >>> if result.success:  # doctest: +SKIP
         ...     print(f"Informe generado: {result.output_path}")
         ...     print(f"Score de calidad: {result.quality_score}%")
     """
 
-    def __init__(self, version: str = "0.0.1"):
+    def __init__(self, version: Optional[str] = None):
         """Inicializar el caso de uso de generación de informes.
 
         Args:
-            version: Versión de Scavengr para incluir en metadatos.
+            version: Versión de Scavengr para los metadatos del informe. Por defecto,
+                la del paquete instalado.
         """
+        if version is None:
+            from scavengr import __version__ as version
         self.version = version
         self.stats_service = StatisticsAnalyzerService()
         self._parser_warnings: List[str] = []

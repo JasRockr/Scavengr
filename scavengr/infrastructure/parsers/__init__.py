@@ -1,8 +1,7 @@
 """scavengr.infrastructure.parsers
 ====================================
 
-Parsers de formatos de archivos.
-Implementa IParser para diferentes formatos (DBML, SQL DDL, etc.).
+Lectura de DBML: ``DBMLParser`` (tolerante) y ``dbml_syntax`` (gramática completa).
 """
 
 from scavengr.infrastructure.parsers.dbml_parser import DBMLParser

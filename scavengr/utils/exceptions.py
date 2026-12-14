@@ -5,8 +5,6 @@ Excepciones personalizadas para Scavengr.
 Todas las excepciones del proyecto heredan de ScavengrError.
 
 Author: Json Rivera
-Date: 2025-09-26
-Version: 0.0.1
 """
 
 __all__ = [
@@ -38,6 +36,9 @@ class FileNotFoundError(ScavengrError):
 
     Examples:
         >>> raise FileNotFoundError("/path/to/file.dbml", "DBML")
+        Traceback (most recent call last):
+            ...
+        scavengr.utils.exceptions.FileNotFoundError: DBML no encontrado: /path/to/file.dbml
     """
 
     def __init__(self, filepath: str, file_type: str = "archivo"):
@@ -57,6 +58,9 @@ class InvalidFormatError(ScavengrError):
 
     Examples:
         >>> raise InvalidFormatError(".txt", ["csv", "xlsx", "json"])
+        Traceback (most recent call last):
+            ...
+        scavengr.utils.exceptions.InvalidFormatError: Formato no soportado: .txt. Formatos válidos: csv, xlsx, json
     """
 
     def __init__(self, format_provided: str, valid_formats: list[str]) -> None:
@@ -77,6 +81,9 @@ class ProcessingError(ScavengrError):
 
     Examples:
         >>> raise ProcessingError("parseo DBML", "sintaxis invalida en linea 42")
+        Traceback (most recent call last):
+            ...
+        scavengr.utils.exceptions.ProcessingError: Error procesando parseo DBML: sintaxis invalida en linea 42
     """
 
     def __init__(self, operation: str, details: str):
@@ -92,6 +99,9 @@ class ValidationError(ScavengrError):
 
     Examples:
         >>> raise ValidationError("Sin permisos de escritura en /path/to/dir")
+        Traceback (most recent call last):
+            ...
+        scavengr.utils.exceptions.ValidationError: Sin permisos de escritura en /path/to/dir
     """
 
     pass
@@ -102,6 +112,9 @@ class ConfigError(ScavengrError):
 
     Examples:
         >>> raise ConfigError("Variable requerida no configurada: DB_HOST")
+        Traceback (most recent call last):
+            ...
+        scavengr.utils.exceptions.ConfigError: Variable requerida no configurada: DB_HOST
     """
 
     pass
@@ -114,6 +127,9 @@ class ConnectionFailed(ScavengrError):
 
     Examples:
         >>> raise ConnectionFailed("No se pudo conectar a PostgreSQL: connection refused")
+        Traceback (most recent call last):
+            ...
+        scavengr.utils.exceptions.ConnectionFailed: No se pudo conectar a PostgreSQL: connection refused
     """
 
     pass

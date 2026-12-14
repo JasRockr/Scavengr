@@ -6,8 +6,6 @@ Define comandos CLI, formatos soportados, mensajes estándar,
 puertos por defecto y OIDs de PostgreSQL.
 
 Author: Json Rivera
-Date: 2025-10-09
-Version: 0.0.3
 """
 
 __all__ = ["Commands", "Formats", "Messages", "DatabaseDefaults", "PostgreSQLOIDs"]
