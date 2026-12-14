@@ -116,12 +116,95 @@ jobs:
         if: failure()
         run: docker compose -f tests/lab/docker-compose.yml logs --tail=200
 
+  # Los instaladores de la página (install/): lint y una instalación real desde este
+  # checkout, con pipx y con uv, en los tres sistemas
+  installer:
+    name: installer (${{ matrix.os }}, ${{ matrix.tool }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        tool: [pipx, uv]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0  # setuptools-scm calcula la versión con el historial
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: uv
+        if: matrix.tool == 'uv'
+        run: python -m pip install "uv>=0.5,<1"
+      - name: ShellCheck
+        if: runner.os == 'Linux' && matrix.tool == 'pipx'
+        run: shellcheck -s sh install/install.sh
+      - name: PSScriptAnalyzer
+        if: runner.os == 'Windows' && matrix.tool == 'pipx'
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+          $hallazgos = Invoke-ScriptAnalyzer -Path install/install.ps1 -Severity Warning,Error
+          $hallazgos | Format-Table RuleName, Line, Message -AutoSize -Wrap
+          if ($hallazgos) { exit 1 }
+      - name: Instalar (Linux y macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          sh install/install.sh --yes --engines postgres --from . --python "$(command -v python)" --no-modify-path | tee salida.txt
+          grep -q "Instalar Scavengr con ${{ matrix.tool }}" salida.txt
+          grep -q "PostgreSQL: psycopg2" salida.txt
+          "$HOME/.local/bin/scavengr" --version
+      # Windows PowerShell 5.1 (la que trae Windows) con pipx; PowerShell 7 con uv
+      - name: Instalar (Windows PowerShell 5.1)
+        if: runner.os == 'Windows' && matrix.tool == 'pipx'
+        shell: powershell
+        run: |
+          # La forma con opciones de la documentación, sin -File: no debe cerrar la sesión
+          & ([scriptblock]::Create((Get-Content -Raw install/install.ps1))) -DryRun -Yes -Engines all -From .
+          Write-Host "La sesión sigue abierta"
+          powershell -NoProfile -ExecutionPolicy Bypass -File install/install.ps1 -Yes -Engines postgres -From . -Python (Get-Command python).Source -NoModifyPath > salida.txt 2>&1
+          $codigo = $LASTEXITCODE
+          Get-Content salida.txt -Encoding utf8
+          if ($codigo -ne 0) { exit $codigo }
+          if (-not (Select-String -Path salida.txt -Pattern "Instalar Scavengr con pipx" -Quiet)) { exit 1 }
+          if (-not (Select-String -Path salida.txt -Pattern "PostgreSQL: psycopg2" -Quiet)) { exit 1 }
+      - name: Instalar (PowerShell 7)
+        if: runner.os == 'Windows' && matrix.tool == 'uv'
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File install/install.ps1 -Yes -Engines postgres -From . -Python (Get-Command python).Source -NoModifyPath > salida.txt 2>&1
+          $codigo = $LASTEXITCODE
+          Get-Content salida.txt -Encoding utf8
+          if ($codigo -ne 0) { exit $codigo }
+          if (-not (Select-String -Path salida.txt -Pattern "Instalar Scavengr con uv" -Quiet)) { exit 1 }
+          if (-not (Select-String -Path salida.txt -Pattern "PostgreSQL: psycopg2" -Quiet)) { exit 1 }
+      # Desinstalar lo que se acaba de instalar, sin dejar el comando
+      - name: Desinstalar (Linux y macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          sh install/install.sh --uninstall --yes | tee salida.txt
+          grep -q "Quitar Scavengr: ${{ matrix.tool }}" salida.txt
+          test ! -e "$HOME/.local/bin/scavengr"
+      - name: Desinstalar (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File install/install.ps1 -Uninstall -Yes > salida.txt 2>&1
+          $codigo = $LASTEXITCODE
+          Get-Content salida.txt -Encoding utf8
+          if ($codigo -ne 0) { exit $codigo }
+          if (-not (Select-String -Path salida.txt -Pattern "Quitar Scavengr: ${{ matrix.tool }}" -Quiet)) { exit 1 }
+          if (Test-Path "$HOME\.local\bin\scavengr.exe") { exit 1 }
+
   # Check único que exige el ruleset de main: pasa solo si pasaron todas las combinaciones
   test:
     if: always()
-    needs: [unit, lab]
+    needs: [unit, lab, installer]
     runs-on: ubuntu-latest
     steps:
       - run: |
-          echo "unit=${{ needs.unit.result }} lab=${{ needs.lab.result }}"
-          test "${{ needs.unit.result }}" = "success" && test "${{ needs.lab.result }}" = "success"
+          echo "unit=${{ needs.unit.result }} lab=${{ needs.lab.result }} installer=${{ needs.installer.result }}"
+          test "${{ needs.unit.result }}" = "success" && test "${{ needs.lab.result }}" = "success" && test "${{ needs.installer.result }}" = "success"
