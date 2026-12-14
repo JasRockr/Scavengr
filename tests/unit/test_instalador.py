@@ -33,7 +33,9 @@ OPCIONES = {
     "--uninstall": "-Uninstall",
 }
 
-POWERSHELL = shutil.which("pwsh") or (shutil.which("powershell") if os.name == "nt" else None)
+# install.ps1 es para Windows: fuera de Windows solo se prueba que lo diga
+POWERSHELL = (shutil.which("pwsh") or shutil.which("powershell")) if os.name == "nt" else None
+PWSH_FUERA_DE_WINDOWS = shutil.which("pwsh") if os.name != "nt" else None
 POSIX_SH = shutil.which("sh") if os.name != "nt" else None
 
 
@@ -271,3 +273,16 @@ def test_desinstalar_no_admite_opciones_de_instalacion(cual, tmp_path):
     r = _ejecutar(cual, ["--uninstall", "--engines", "postgres"], ["-Uninstall", "-Engines", "postgres"])
     assert r.returncode == 1
     assert "no se combina con" in r.stderr
+
+
+@pytest.mark.skipif(not PWSH_FUERA_DE_WINDOWS, reason="sin pwsh fuera de Windows")
+def test_install_ps1_fuera_de_windows_remite_a_install_sh():
+    # Los runners de Linux y macOS traen pwsh: el script de Windows no debe seguir ahí
+    r = subprocess.run(
+        [PWSH_FUERA_DE_WINDOWS, "-NoProfile", "-File", str(PS1), "-DryRun", "-Yes", "-Engines", "none"],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+        env=_entorno(), stdin=subprocess.DEVNULL, timeout=120,
+    )
+    assert r.returncode == 1
+    assert "install.ps1 es para Windows" in r.stderr and "install.sh" in r.stderr
+    assert "Plan" not in r.stdout
