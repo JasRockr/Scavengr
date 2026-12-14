@@ -431,24 +431,6 @@ class GenerateDictionary:
         match = re.search(r"\((\d+)\)", data_type)
         return match.group(1) if match else ""
 
-    def _get_key_type(self, column: Column, rel_type: str) -> str:
-        """Determina el tipo de llave de una columna.
-
-        Args:
-            column (Column): Columna a evaluar.
-            rel_type (str): Tipo de relación.
-
-        Returns:
-            str: Tipo de llave ('PK', 'FK', 'PK/FK', '').
-        """
-        if column.is_pk and "FK" in rel_type:
-            return "PK/FK"
-        elif column.is_pk:
-            return "PK"
-        elif "FK" in rel_type:
-            return "FK"
-        return ""
-
     def _generate_example(self, column: Column, mask: str) -> str:
         """Genera un ejemplo de valor para una columna.
 
