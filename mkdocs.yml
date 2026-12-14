@@ -1,4 +1,4 @@
-site_name: Scavengr Documentation
+site_name: Scavengr
 site_description: Herramienta CLI para extraer, validar y documentar metadatos de bases de datos
 site_author: Json Rivera
 site_url: https://scavengr.jsonrivera.dev/docs/
@@ -15,23 +15,25 @@ exclude_docs: |
 theme:
   name: material
   language: es
+  # Sin Google Fonts: fuentes del sistema, como la página de inicio (privacidad)
+  font: false
+  # Colores de la identidad (ámbar y grafito) en docs/stylesheets/scavengr.css
   palette:
-    # Light mode
-    - media: "(prefers-color-scheme: light)"
-      scheme: default
-      primary: indigo
-      accent: cyan
-      toggle:
-        icon: material/brightness-7
-        name: Cambiar a modo oscuro
-    # Dark mode
+    # Oscuro primero, como la página de inicio
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: indigo
-      accent: cyan
+      primary: custom
+      accent: custom
       toggle:
         icon: material/brightness-4
         name: Cambiar a modo claro
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-7
+        name: Cambiar a modo oscuro
   features:
     - navigation.instant
     - navigation.tracking
@@ -128,6 +130,9 @@ nav:
           - Validators: api/utils/validators.md
   - Contribuir: contributing.md
   - Changelog: changelog.md
+
+extra_css:
+  - stylesheets/scavengr.css
 
 extra:
   social:

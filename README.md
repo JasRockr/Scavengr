@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/JasRockr/Scavengr/actions/workflows/ci.yml/badge.svg)](https://github.com/JasRockr/Scavengr/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/scavengr.svg)](https://pypi.org/project/scavengr/)
+[![Documentación](https://img.shields.io/badge/docs-scavengr.jsonrivera.dev-F2A33A.svg)](https://scavengr.jsonrivera.dev/docs/)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)
 [![Licencia](https://img.shields.io/github/license/JasRockr/Scavengr.svg)](LICENSE)
 
@@ -9,7 +10,19 @@
 
 Scavengr es una herramienta de línea de comandos que lee los metadatos de una base de datos (PostgreSQL, MySQL/MariaDB o SQL Server) y genera un archivo DBML, un diccionario de datos con la sensibilidad de cada columna y un informe de calidad del esquema.
 
-Documentación completa, con la referencia de la API: [scavengr.jsonrivera.dev/docs](https://scavengr.jsonrivera.dev/docs/).
+Sitio: [scavengr.jsonrivera.dev](https://scavengr.jsonrivera.dev/) · Documentación completa, con la referencia de la API: [scavengr.jsonrivera.dev/docs](https://scavengr.jsonrivera.dev/docs/).
+
+### Así se ve
+
+`scavengr extract` contra el PostgreSQL del laboratorio, con un usuario de solo lectura, en una terminal:
+
+![Salida de scavengr extract: sesión de solo lectura, un aviso con los objetos que esta versión no extrae y el resumen con 7 tablas, 33 columnas, 4 relaciones y 2 índices](https://scavengr.jsonrivera.dev/assets/capturas/extract.svg)
+
+Con un usuario que puede escribir en SQL Server, que no tiene modo de solo lectura, la salida termina con un aviso de seguridad:
+
+![Salida de scavengr extract contra SQL Server con el usuario sa: termina con un aviso de seguridad porque el usuario puede escribir en la base](https://scavengr.jsonrivera.dev/assets/capturas/seguridad.svg)
+
+Son salidas reales de la CLI, que `scripts/capturas_pagina.py` regenera contra el laboratorio. Al redirigir la salida (o con `NO_COLOR`), la CLI escribe lo mismo en texto plano, una línea por mensaje.
 
 ## Estado del proyecto
 
@@ -80,7 +93,7 @@ Configuración cargada desde: .env
 Base de datos: postgresql en localhost:5432
 Sesión de solo lectura: Scavengr no puede modificar la base.
 Aviso: La base tiene objetos que esta versión no extrae: 1 tabla particionada, 1 vista, 2 comentarios. Van listados al inicio del DBML.
-DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 2,047 bytes)
+DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 1,963 bytes)
 
 $ scavengr validate -i esquema.dbml
 Aviso: Tabla 'public.eventos_2026' no tiene primary key definida
