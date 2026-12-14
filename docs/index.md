@@ -28,6 +28,21 @@ scavengr info      # versión, drivers instalados y entorno
 
 ## Arquitectura
 
+```text
+cli.py
+  └─ application: casos de uso
+       ├─ core: entidades y servicios
+       └─ infrastructure
+            ├─ conectores y escáneres
+            ├─ parser y formateador DBML
+            └─ exportadores y caché
+```
+
+<!--
+Respaldo del diagrama en Mermaid. Sigue configurado en mkdocs.yml, pero en la portada va
+en texto: con un bloque mermaid, Material lo descarga desde unpkg.com y le pasa la IP de
+quien visita a un tercero (ver DEPLOYMENT.md).
+
 ```mermaid
 graph TD
     CLI[cli.py] --> APP[application: casos de uso]
@@ -37,11 +52,15 @@ graph TD
     INFRA --> DBML[parser y formateador DBML]
     INFRA --> OUT[exportadores y caché]
 ```
+-->
 
 - **core:** entidades del esquema, interfaces y servicios (clasificación de sensibilidad, descripciones, máscaras, ejemplos).
 - **application:** un caso de uso por comando (`extract`, `validate`, `dictionary`, `report`), cada uno devuelve un resultado en vez de imprimir.
 - **infrastructure:** conexión y lectura de cada motor, caché de metadatos, parser y formateador DBML y escritura de Excel, CSV y JSON.
 - **cli.py:** la línea de comandos.
+
+??? note "Privacidad de esta documentación"
+    Para mostrar la versión y las estrellas del repositorio, esta documentación consulta la API pública de GitHub desde tu navegador, así que GitHub recibe tu IP. Es la única petición a un tercero del sitio: la [página de inicio](https://scavengr.jsonrivera.dev/) no hace ninguna.
 
 ## Licencia
 

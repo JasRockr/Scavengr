@@ -47,8 +47,8 @@ python -m http.server 8000 --directory _site
 ## Avisos conocidos
 
 - **Material for MkDocs llega al fin de su vida el 5 de mayo de 2027.** Hasta esa fecha recibe correcciones críticas y de seguridad; su sucesor es Zensical, del mismo equipo. El build lo recuerda en cada ejecución (se silencia con `NO_MKDOCS_2_WARNING=1`).
-- **La consola del navegador muestra un 404 de `api.github.com/.../releases/latest`.** El encabezado del tema busca la última GitHub Release para mostrar la versión, y el repositorio aún no tiene ninguna. Desaparece con la primera Release.
-- **Los diagramas Mermaid se cargan desde unpkg.** En una red lenta tardan unos segundos en dibujarse.
+- **La documentación consulta la API pública de GitHub.** El recuadro del repositorio de Material (`repo_url` en `mkdocs.yml`) pide `api.github.com/repos/JasRockr/Scavengr` y `.../releases/latest` desde el navegador de quien visita, para mostrar estrellas, forks y la última versión: esa persona le pasa su IP a GitHub. Es la única petición a un tercero del sitio (la página de inicio no hace ninguna) y se decidió mantenerla, como hace la mayoría de los proyectos de código abierto; la portada de la documentación lo dice. Quitarla es borrar `repo_url`. Mientras no haya una GitHub Release, `releases/latest` responde 404 en la consola del navegador; desaparece con la primera.
+- **Mermaid está configurado, pero ninguna página lo usa.** Material lo descarga desde `unpkg.com` solo en una página con un bloque `mermaid`, y eso le pasa la IP de quien visita a un tercero. Por eso el diagrama de la portada va en texto (su código Mermaid queda comentado en `docs/index.md`, como respaldo). Antes de usar Mermaid en una página, decide si vale esa petición; `tests/unit/test_docs_sin_terceros.py` lo impide en la portada.
 
 ## Si algo falla
 
