@@ -5,7 +5,7 @@
 Scavengr es una herramienta de línea de comandos que lee los metadatos de una base de datos (PostgreSQL, MySQL/MariaDB o SQL Server) y genera un archivo DBML, un diccionario de datos con la sensibilidad de cada columna y un informe de calidad del esquema.
 
 ```bash
-pip install "scavengr[postgres]"
+curl -fsSL https://scavengr.jsonrivera.dev/install.sh | sh   # Windows: irm https://scavengr.jsonrivera.dev/install.ps1 | iex
 scavengr init
 scavengr extract -o esquema.dbml
 scavengr validate -i esquema.dbml
@@ -19,7 +19,7 @@ scavengr info      # versión, drivers instalados y entorno
 
 ## Guías
 
-- [Instalación](guide/installation.md)
+- [Instalación](guide/installation.md): el instalador y, como alternativas, pipx, uv, pip y el código
 - [Primeros pasos](guide/quickstart.md): de la instalación al informe, con la salida de cada comando y cómo probarlo contra el laboratorio
 - [Configuración](guide/configuration.md)
 - [Comandos](guide/commands.md)

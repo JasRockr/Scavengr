@@ -9,7 +9,7 @@ scavengr init            # crea .env en el directorio actual
 scavengr init --global   # crea ~/.scavengr.env
 ```
 
-Si el archivo ya existe, `init` pregunta antes de sobrescribirlo. También puedes copiar [`.env.example`](https://github.com/JasRockr/Scavengr/blob/main/.env.example) del repositorio.
+Si el archivo ya existe, `init` pregunta antes de sobrescribirlo. `init` escribe la misma plantilla que [`.env.example`](https://github.com/JasRockr/Scavengr/blob/main/.env.example) del repositorio: cada variable con lo que hace y su valor por defecto, las opcionales comentadas.
 
 El archivo puede estar en UTF-8, con o sin BOM, o en UTF-16, que es lo que escribe `echo … > .env` en Windows PowerShell 5.1. Si está en otra codificación, `extract` falla con un mensaje que lo dice.
 
@@ -75,14 +75,49 @@ En cmd, escribe `set "VARIABLE=valor"` con comillas cuando el valor lleva `&`, `
 | `DB_DRIVER` | No | Driver ODBC de SQL Server (`SQL Server` por defecto) |
 | `DB_ENCRYPT` | No | Cifrado en SQL Server: `yes`, `no` o `strict`. Sin definir, decide el driver |
 | `DB_TRUST_SERVER_CERTIFICATE` | No | En SQL Server, `yes` acepta un certificado autofirmado. Sin definir, decide el driver |
-| `SOURCE_SYSTEM_NAME` | No | Nombre del sistema en el diccionario (`Sistema de Base de Datos`) |
-| `SOURCE_SYSTEM_VERSION` | No | Versión del sistema (`1.0`) |
-| `SOURCE_ENVIRONMENT` | No | Entorno (`production`) |
-| `OUTPUT_FILE_PREFIX` | No | Prefijo del archivo que genera `extract` sin `-o` (`diccionario_datos`) |
+| `SOURCE_SYSTEM_NAME` | No | Nombre del sistema: el `Project` del DBML y el sistema origen del diccionario (`Sistema de Base de Datos`) |
+| `OUTPUT_FILE_PREFIX` | No | Prefijo del archivo que genera `extract` sin `-o`: `<prefijo>_extracted.dbml` (`diccionario_datos`) |
+
+`SOURCE_SYSTEM_VERSION` y `SOURCE_ENVIRONMENT` ya no son opciones: ninguna salida las usó nunca. Si siguen en tu configuración, `extract` y `dictionary` avisan que no tienen efecto; puedes quitarlas.
 
 En SQL Server, sin `DB_PORT` el host va solo, así que puedes usar una instancia con nombre (`DB_HOST=servidor\SQLEXPRESS`). Con el driver `ODBC Driver 18 for SQL Server` la conexión se cifra por defecto y el certificado del servidor tiene que ser válido; si es autofirmado, añade `DB_TRUST_SERVER_CERTIFICATE=yes`, solo en una red de confianza.
 
 Si la contraseña lleva `#` o espacios, escríbela entre comillas simples: `DB_PASSWORD='a #b c'`; si lleva una comilla simple, usa comillas dobles. Los `;` y las llaves no necesitan nada: Scavengr los escapa en la cadena ODBC.
+
+## Variables de la consola (no van en un `.env`)
+
+Estas las lee la consola del proceso, no la configuración de la conexión: escritas en un `.env` no tienen efecto. Defínelas en tu perfil (`~/.bashrc`, `~/.zshrc` o `$PROFILE` en PowerShell) o antes del comando.
+
+| Variable | Para qué sirve |
+| --- | --- |
+| `SCAVENGR_CACHE_DIR` | Carpeta de la caché de `extract --cache` (por defecto, la del sistema; `scavengr cache info` la muestra) |
+| `SCAVENGR_CONFIG_DIR` | Carpeta de configuración del usuario; hoy guarda solo la marca de la [bienvenida](installation.md#el-primer-uso) |
+| `SCAVENGR_NO_WELCOME` | `1` omite la bienvenida del primer uso |
+| `NO_COLOR` | Cualquier valor apaga los colores, las tablas y los paneles |
+| `FORCE_COLOR` | Cualquier valor fuerza los colores aunque la salida no sea una terminal |
+| `SCAVENGR_FORCE_COLOR` | `1` fuerza los colores y `0` los apaga, solo en Scavengr |
+
+=== "Windows (PowerShell)"
+
+    ```powershell
+    # Solo en esta sesión
+    $env:SCAVENGR_CACHE_DIR = "$env:TEMP\scavengr_cache"
+    scavengr extract --cache -o esquema.dbml
+    # Siempre: agrega la línea a tu perfil (notepad $PROFILE) y abre una terminal nueva
+    $env:SCAVENGR_NO_WELCOME = "1"
+    ```
+
+=== "Linux / macOS"
+
+    ```bash
+    # Solo en esta sesión
+    export SCAVENGR_CACHE_DIR="${TMPDIR:-/tmp}/scavengr_cache"
+    scavengr extract --cache -o esquema.dbml
+    # Solo para un comando
+    NO_COLOR=1 scavengr info
+    # Siempre: agrega la línea a ~/.bashrc o ~/.zshrc y abre una terminal nueva
+    export SCAVENGR_CONFIG_DIR="$HOME/.scavengr"
+    ```
 
 ## Qué archivo gana
 

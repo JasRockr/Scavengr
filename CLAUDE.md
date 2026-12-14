@@ -49,11 +49,14 @@ Comandos y rutas deben funcionar en Windows (PowerShell) y en Linux.
 - Excepciones tipadas que heredan de `ScavengrError`; nada de `raise Exception(...)`.
 - Conexiones de solo lectura (`SET TRANSACTION READ ONLY` o equivalente); contraseñas nunca en logs ni en caché.
 - Los valores de las columnas (muestreo) nunca se persisten ni se registran; solo conteos y patrones.
+- Salidas controladas: ningún error silencioso ni traceback al usuario; lo que no se pudo procesar se avisa en el resultado y, si aplica, comentado en el archivo.
+- Seguridad de quien usa la herramienta y de sus datos: sin vulnerabilidades explotables (inyección, rutas, permisos, secretos en logs o caché); los instaladores que se ejecutan con `| sh` o `| iex` muestran un plan antes de cambiar nada y nunca piden administrador.
 - Las etiquetas legales citan el artículo correcto. La Ley 1581 no define "privado/semiprivado/público"; no atribuirlo al Art. 6.
 
 ## Cómo trabajar
 
 - Cada fix de un hallazgo (C1–C5, A1–A6, M1–M5) lleva primero un test que falla contra el laboratorio y luego el arreglo. Conventional Commits pequeños con el ID: `fix(scanner): ... [C2]`.
+- Documentación en sincronía con lo implementado en el mismo PR: README (es también la página de PyPI), `docs/`, `index.html`, `.env.example` (la plantilla de `init`) y CHANGELOG, con ejemplos de ejecuciones reales. La vía de instalación principal es el instalador propio (`install/`); las alternativas, PyPI (pip, pipx, uv) y el repositorio.
 - No cambies comandos ni flags de la CLI sin preguntar; las rutas de import viejas se mantienen con `DeprecationWarning` durante dos versiones menores.
 - No publiques en PyPI, no hagas push a `main` ni cambies la licencia sin confirmación explícita.
 - Tras cambiar conectores, scanners, extract, parser o formatter, corre la skill `lab-check`. Antes de cerrar una fase, el subagente `gate-reviewer`.

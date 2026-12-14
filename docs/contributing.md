@@ -114,10 +114,12 @@ Las capturas de la terminal (`assets/capturas/`) y las filas del diccionario son
 
 ```bash
 docker compose -f tests/lab/docker-compose.yml up -d --wait
-python scripts/capturas_pagina.py
+python scripts/capturas_pagina.py --instalador
 ```
 
-`tests/integration/lab/test_capturas_pagina.py` falla si las capturas publicadas ya no coinciden con la salida actual: si cambias lo que muestra `extract` o el diccionario, vuelve a correr el script en el mismo PR.
+Escribe las capturas de la página de inicio y las del README y la documentación: la bienvenida del primer uso y, con `--instalador` (necesita Docker), el modo de prueba de `install/install.sh` en un contenedor Linux fijado por digest.
+
+`tests/integration/lab/test_capturas_pagina.py` falla si las capturas publicadas ya no coinciden con la salida actual: si cambias lo que muestra `extract`, el diccionario, la bienvenida o el instalador, vuelve a correr el script en el mismo PR.
 
 ## Documentación
 
