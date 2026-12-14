@@ -14,7 +14,7 @@
 <!-- Sin fuentes ni scripts de terceros: la página no hace peticiones fuera del sitio -->
 <style>
 :root {
-  --accent: #F2A33A; --accent-text: #F2A33A; --glow: rgba(242, 163, 58, 0.45);
+  --accent: #F2A33A; --accent-text: #F2A33A; --glow: rgba(242, 163, 58, 0.45); --sombra-terminal: rgba(242, 163, 58, 0.35);
   --bg: #0B0E11; --surface: #12161B; --band: #0E1216; --border: #232A32; --border-strong: #2F3742; --code-bg: #12161B;
   --text: #E6E8EB; --muted: #A9B1BA; --faint: #8A939D; --btn-bg: #F2A33A; --btn-text: #14110B;
   --crit-bg: #4A1D24; --crit-fg: #FFB4BE; --alto-bg: #4A2E12; --alto-fg: #FCC48A; --medio-bg: #4A3A12; --medio-fg: #FCD98A; --bajo-bg: #1E3A33; --bajo-fg: #9FF0DA;
@@ -22,7 +22,7 @@
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 [data-theme="claro"] {
-  --accent: #2F343B; --accent-text: #2F343B; --glow: rgba(22, 24, 29, 0.28);
+  --accent: #2F343B; --accent-text: #2F343B; --glow: rgba(22, 24, 29, 0.28); --sombra-terminal: rgba(22, 24, 29, 0.55);
   --bg: #F6F5F1; --surface: #FFFFFF; --band: #EDEBE4; --border: #D8D5CC; --border-strong: #B9B5AA; --code-bg: #ECEAE3;
   --text: #16181D; --muted: #4A4F57; --faint: #5B6068; --btn-bg: #2F343B; --btn-text: #F6F5F1;
   --crit-bg: #FBE1E4; --crit-fg: #8E1B2B; --alto-bg: #FCE6D2; --alto-fg: #7A3A00; --medio-bg: #FBEBC7; --medio-fg: #7A4A00; --bajo-bg: #DDF3EC; --bajo-fg: #11594A;
@@ -70,7 +70,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .portada .entrada { color: var(--muted); font-size: 19px; }
 .botones { display: flex; flex-wrap: wrap; gap: 12px; }
 .instalar { font-family: var(--mono); font-size: 15px; color: var(--text); background: var(--code-bg); border: 1px solid var(--border-strong); border-radius: 8px; padding: 10px 14px; align-self: flex-start; }
-.terminal { flex: 1 1 560px; min-width: 0; margin: 0; background: #12161B; border: 1px solid #2A2418; border-radius: 12px; overflow: hidden; box-shadow: 0 24px 60px -30px rgba(242, 163, 58, 0.35); }
+.terminal { flex: 1 1 560px; min-width: 0; margin: 0; background: #12161B; border: 1px solid #2A2418; border-radius: 12px; overflow: hidden; box-shadow: 0 24px 60px -30px var(--sombra-terminal); }
 .terminal-barra { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid #1F252C; font-family: var(--mono); font-size: 12px; color: #8A939D; }
 .terminal-barra .punto { width: 11px; height: 11px; border-radius: 50%; background: #2A313A; }
 .terminal-barra .punto.ambar { background: #F2A33A; }

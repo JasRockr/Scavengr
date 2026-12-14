@@ -100,6 +100,7 @@ markdown_extensions:
       toc_depth: 3
 
 nav:
+  - Sitio: https://scavengr.jsonrivera.dev/
   - Inicio: index.md
   - Guía de Uso:
       - Instalación: guide/installation.md
@@ -135,6 +136,8 @@ extra_css:
   - stylesheets/scavengr.css
 
 extra:
+  # El logo y el título de la documentación llevan a la página de inicio
+  homepage: https://scavengr.jsonrivera.dev/
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/JasRockr/Scavengr
