@@ -224,3 +224,5 @@ La [auditoría técnica](https://github.com/JasRockr/Scavengr/blob/main/docs/aud
 MIT. Ver [LICENSE](https://github.com/JasRockr/Scavengr/blob/main/LICENSE).
 
 Json Rivera ([@JasRockr](https://github.com/JasRockr)) · [jsonrivera@proton.me](mailto:jsonrivera@proton.me) · [Issues](https://github.com/JasRockr/Scavengr/issues)
+
+Para reportar una vulnerabilidad, no abras un issue: sigue la [política de seguridad](https://github.com/JasRockr/Scavengr/blob/main/SECURITY.md), con un canal privado y los plazos de respuesta.

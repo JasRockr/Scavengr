@@ -98,6 +98,8 @@ En Windows, una consola clásica en cp1252 se simula en la terminal con `PYTHONL
 
 ruff es el único linter y formateador: `ruff format scavengr tests scripts` da formato y `ruff check --fix` ordena los imports. `pre-commit` corre los dos antes de cada commit, con la misma versión que el CI. El commit que reformateó todo el código está en `.git-blame-ignore-revs`: GitHub lo salta solo en la vista *blame*; en local, `git config blame.ignoreRevsFile .git-blame-ignore-revs`. Las líneas son de 88 caracteres y los docstrings, estilo Google: la [referencia de la API](api/core/entities.md) se genera desde ellos.
 
+Para reportar una vulnerabilidad no abras un issue: sigue la [política de seguridad](https://github.com/JasRockr/Scavengr/blob/main/SECURITY.md).
+
 ## Commits y PR
 
 - Ramas desde `main`: `feat/…`, `fix/…`, `docs/…` o `chore/…`.

@@ -8,6 +8,7 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 
 ### Added
 
+- `SECURITY.md`: versiones con soporte, cómo reportar una vulnerabilidad en privado (el formulario de GitHub o correo), plazos de respuesta, divulgación coordinada a 90 días y alcance.
 - Laboratorio de bases de datos en `tests/lab`: PostgreSQL 16, MariaDB 10.11 y SQL Server 2022 con Docker Compose, en puertos no estándar (5433, 3307 y 14333) y con un rol `lector` de solo lectura. Incluye `@dbml/core` para validar el DBML con el parser oficial. El rol `lector` tiene `SELECT` sobre las tablas de los tres esquemas, como dice la auditoría (N3), y `tests/lab/package.json` instala `@dbml/core` junto a `dbmlcheck.js` (N5).
 - Pruebas de integración contra el laboratorio (`pytest -m lab`). Lo que es de M2 (los comentarios), fuera de la Fase 0, queda como `xfail` estricto: la prueba avisa en cuanto empiece a pasar (N4).
 - CI en GitHub Actions (`ci.yml`): `lint` (ruff), `security` (bandit y pip-audit), pruebas en Python 3.11–3.14 sobre Ubuntu y en 3.14 sobre Windows y macOS, y pruebas del laboratorio en 3.11 y 3.14 (M4).
