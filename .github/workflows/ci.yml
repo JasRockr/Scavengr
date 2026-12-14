@@ -160,10 +160,14 @@ jobs:
       - name: Instalar (Windows PowerShell 5.1)
         if: runner.os == 'Windows' && matrix.tool == 'pipx'
         shell: powershell
+        # Texto solo ASCII: Windows PowerShell 5.1 lee el script del paso como ANSI
         run: |
-          # La forma con opciones de la documentación, sin -File: no debe cerrar la sesión
+          # GitHub ejecuta este shell con ErrorActionPreference=stop: con 2>&1, el stderr de
+          # pipx sería un error que corta el paso. Se revisa $LASTEXITCODE
+          $ErrorActionPreference = 'Continue'
+          # La forma con opciones de la documentacion, sin -File: no debe cerrar la sesion
           & ([scriptblock]::Create((Get-Content -Raw install/install.ps1))) -DryRun -Yes -Engines all -From .
-          Write-Host "La sesión sigue abierta"
+          Write-Host "La sesion sigue abierta"
           powershell -NoProfile -ExecutionPolicy Bypass -File install/install.ps1 -Yes -Engines postgres -From . -Python (Get-Command python).Source -NoModifyPath > salida.txt 2>&1
           $codigo = $LASTEXITCODE
           Get-Content salida.txt -Encoding utf8
