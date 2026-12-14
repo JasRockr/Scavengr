@@ -256,27 +256,53 @@ class EnvConfigManager:
             "file_prefix": self._get("OUTPUT_FILE_PREFIX", "diccionario_datos"),
         }
 
+    def _fixed_values(self, method: str, values: Dict[str, Any]) -> Dict[str, Any]:
+        """Valores fijos de un getter obsoleto, con su DeprecationWarning."""
+        warnings.warn(
+            f"{method}() está obsoleto: devuelve valores fijos que nada los aplica "
+            "(ninguna conexión usa ese tiempo de espera ni reintenta) y se quitará "
+            "tras dos versiones menores.",
+            DeprecationWarning,
+            stacklevel=3,
+        )
+        return values
+
     def get_logging_config(self) -> Dict[str, Any]:
-        """Obtener configuración básica de logging (mantenido por compatibilidad)."""
-        return {"level": "INFO", "debug_mode": False}
+        """Obsoleto: valores fijos que nada aplica. Se quitará tras dos versiones menores."""
+        return self._fixed_values(
+            "get_logging_config", {"level": "INFO", "debug_mode": False}
+        )
 
     def get_security_config(self) -> Dict[str, Any]:
-        """Obtener configuración básica de seguridad (mantenido por compatibilidad)."""
-        return {"connection_timeout": 30, "max_retries": 3}
+        """Obsoleto: ``connection_timeout`` y ``max_retries`` son valores fijos que
+        ninguna conexión aplica. Se quitará tras dos versiones menores."""
+        return self._fixed_values(
+            "get_security_config", {"connection_timeout": 30, "max_retries": 3}
+        )
 
     def get_advanced_config(self) -> Dict[str, Any]:
-        """Obtener configuración básica (mantenido por compatibilidad)."""
-        return {}
+        """Obsoleto: devuelve un diccionario vacío. Se quitará tras dos versiones menores."""
+        return self._fixed_values("get_advanced_config", {})
 
     def get_all_config(self) -> Dict[str, Any]:
-        """Obtener toda la configuración consolidada."""
-        return {
-            "database": self.get_db_config(),
-            "generation": self.get_generation_config(),
-            "logging": self.get_logging_config(),
-            "security": self.get_security_config(),
-            "advanced": self.get_advanced_config(),
-        }
+        """Obsoleto: junta la configuración con los getters de valores fijos. Usa
+        ``get_db_config()`` y ``get_generation_config()``. Se quitará tras dos
+        versiones menores."""
+        warnings.warn(
+            "get_all_config() está obsoleto: incluye valores fijos que nada los aplica; "
+            "usa get_db_config() y get_generation_config().",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", DeprecationWarning)
+            return {
+                "database": self.get_db_config(),
+                "generation": self.get_generation_config(),
+                "logging": self.get_logging_config(),
+                "security": self.get_security_config(),
+                "advanced": self.get_advanced_config(),
+            }
 
     def validate_config(self) -> Dict[str, Any]:
         """
