@@ -8,9 +8,9 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 
 ### Added
 
-- Laboratorio de bases de datos en `tests/lab`: PostgreSQL 16, MariaDB 10.11 y SQL Server 2022 con Docker Compose, en puertos no estándar (5433, 3307 y 14333) y con un rol `lector` de solo lectura. Incluye `@dbml/core` para validar el DBML con el parser oficial.
-- Pruebas de integración contra el laboratorio (`pytest -m lab`).
-- CI en GitHub Actions (`ci.yml`): `lint` (ruff), `security` (bandit y pip-audit), pruebas en Python 3.11–3.14 sobre Ubuntu y en 3.14 sobre Windows y macOS, y pruebas del laboratorio en 3.11 y 3.14.
+- Laboratorio de bases de datos en `tests/lab`: PostgreSQL 16, MariaDB 10.11 y SQL Server 2022 con Docker Compose, en puertos no estándar (5433, 3307 y 14333) y con un rol `lector` de solo lectura. Incluye `@dbml/core` para validar el DBML con el parser oficial. El rol `lector` tiene `SELECT` sobre las tablas de los tres esquemas, como dice la auditoría (N3), y `tests/lab/package.json` instala `@dbml/core` junto a `dbmlcheck.js` (N5).
+- Pruebas de integración contra el laboratorio (`pytest -m lab`). Lo que es de M2 (los comentarios), fuera de la Fase 0, queda como `xfail` estricto: la prueba avisa en cuanto empiece a pasar (N4).
+- CI en GitHub Actions (`ci.yml`): `lint` (ruff), `security` (bandit y pip-audit), pruebas en Python 3.11–3.14 sobre Ubuntu y en 3.14 sobre Windows y macOS, y pruebas del laboratorio en 3.11 y 3.14 (M4).
 - Dependabot semanal para pip, GitHub Actions y npm del laboratorio.
 - La auditoría técnica, en `docs/auditoria-tecnica/`.
 - Workflow `docs.yml`: arma la documentación con `mkdocs build --strict` en cada PR y publica el sitio en GitHub Pages al fusionar en `main` (la página de inicio en `/` y MkDocs en `/docs/`).
@@ -42,7 +42,7 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 ### Changed
 
 - ruff es el único linter y formateador: `ruff format` y el orden de los imports bloquean en CI y corren en `pre-commit` con la misma versión (`ruff>=0.17,<0.18`). black, isort y flake8 salen de las dependencias de desarrollo y de `pre-commit`, donde aplicaban reglas que el CI no exigía. El código se reformateó una vez; ese commit está en `.git-blame-ignore-revs`.
-- Python mínimo: 3.11. La 3.10 dejó de recibir parches de seguridad el 1 de octubre de 2026.
+- Python mínimo: 3.11. La 3.10 dejó de recibir parches de seguridad el 1 de octubre de 2026 (M4).
 - Las dependencias pasan de versiones exactas a rangos (`>=x,<y`). Mínimos que suben por seguridad: `python-dotenv>=1.2.2` (PYSEC-2026-2270) y, en el build, `setuptools>=78.1.1` (CVE-2025-47273).
 - `safety` sale de las dependencias de desarrollo; la auditoría de dependencias la hace `pip-audit`.
 - README y `docs/` reescritos para describir lo que el código hace hoy, con las limitaciones conocidas.
@@ -89,11 +89,11 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 
 ### Fixed
 
-- `connector.py` fallaba al importarse si faltaba el driver de un motor.
-- La caché de metadatos no vencía exactamente al cumplir su TTL.
-- Pruebas que dependían del entorno: escribir en `C:\Windows\System32` y tener pyodbc instalado.
+- `connector.py` fallaba al importarse si faltaba el driver de un motor (M4).
+- La caché de metadatos no vencía exactamente al cumplir su TTL (M4).
+- Pruebas que dependían del entorno: escribir en `C:\Windows\System32` y tener pyodbc instalado (M4).
 - `close()` de los conectores imprimía en la consola si fallaba el cierre y dejaba la conexión marcada como abierta. Ahora deja un aviso en el log y la libera igual (M1).
-- El docstring de `ValidationError` documentaba un parámetro que la clase no declara, y eso rompía el build de la documentación.
+- El docstring de `ValidationError` documentaba un parámetro que la clase no declara, y eso rompía el build de la documentación (N9).
 - Los conectores ignoraban `DB_PORT` y `DB_DRIVER`: se conectaban al puerto por defecto del motor, aunque ahí hubiera otra base, y en SQL Server siempre con el driver `SQL Server`. Ahora los dos llegan al driver, y en SQL Server el puerto va en `SERVER=host,puerto` (C1).
 - En SQL Server, un `;`, `=` o llave en la contraseña, el usuario, la base o el host cortaba la cadena ODBC: el usuario `lector` con contraseña `Lect0r!;x=1` no podía entrar, y un valor como `x;Trusted_Connection=yes` añadía atributos a la conexión. Ahora esos valores van escapados entre llaves (A6).
 - En una consola Windows con cp1252, `scavengr --help` y la ayuda de `extract`, `validate`, `report` e `init` terminaban con `UnicodeEncodeError` por los emojis y las flechas. La ayuda ya no los usa, y lo que la consola no puede mostrar sale como `?` (N2).
