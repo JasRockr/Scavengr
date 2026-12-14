@@ -2644,7 +2644,11 @@ class StatisticsAnalyzerService:
                 {
                     "prioridad": "ALTA",
                     "categoria": "Integridad Referencial",
-                    "recomendacion": f"Definir claves primarias en {len(tables_without_pk)} tablas sin PK",
+                    "recomendacion": (
+                        "Definir clave primaria en 1 tabla sin PK"
+                        if len(tables_without_pk) == 1
+                        else f"Definir claves primarias en {len(tables_without_pk)} tablas sin PK"
+                    ),
                     "tablas_afectadas": tables_without_pk[:5],
                 }
             )
@@ -2661,7 +2665,11 @@ class StatisticsAnalyzerService:
                 {
                     "prioridad": "MEDIA",
                     "categoria": "Relaciones",
-                    "recomendacion": f"{len(orphan_tables)} tablas sin relaciones - Revisar diseño",
+                    "recomendacion": (
+                        f"{len(orphan_tables)} "
+                        f"{'tabla' if len(orphan_tables) == 1 else 'tablas'} sin relaciones"
+                        " - Revisar diseño"
+                    ),
                     "tablas_afectadas": orphan_tables[:5],
                 }
             )
@@ -2696,7 +2704,15 @@ class StatisticsAnalyzerService:
                 {
                     "prioridad": "CRÍTICA",
                     "categoria": "Seguridad",
-                    "recomendacion": f"{critical_count} campos críticos detectados - Implementar encriptación y auditoría",
+                    "recomendacion": (
+                        f"{critical_count} "
+                        + (
+                            "campo crítico detectado"
+                            if critical_count == 1
+                            else "campos críticos detectados"
+                        )
+                        + " - Implementar encriptación y auditoría"
+                    ),
                     "tablas_afectadas": [],
                 }
             )
