@@ -155,7 +155,10 @@ jobs:
           sh install/install.sh --yes --engines postgres --from . --python "$(command -v python)" --no-modify-path | tee salida.txt
           grep -q "Instalar Scavengr con ${{ matrix.tool }}" salida.txt
           grep -q "PostgreSQL: psycopg2" salida.txt
-          "$HOME/.local/bin/scavengr" --version
+          # La carpeta del comando la decide el gestor (en Ubuntu, pipx usa /opt/pipx_bin)
+          if [ "${{ matrix.tool }}" = uv ]; then BIN=$(uv tool dir --bin); else BIN=$(pipx environment --value PIPX_BIN_DIR); fi
+          echo "SCAVENGR_BIN=$BIN" >> "$GITHUB_ENV"
+          "$BIN/scavengr" --version
       # Windows PowerShell 5.1 (la que trae Windows) con pipx; PowerShell 7 con uv
       - name: Instalar (Windows PowerShell 5.1)
         if: runner.os == 'Windows' && matrix.tool == 'pipx'
@@ -191,7 +194,7 @@ jobs:
         run: |
           sh install/install.sh --uninstall --yes | tee salida.txt
           grep -q "Quitar Scavengr: ${{ matrix.tool }}" salida.txt
-          test ! -e "$HOME/.local/bin/scavengr"
+          test ! -e "$SCAVENGR_BIN/scavengr"
       - name: Desinstalar (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -201,7 +204,9 @@ jobs:
           Get-Content salida.txt -Encoding utf8
           if ($codigo -ne 0) { exit $codigo }
           if (-not (Select-String -Path salida.txt -Pattern "Quitar Scavengr: ${{ matrix.tool }}" -Quiet)) { exit 1 }
-          if (Test-Path "$HOME\.local\bin\scavengr.exe") { exit 1 }
+          # La carpeta del comando la decide el gestor
+          if ("${{ matrix.tool }}" -eq "uv") { $bin = uv tool dir --bin } else { $bin = pipx environment --value PIPX_BIN_DIR }
+          if (Test-Path (Join-Path $bin "scavengr.exe")) { exit 1 }
 
   # Check único que exige el ruleset de main: pasa solo si pasaron todas las combinaciones
   test:
