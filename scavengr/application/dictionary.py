@@ -5,15 +5,13 @@ de datos desde archivos DBML, usando los servicios de dominio para
 inferencia de regex, máscaras y criterios de calidad.
 
 Examples:
-    >>> from scavengr.application.dictionary import GenerateDictionary
-    >>> use_case = GenerateDictionary()
-    >>> result = use_case.execute("schema.dbml", "dictionary.xlsx", "excel")
-    >>> print(result.success)
+    >>> from scavengr.application.dictionary import GenerateDictionary  # doctest: +SKIP
+    >>> use_case = GenerateDictionary()  # doctest: +SKIP
+    >>> result = use_case.execute("schema.dbml", "dictionary.xlsx", "excel")  # doctest: +SKIP
+    >>> print(result.success)  # doctest: +SKIP
     True
 
 Author: Json Rivera
-Date: 2025-09-26
-Version: 0.0.1
 """
 
 import logging
@@ -80,13 +78,13 @@ class GenerateDictionary:
         config (Optional[Dict[str, Any]]): Configuración adicional.
 
     Examples:
-        >>> use_case = GenerateDictionary()
-        >>> result = use_case.execute(
+        >>> use_case = GenerateDictionary()  # doctest: +SKIP
+        >>> result = use_case.execute(  # doctest: +SKIP
         ...     input_path="schema.dbml",
         ...     output_path="dict.xlsx",
         ...     output_format="excel"
         ... )
-        >>> if result.success:
+        >>> if result.success:  # doctest: +SKIP
         ...     print(f"Generado: {result.entries_count} entradas")
     """
 
@@ -127,11 +125,9 @@ class GenerateDictionary:
             output_format (str): Formato de salida ('excel', 'csv', 'json').
 
         Returns:
-            DictionaryResult: Resultado de la operación.
-
-        Raises:
-            FileNotFoundError: Si el archivo de entrada no existe.
-            ValueError: Si el formato de salida no es soportado.
+            DictionaryResult: Resultado de la operación. Los errores (archivo que no
+            existe, formato no soportado, fallo al escribir) no se lanzan: llegan con
+            ``success=False`` y el mensaje en ``error_message``.
         """
         try:
             logger.info(f"Generando diccionario desde: {input_path}")

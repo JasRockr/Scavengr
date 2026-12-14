@@ -5,8 +5,6 @@ Conectores de bases de datos para Scavengr.
 Proporciona una interfaz unificada para conectar con diferentes motores de bases de datos.
 
 Author: Json Rivera
-Date: 2025-09-26
-Version: 0.0.1
 """
 
 import logging
@@ -354,7 +352,8 @@ def create_connector(config: Dict[str, Any]) -> DatabaseConnector:
     Fábrica de conectores - crea el conector apropiado según el tipo de base de datos.
 
     Args:
-        config: Configuración de la conexión con la clave DB_TYPE
+        config: Configuración normalizada de la conexión (la de
+            ``EnvConfigManager.get_db_config()``); el motor sale de ``type``.
 
     Returns:
         DatabaseConnector: Instancia del conector apropiado

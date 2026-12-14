@@ -6,7 +6,6 @@ Gestor de configuración heredado de la interfaz anterior.
     tras dos versiones menores.
 
 Author: Json Rivera
-Date: 2025-09-26
 """
 
 import warnings

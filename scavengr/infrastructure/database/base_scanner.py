@@ -1,12 +1,11 @@
 """scavengr.infrastructure.database.base_scanner
 =================================================
 
-Módulo base para escaneo de metadatos de bases de datos.
-Define interfaces abstractas e implementaciones para diferentes motores.
+Base de los escáneres de metadatos: la clase abstracta ``MetadataScanner``, que arma
+``get_schema_info()`` con lo que devuelve cada motor, y ``group_index_rows``. Los
+escáneres de cada motor están en ``scanners``.
 
 Author: Json Rivera
-Date: 2025-09-26
-Version: 0.0.1
 """
 
 from abc import ABC, abstractmethod
@@ -119,8 +118,8 @@ class MetadataScanner(ABC):
         Obtener información de claves primarias.
 
         Returns:
-            List[Tuple[Any, ...]]: Lista de tuplas con información de claves primarias
-                        (table_name, column_name)
+            List[Tuple[Any, ...]]: Una fila por columna de cada PK:
+            (schema, table, column, position), en el orden de la restricción.
         """
         pass
 
@@ -130,8 +129,8 @@ class MetadataScanner(ABC):
         Obtener información de claves foráneas.
 
         Returns:
-            List[Tuple[Any, ...]]: Lista de tuplas con información de claves foráneas
-                        (constraint_name, table_name, column_name, referenced_table, referenced_column)
+            List[Tuple[Any, ...]]: Una fila por columna de cada FK: (constraint, schema,
+            table, column, ref_schema, ref_table, ref_column, position).
         """
         pass
 

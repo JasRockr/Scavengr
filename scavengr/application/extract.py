@@ -5,15 +5,13 @@ de bases de datos y generar archivos DBML, orquestando los componentes
 de infraestructura necesarios.
 
 Examples:
-    >>> from scavengr.application.extract import ExtractMetadata
-    >>> use_case = ExtractMetadata(db_config, generation_config)
-    >>> result = use_case.execute("output.dbml")
-    >>> print(result.success)
+    >>> from scavengr.application.extract import ExtractMetadata  # doctest: +SKIP
+    >>> use_case = ExtractMetadata(db_config, generation_config)  # doctest: +SKIP
+    >>> result = use_case.execute("output.dbml")  # doctest: +SKIP
+    >>> print(result.success)  # doctest: +SKIP
     True
 
 Author: Json Rivera
-Date: 2025-09-26
-Version: 0.0.1
 """
 
 import logging
@@ -111,16 +109,17 @@ class ExtractMetadata:
         generation_config (Dict[str, Any]): Configuración de generación.
 
     Examples:
-        >>> db_config = {
+        >>> db_config = {  # doctest: +SKIP
         ...     'type': 'postgresql',
         ...     'host': 'localhost',
-        ...     'database': 'mydb',
+        ...     'port': 5432,
+        ...     'name': 'mydb',
         ...     'user': 'user',
         ...     'password': 'pass'
         ... }
-        >>> gen_config = {'source_system': {'name': 'MySystem'}}
-        >>> use_case = ExtractMetadata(db_config, gen_config)
-        >>> result = use_case.execute("output.dbml")
+        >>> gen_config = {'source_system': {'name': 'MySystem'}}  # doctest: +SKIP
+        >>> use_case = ExtractMetadata(db_config, gen_config)  # doctest: +SKIP
+        >>> result = use_case.execute("output.dbml")  # doctest: +SKIP
     """
 
     def __init__(

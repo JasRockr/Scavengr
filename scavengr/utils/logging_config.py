@@ -6,8 +6,6 @@ color ANSI y `setup_logging`, que configura solo el logger del paquete. La
 librería no las llama por su cuenta; la salida de la CLI vive en `scavengr.cli`.
 
 Author: Json Rivera
-Date: 2025-10-09
-Version: 0.0.3
 """
 
 from __future__ import annotations

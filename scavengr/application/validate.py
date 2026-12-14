@@ -4,15 +4,13 @@ Este módulo implementa la lógica de aplicación para validar la sintaxis
 y estructura de archivos DBML.
 
 Examples:
-    >>> from scavengr.application.validate import ValidateDBML
-    >>> use_case = ValidateDBML()
-    >>> result = use_case.execute("schema.dbml")
-    >>> print(result.is_valid)
+    >>> from scavengr.application.validate import ValidateDBML  # doctest: +SKIP
+    >>> use_case = ValidateDBML()  # doctest: +SKIP
+    >>> result = use_case.execute("schema.dbml")  # doctest: +SKIP
+    >>> print(result.is_valid)  # doctest: +SKIP
     True
 
 Author: Json Rivera
-Date: 2025-09-26
-Version: 0.0.1
 """
 
 import logging
@@ -35,7 +33,7 @@ class ValidationIssue:
     """Representa un problema encontrado durante la validación.
 
     Attributes:
-        severity (str): Nivel de severidad ('error', 'warning', 'info').
+        severity (str): ``error`` (el archivo no es DBML válido) o ``warning``.
         line (Optional[int]): Número de línea donde ocurre el problema.
         column (Optional[int]): Columna dentro de esa línea, si se conoce.
         message (str): Descripción del problema.
@@ -113,9 +111,9 @@ class ValidateDBML:
     5. Integridad de relaciones
 
     Examples:
-        >>> use_case = ValidateDBML()
-        >>> result = use_case.execute("schema.dbml")
-        >>> if result.is_valid:
+        >>> use_case = ValidateDBML()  # doctest: +SKIP
+        >>> result = use_case.execute("schema.dbml")  # doctest: +SKIP
+        >>> if result.is_valid:  # doctest: +SKIP
         ...     print(f"Válido: {result.tables_count} tablas")
         ... else:
         ...     for error in result.get_errors():
@@ -124,8 +122,7 @@ class ValidateDBML:
 
     def __init__(self) -> None:
         """Inicializa el caso de uso de validación."""
-        # Note: DBMLParser actual requiere file_path en constructor
-        # No inicializamos el parser aquí
+        # Sin estado: el parser recibe la ruta del archivo, así que se crea en execute()
         pass
 
     def execute(self, file_path: str) -> ValidationResult:

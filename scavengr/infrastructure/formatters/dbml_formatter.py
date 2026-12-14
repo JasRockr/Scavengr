@@ -1,13 +1,10 @@
 """scavengr.infrastructure.formatters.dbml_formatter
 ====================================================
 
-Formateador de DBML para Scavengr.
-Convierte entidades de dominio (DatabaseSchema) a formato DBML.
-Implementa IFormatter del dominio.
+Escritura de DBML a partir de las entidades del dominio (``DatabaseSchema``).
+Lo que DBML no puede representar va comentado o en una nota, y ``gaps`` lo informa.
 
 Author: Json Rivera
-Date: 2025-09-26
-Version: 0.0.1
 """
 
 import re
@@ -452,10 +449,11 @@ class DBMLFormatter:
 
         # Columnas
         for col in table.columns:
-            # [POSTGRESQL FIX] Escapar nombres de columnas con CamelCase o caracteres especiales
+            # Entre comillas los nombres con mayúsculas, espacios u otros caracteres
             col_name_escaped = _escape_identifier(col.name)
 
-            # [POSTGRESQL FIX] Normalizar tipos de datos PostgreSQL (timestamp without time zone -> timestamp)
+            # Sinónimos de PostgreSQL con espacios a su forma corta (timestamp without
+            # time zone -> timestamp); un tipo con espacios que no está en el mapa va entre comillas
             col_type_normalized = _normalize_postgresql_type(col.type)
 
             col_line = f"  {col_name_escaped} {col_type_normalized}"
@@ -597,6 +595,7 @@ class DBMLFormatter:
 
         Args:
             rel: Entidad Relationship del dominio
+            name: Nombre de la restricción, si se escribe con nombre (``Ref fk: ...``)
 
         Returns:
             str: Línea DBML de la relación

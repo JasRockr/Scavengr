@@ -17,9 +17,9 @@ Comandos disponibles (orden lógico de uso):
 - scavengr dictionary -i <dbml> -o <output>   # exportar diccionario
 - scavengr report -i <dbml> -o <output>       # generar informe analítico
 - scavengr cache info | clear                 # ver o vaciar la caché de metadatos
+- scavengr info                               # versión, drivers y entorno
 
 Author: Json Rivera
-Date: 2025-10-09
 """
 
 import argparse
@@ -1676,7 +1676,7 @@ SALIDA:
         "-o", "--output", required=True, help="Archivo de informe: .xlsx o .json"
     )
 
-    # Comando init (nuevo)
+    # Comando init
     cache_parser: argparse.ArgumentParser = subparsers.add_parser(
         "cache",
         help="Ver o vaciar la caché de metadatos de extract --cache",

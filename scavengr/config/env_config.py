@@ -1,10 +1,11 @@
 """
-Módulo para gestión segura de configuración basada en variables de entorno.
-Toda la configuración se obtiene desde archivos .env
+Configuración de la conexión y de las salidas.
+
+Combina las variables del proceso con los archivos ``.env`` (``.env.local``, ``.env`` y
+``~/.scavengr.env``, o solo el de ``--env-file``) sin escribir en ``os.environ``. El
+orden de precedencia está en ``EnvConfigManager``.
 
 Author: Json Rivera
-Date: 2025-10-09
-Version: 0.0.3
 """
 
 import logging
@@ -73,9 +74,10 @@ def _read_env_file(path: str) -> Dict[str, str]:
 
 
 class EnvConfigManager:
-    """
-    Gestor de configuración simple basado solo en variables de entorno.
-    Una sola fuente de configuración desde archivos .env
+    """Lee la configuración de las variables del proceso y de los archivos ``.env``.
+
+    La precedencia y los archivos que se leen están en ``__init__``; ``loaded_files``
+    dice cuáles se cargaron.
     """
 
     def __init__(self, env_file: Optional[str] = None):

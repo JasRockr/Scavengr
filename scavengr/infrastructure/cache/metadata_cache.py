@@ -15,13 +15,12 @@ extracciones repetidas.
   son solo del usuario (0700 y 0600).
 
 Examples:
-    >>> cache = MetadataCache()
-    >>> cache.save(db_config, metadata)
-    >>> cached_data = cache.load(db_config)
-    >>> cache.clear(expired_only=True)
+    >>> cache = MetadataCache()  # doctest: +SKIP
+    >>> cache.save(db_config, metadata)  # doctest: +SKIP
+    >>> cached_data = cache.load(db_config)  # doctest: +SKIP
+    >>> cache.clear(expired_only=True)  # doctest: +SKIP
 
 Author: Json Rivera
-Date: 2025-11-18
 """
 
 import hashlib

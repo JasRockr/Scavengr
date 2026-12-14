@@ -5,15 +5,13 @@ analíticos avanzados desde archivos DBML, usando los servicios de dominio
 para análisis estadístico y calidad de datos.
 
 Examples:
-    >>> from scavengr.application.report import GenerateReport
-    >>> use_case = GenerateReport()
-    >>> result = use_case.execute("schema.dbml", "report.xlsx")
-    >>> print(result.success)
+    >>> from scavengr.application.report import GenerateReport  # doctest: +SKIP
+    >>> use_case = GenerateReport()  # doctest: +SKIP
+    >>> result = use_case.execute("schema.dbml", "report.xlsx")  # doctest: +SKIP
+    >>> print(result.success)  # doctest: +SKIP
     True
 
 Author: Json Rivera
-Date: 2025-10-09
-Version: 0.0.3
 """
 
 import logging
@@ -69,9 +67,9 @@ class GenerateReport:
             Por defecto, la del paquete instalado.
 
     Examples:
-        >>> use_case = GenerateReport()
-        >>> result = use_case.execute("schema.dbml", "report.xlsx")
-        >>> if result.success:
+        >>> use_case = GenerateReport()  # doctest: +SKIP
+        >>> result = use_case.execute("schema.dbml", "report.xlsx")  # doctest: +SKIP
+        >>> if result.success:  # doctest: +SKIP
         ...     print(f"Informe generado: {result.output_path}")
         ...     print(f"Score de calidad: {result.quality_score}%")
     """

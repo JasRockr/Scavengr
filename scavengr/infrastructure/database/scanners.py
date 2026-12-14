@@ -26,8 +26,6 @@ Los tres devuelven los índices con la misma forma:
 - Filtra pg_toast además de pg_catalog e information_schema
 
 Author: Json Rivera
-Date: 2025-09-26
-Version: 0.1.0
 """
 
 from typing import Any, List, Tuple

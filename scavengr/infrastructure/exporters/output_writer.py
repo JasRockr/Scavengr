@@ -1,10 +1,7 @@
 """
-Módulo para exportar diccionarios de datos a diferentes formatos (CSV, Excel, JSON).
-Movido e integrado desde /src para consolidar toda la funcionalidad en el paquete scavengr.
+Escritura del diccionario de datos en CSV, Excel o JSON.
 
 Author: Json Rivera
-Date: 2025-09-26
-Version: 0.0.1
 """
 
 import csv
@@ -42,6 +39,8 @@ class OutputWriter:
             encoding: Codificación del archivo. Por defecto, CSV en UTF-8 con BOM (sin
                 él, Excel lee mal los acentos) y JSON en UTF-8 sin BOM, como exige el
                 RFC 8259.
+
+        Los permisos de escritura se revisan en ``write()``, no aquí.
         """
         self.output_path = output_path
         self.output_format = output_format
@@ -65,8 +64,10 @@ class OutputWriter:
             data: Lista de diccionarios con los datos a escribir
 
         Raises:
-            ValueError: Si el formato no está soportado
-            ProcessingError: Si ocurre un error durante la escritura
+            PermissionError: Si no se puede escribir en la carpeta de salida.
+            ImportError: Si el formato es Excel y falta openpyxl.
+            ValueError: Si el formato no está soportado.
+            ProcessingError: Si ocurre un error durante la escritura.
         """
         self._validate_output_permissions()
         if self.output_format == "csv":
@@ -77,7 +78,7 @@ class OutputWriter:
             if not EXCEL_SUPPORT:
                 raise ImportError(
                     "La exportación a Excel requiere openpyxl. "
-                    "Por favor, instale la dependencia con: pip install openpyxl"
+                    "Instálala con: pip install openpyxl"
                 )
             self._write_excel(data)
         else:
