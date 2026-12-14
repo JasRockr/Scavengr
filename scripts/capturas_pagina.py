@@ -97,7 +97,9 @@ def _entorno(carpeta: Path) -> Iterator[None]:
     for clave in [k for k in os.environ if k.startswith("DB_") or k in ("NO_COLOR", "FORCE_COLOR")]:
         del os.environ[clave]
     os.environ.update(HOME=str(carpeta), USERPROFILE=str(carpeta), COLUMNS=str(ANCHO),
-                      COLORTERM="truecolor", SCAVENGR_CACHE_DIR=str(carpeta / "cache"))
+                      COLORTERM="truecolor", SCAVENGR_CACHE_DIR=str(carpeta / "cache"),
+                      # La bienvenida del primer uso no es parte de las capturas
+                      SCAVENGR_NO_WELCOME="1", SCAVENGR_CONFIG_DIR=str(carpeta / "config"))
     os.chdir(carpeta)
     try:
         yield
