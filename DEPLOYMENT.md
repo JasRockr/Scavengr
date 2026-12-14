@@ -4,7 +4,7 @@ El sitio `https://scavengr.jsonrivera.dev/` tiene dos partes:
 
 | Ruta | Contenido | Fuente |
 | --- | --- | --- |
-| `/` | Página de inicio | `index.html` |
+| `/` | Página de inicio | `index.html` y sus capturas en `assets/` |
 | `/docs/` | Documentación (guías, referencia de la API, CHANGELOG) | `docs/` y `mkdocs.yml`, con MkDocs y el tema Material |
 
 La referencia de la API se genera desde los docstrings de `scavengr/` con mkdocstrings, así que cambiar un docstring también cambia el sitio.
@@ -14,7 +14,7 @@ La referencia de la API se genera desde los docstrings de `scavengr/` con mkdocs
 Lo publica el workflow `.github/workflows/docs.yml`, sin rama `gh-pages`:
 
 - **En cada PR:** arma el sitio con `mkdocs build --strict`. Cualquier aviso (un enlace roto, un docstring que no coincide con la firma) hace fallar el job `docs`. No publica nada.
-- **En cada push a `main`:** arma el sitio igual, copia `index.html` a la raíz y lo despliega a GitHub Pages con `actions/deploy-pages`.
+- **En cada push a `main`:** arma el sitio igual, copia `index.html` y la carpeta `assets/` a la raíz y lo despliega a GitHub Pages con `actions/deploy-pages`.
 - **Manual:** desde la pestaña Actions con "Run workflow". Solo despliega si se lanza sobre `main`.
 
 Configuración de GitHub Pages en Settings → Pages:
@@ -38,7 +38,7 @@ Para ver el sitio completo, con la página de inicio en `/` y la documentación 
 
 ```bash
 mkdocs build --strict --site-dir _site/docs
-cp index.html _site/          # PowerShell: Copy-Item index.html _site/
+cp index.html _site/ && cp -r assets _site/    # PowerShell: Copy-Item index.html, assets _site/ -Recurse
 python -m http.server 8000 --directory _site
 ```
 

@@ -1,533 +1,341 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="oscuro">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Scavengr - Herramienta Python para Extracción de Metadatos de Bases de Datos</title>
-    <meta name="description" content="Scavengr lee los metadatos de PostgreSQL, MySQL/MariaDB y SQL Server y genera DBML, un diccionario de datos con la sensibilidad de cada columna y un informe de calidad">
-    <meta name="author" content="Json Rivera">
-    <style>
-        :root {
-            --primary: #2563eb;
-            --primary-dark: #1d4ed8;
-            --secondary: #7c3aed;
-            --accent: #06b6d4;
-            --text: #1f2937;
-            --text-light: #6b7280;
-            --bg: #ffffff;
-            --bg-alt: #f8fafc;
-            --border: #e5e7eb;
-            --success: #10b981;
-            --warning: #f59e0b;
-            --danger: #ef4444;
-        }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scavengr · Descubre lo que tus bases esconden</title>
+<meta name="description" content="Scavengr lee los metadatos de PostgreSQL, MySQL/MariaDB y SQL Server y genera DBML, un diccionario de datos con la sensibilidad de cada columna y un informe de calidad. Solo lee: nunca toca los datos.">
+<meta name="author" content="Json Rivera">
+<meta name="color-scheme" content="dark light">
+<meta property="og:title" content="Scavengr · Descubre lo que tus bases esconden">
+<meta property="og:description" content="Metadatos de PostgreSQL, MySQL/MariaDB y SQL Server en DBML, un diccionario con sensibilidad y un informe de calidad. Solo lee.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2312161B'/%3E%3Ctext x='4' y='22' font-family='monospace' font-size='16' font-weight='700' fill='%23F2A33A'%3E%3E_%3C/text%3E%3C/svg%3E">
+<!-- Sin fuentes ni scripts de terceros: la página no hace peticiones fuera del sitio -->
+<style>
+:root {
+  --accent: #F2A33A; --accent-text: #F2A33A; --glow: rgba(242, 163, 58, 0.45);
+  --bg: #0B0E11; --surface: #12161B; --band: #0E1216; --border: #232A32; --border-strong: #2F3742; --code-bg: #12161B;
+  --text: #E6E8EB; --muted: #A9B1BA; --faint: #8A939D; --btn-bg: #F2A33A; --btn-text: #14110B;
+  --crit-bg: #4A1D24; --crit-fg: #FFB4BE; --alto-bg: #4A2E12; --alto-fg: #FCC48A; --medio-bg: #4A3A12; --medio-fg: #FCD98A; --bajo-bg: #1E3A33; --bajo-fg: #9FF0DA;
+  --mono: ui-monospace, "Cascadia Mono", "JetBrains Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+[data-theme="claro"] {
+  --accent: #2F343B; --accent-text: #2F343B; --glow: rgba(22, 24, 29, 0.28);
+  --bg: #F6F5F1; --surface: #FFFFFF; --band: #EDEBE4; --border: #D8D5CC; --border-strong: #B9B5AA; --code-bg: #ECEAE3;
+  --text: #16181D; --muted: #4A4F57; --faint: #5B6068; --btn-bg: #2F343B; --btn-text: #F6F5F1;
+  --crit-bg: #FBE1E4; --crit-fg: #8E1B2B; --alto-bg: #FCE6D2; --alto-fg: #7A3A00; --medio-bg: #FBEBC7; --medio-fg: #7A4A00; --bajo-bg: #DDF3EC; --bajo-fg: #11594A;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 17px; line-height: 1.6; }
+a { color: inherit; }
+img { max-width: 100%; height: auto; }
+.contenedor { max-width: 1160px; margin: 0 auto; padding-left: 32px; padding-right: 32px; }
+.mono { font-family: var(--mono); }
+.acento { color: var(--accent-text); }
+.tenue { color: var(--muted); }
+.etiqueta { margin: 0; font-family: var(--mono); font-size: 14px; color: var(--accent-text); letter-spacing: 0.04em; }
+h1, h2, h3, p { margin: 0; }
+h2.seccion { font-family: var(--mono); font-size: 30px; line-height: 1.2; }
 
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+/* Interacción: movimiento leve y foco visible */
+.enlace { text-decoration: none; color: var(--muted); transition: color .15s ease; }
+.enlace:hover { color: var(--accent-text); }
+.boton { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 8px; text-decoration: none; border: 1px solid var(--border-strong); color: var(--text); background: transparent; font: inherit; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
+.boton:hover { transform: translateY(-2px); border-color: var(--accent); }
+.boton.primario { background: var(--btn-bg); color: var(--btn-text); border-color: var(--btn-bg); font-weight: 600; }
+.boton.primario:hover { box-shadow: 0 10px 24px -10px var(--glow); }
+.tarjeta { transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease; }
+.tarjeta:hover { transform: translateY(-3px); border-color: var(--accent); box-shadow: 0 14px 30px -18px var(--glow); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { .enlace, .boton, .tarjeta { transition: none; } .boton:hover, .tarjeta:hover { transform: none; } }
 
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-            line-height: 1.6;
-            color: var(--text);
-            background: var(--bg);
-        }
+/* Cabecera */
+.cabecera { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; padding-top: 20px; padding-bottom: 20px; }
+.marca { display: flex; align-items: center; gap: 12px; }
+.logo { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-family: var(--mono); font-weight: 700; font-size: 20px; }
+.version { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid var(--border); border-radius: 999px; font-family: var(--mono); font-size: 12px; color: var(--faint); }
+.version::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.navegacion { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; font-size: 15px; }
+.tema { width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; }
+.tema svg { display: block; }
+[data-theme="oscuro"] .icono-luna, [data-theme="claro"] .icono-sol { display: none; }
 
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 0 20px;
-        }
+/* Portada */
+.portada { display: flex; flex-wrap: wrap; gap: 48px; align-items: center; padding-top: 48px; padding-bottom: 56px; }
+.portada-texto { flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+.portada h1 { font-family: var(--mono); font-size: 46px; line-height: 1.12; font-weight: 700; }
+.portada h1 .resalte { color: var(--accent-text); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 4px; text-underline-offset: 8px; }
+.portada .entrada { color: var(--muted); font-size: 19px; }
+.botones { display: flex; flex-wrap: wrap; gap: 12px; }
+.instalar { font-family: var(--mono); font-size: 15px; color: var(--text); background: var(--code-bg); border: 1px solid var(--border-strong); border-radius: 8px; padding: 10px 14px; align-self: flex-start; }
+.terminal { flex: 1 1 560px; min-width: 0; margin: 0; background: #12161B; border: 1px solid #2A2418; border-radius: 12px; overflow: hidden; box-shadow: 0 24px 60px -30px rgba(242, 163, 58, 0.35); }
+.terminal-barra { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid #1F252C; font-family: var(--mono); font-size: 12px; color: #8A939D; }
+.terminal-barra .punto { width: 11px; height: 11px; border-radius: 50%; background: #2A313A; }
+.terminal-barra .punto.ambar { background: #F2A33A; }
+.terminal-barra .titulo { margin-left: 8px; }
+.captura { display: block; width: 100%; height: auto; }
 
-        /* Header */
-        .header {
-            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
-            color: white;
-            padding: 4rem 0;
-            text-align: center;
-        }
+/* Vetas */
+.vetas { display: flex; flex-direction: column; gap: 5px; }
+.vetas div { height: 2px; background: var(--accent); }
 
-        .badges {
-            display: flex;
-            justify-content: center;
-            gap: 10px;
-            margin-bottom: 1.5rem;
-            flex-wrap: wrap;
-        }
+/* Módulos */
+.modulos { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 32px; padding-top: 56px; padding-bottom: 64px; }
+.modulos > div { display: flex; flex-direction: column; gap: 8px; }
+.modulos h2 { font-size: 20px; font-weight: 600; }
+.modulos p.tenue { font-size: 15px; }
 
-        .badge {
-            background: rgba(255, 255, 255, 0.2);
-            padding: 4px 12px;
-            border-radius: 20px;
-            font-size: 0.875rem;
-            font-weight: 500;
-        }
+/* Garantías */
+.garantias { display: flex; flex-direction: column; gap: 24px; padding-bottom: 64px; }
+.garantias-titulo { border-top: 1px solid var(--border); padding-top: 48px; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; justify-content: space-between; }
+.rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.rejilla.amplia { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+.garantia { background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--accent); border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 6px; }
+.garantia p:first-child { font-weight: 600; }
+.garantia p.tenue { font-size: 15px; }
+.garantia a { color: inherit; text-decoration: underline; }
 
-        .hero {
-            max-width: 800px;
-            margin: 0 auto;
-        }
+/* Diccionario */
+.banda { background: var(--band); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.dos-columnas { display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start; padding-top: 64px; padding-bottom: 64px; }
+.dos-columnas > .texto { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.tabla { flex: 1 1 560px; min-width: 0; overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.tabla table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 520px; }
+.tabla th { text-align: left; color: var(--faint); padding: 12px 16px; font-weight: 600; }
+.tabla td { padding: 12px 16px; border-top: 1px solid var(--border); font-family: var(--mono); font-size: 13px; }
+.tabla .nota { padding: 10px 16px; border-top: 1px solid var(--border); color: var(--faint); font-size: 13px; }
+.nivel { padding: 3px 10px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
+.nivel.crit { background: var(--crit-bg); color: var(--crit-fg); }
+.nivel.alto { background: var(--alto-bg); color: var(--alto-fg); }
+.nivel.medio { background: var(--medio-bg); color: var(--medio-fg); }
+.nivel.bajo { background: var(--bajo-bg); color: var(--bajo-fg); }
 
-        .hero h1 {
-            font-size: 3.5rem;
-            font-weight: 800;
-            margin-bottom: 1rem;
-            line-height: 1.1;
-        }
+/* Para quién */
+.para-quien { display: flex; flex-direction: column; gap: 28px; padding-top: 64px; padding-bottom: 64px; }
+.perfil { border: 1px solid var(--border); border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 8px; }
+.perfil .etiqueta { font-size: 13px; }
+.perfil h3 { font-size: 19px; }
+.perfil p.tenue { font-size: 15px; }
 
-        .hero .tagline {
-            font-size: 1.5rem;
-            font-weight: 300;
-            margin-bottom: 2rem;
-            opacity: 0.9;
-        }
+/* Seguridad */
+.seguridad { padding-top: 0; }
 
-        .cta-buttons {
-            display: flex;
-            gap: 1rem;
-            justify-content: center;
-            flex-wrap: wrap;
-        }
+/* Estado */
+.estado { padding-bottom: 64px; }
+.estado-caja { border: 1px solid var(--border); border-radius: 12px; padding: 22px; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: center; }
+.estado-caja > div { flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.estado-caja h3 { font-size: 17px; }
+.estado-caja p { font-size: 15px; }
+.estado-caja .boton { min-height: 44px; padding: 0 18px; }
 
-        .btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 12px 24px;
-            border-radius: 8px;
-            text-decoration: none;
-            font-weight: 600;
-            transition: all 0.3s ease;
-            border: 2px solid transparent;
-        }
+/* Pie */
+.pie { border-top: 1px solid var(--border); }
+.pie .contenedor { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: center; padding-top: 28px; padding-bottom: 28px; color: var(--faint); font-size: 14px; }
+.pie nav { display: flex; flex-wrap: wrap; gap: 20px; }
+.pie .enlace { color: var(--faint); }
 
-        .btn-primary {
-            background: white;
-            color: var(--primary);
-        }
-
-        .btn-primary:hover {
-            background: var(--bg-alt);
-            transform: translateY(-2px);
-        }
-
-        .btn-secondary {
-            background: transparent;
-            color: white;
-            border-color: white;
-        }
-
-        .btn-secondary:hover {
-            background: white;
-            color: var(--primary);
-            transform: translateY(-2px);
-        }
-
-        /* Features */
-        .section {
-            padding: 5rem 0;
-        }
-
-        .section-alt {
-            background: var(--bg-alt);
-        }
-
-        .section-header {
-            text-align: center;
-            margin-bottom: 3rem;
-        }
-
-        .section-header h2 {
-            font-size: 2.5rem;
-            font-weight: 700;
-            margin-bottom: 1rem;
-            color: var(--text);
-        }
-
-        .section-header p {
-            font-size: 1.25rem;
-            color: var(--text-light);
-            max-width: 600px;
-            margin: 0 auto;
-        }
-
-        .features-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 2rem;
-            margin-bottom: 3rem;
-        }
-
-        .feature-card {
-            background: white;
-            padding: 2rem;
-            border-radius: 12px;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-            border: 1px solid var(--border);
-            transition: transform 0.3s ease, box-shadow 0.3s ease;
-        }
-
-        .feature-card:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
-        }
-
-        .feature-icon {
-            font-size: 2.5rem;
-            margin-bottom: 1rem;
-        }
-
-        .feature-card h3 {
-            font-size: 1.25rem;
-            font-weight: 600;
-            margin-bottom: 1rem;
-            color: var(--text);
-        }
-
-        .feature-card p {
-            color: var(--text-light);
-        }
-
-        /* Workflow */
-        .workflow-steps {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 2rem;
-            counter-reset: step;
-        }
-
-        .step {
-            background: white;
-            padding: 2rem;
-            border-radius: 12px;
-            border: 1px solid var(--border);
-            position: relative;
-            counter-increment: step;
-        }
-
-        .step::before {
-            content: counter(step);
-            position: absolute;
-            top: -1rem;
-            left: 2rem;
-            background: var(--primary);
-            color: white;
-            width: 2.5rem;
-            height: 2.5rem;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: bold;
-            font-size: 1.125rem;
-        }
-
-        .step h3 {
-            margin-bottom: 1rem;
-            color: var(--text);
-        }
-
-        /* Code Blocks */
-        .code-block {
-            background: #1f2937;
-            color: #e5e7eb;
-            padding: 1.5rem;
-            border-radius: 8px;
-            overflow-x: auto;
-            margin: 1.5rem 0;
-            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-            font-size: 0.875rem;
-            line-height: 1.5;
-        }
-
-        .code-block code {
-            background: none;
-            padding: 0;
-        }
-
-        .code-comment {
-            color: #6b7280;
-        }
-
-        .code-keyword {
-            color: #f472b6;
-        }
-
-        .code-string {
-            color: #84cc16;
-        }
-
-        .code-function {
-            color: #60a5fa;
-        }
-
-        /* Installation */
-        .installation-options {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 2rem;
-        }
-
-        .install-option {
-            background: white;
-            padding: 2rem;
-            border-radius: 12px;
-            border: 1px solid var(--border);
-        }
-
-        .install-option h3 {
-            margin-bottom: 1rem;
-            color: var(--text);
-        }
-
-        /* Footer */
-        .footer {
-            background: var(--text);
-            color: white;
-            padding: 3rem 0;
-            text-align: center;
-        }
-
-        .footer-links {
-            display: flex;
-            justify-content: center;
-            gap: 2rem;
-            margin-bottom: 2rem;
-            flex-wrap: wrap;
-        }
-
-        .footer-links a {
-            color: white;
-            text-decoration: none;
-            transition: opacity 0.3s ease;
-        }
-
-        .footer-links a:hover {
-            opacity: 0.8;
-        }
-
-        /* Responsive */
-        @media (max-width: 768px) {
-            .hero h1 {
-                font-size: 2.5rem;
-            }
-
-            .hero .tagline {
-                font-size: 1.25rem;
-            }
-
-            .section-header h2 {
-                font-size: 2rem;
-            }
-
-            .cta-buttons {
-                flex-direction: column;
-                align-items: center;
-            }
-
-            .btn {
-                width: 100%;
-                max-width: 300px;
-                justify-content: center;
-            }
-        }
-    </style>
+@media (max-width: 640px) {
+  .contenedor { padding-left: 20px; padding-right: 20px; }
+  .portada h1 { font-size: 34px; }
+  /* En pantallas angostas la captura conserva un tamaño legible y se desplaza */
+  .terminal { overflow-x: auto; }
+  .captura { width: 640px; max-width: none; }
+}
+</style>
 </head>
 <body>
-    <!-- Header -->
-    <header class="header">
-        <div class="container">
-            <div class="badges">
-                <span class="badge">Python 3.11+</span>
-                <span class="badge">MIT License</span>
-                <span class="badge">Alfa</span>
-            </div>
-            <div class="hero">
-                <h1>🗃️ Scavengr</h1>
-                <p class="tagline">"Descubre lo que tus bases esconden."</p>
-                <p>Herramienta de línea de comandos que lee los metadatos de PostgreSQL, MySQL/MariaDB y SQL Server y genera DBML, un diccionario de datos con la sensibilidad de cada columna y un informe de calidad del esquema.</p>
-                <div class="cta-buttons">
-                    <a href="https://scavengr.jsonrivera.dev/docs/" class="btn btn-primary">
-                        <span>📚 Documentación</span>
-                    </a>
-                    <a href="#installation" class="btn btn-primary">
-                        <span>🚀 Empezar</span>
-                    </a>
-                    <a href="https://github.com/JasRockr/Scavengr" class="btn btn-secondary">
-                        <span>📁 GitHub</span>
-                    </a>
-                </div>
-            </div>
-        </div>
-    </header>
 
-    <!-- Features -->
-    <section class="section">
-        <div class="container">
-            <div class="section-header">
-                <h2>🚀 Características Principales</h2>
-                <p>Extrae esquemas, genera DBML, crea diccionarios y produce informes analíticos</p>
-            </div>
-            <div class="features-grid">
-                <div class="feature-card">
-                    <div class="feature-icon">🔍</div>
-                    <h3>Extracción de Metadatos</h3>
-                    <p>PostgreSQL, MySQL/MariaDB y SQL Server. Lee tablas, columnas, tipos, llaves primarias y foráneas e índices, y los escribe en DBML.</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">📊</div>
-                    <h3>Diccionario de Datos</h3>
-                    <p>Excel, CSV o JSON con 19 campos por columna: descripción, regex, máscara, ejemplos, módulo y sensibilidad (de BAJO a CRÍTICO), decidida por el nombre de la columna.</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">✅</div>
-                    <h3>Validación de Esquemas DBML</h3>
-                    <p>Revisa que el DBML se pueda parsear, que las tablas tengan columnas y PK, y que las relaciones apunten a columnas que existen. Avisa de patrones típicos de cada motor.</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">📈</div>
-                    <h3>Informe de Calidad</h3>
-                    <p>Puntuación de calidad (completitud, integridad referencial, nombres y documentación), distribución de tipos, sensibilidad y recomendaciones, en Excel o JSON.</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">⚡</div>
-                    <h3>Caché de Metadatos</h3>
-                    <p>Con <code>--cache</code>, guarda la estructura extraída durante 24 horas en la carpeta de caché del usuario y la reutiliza en vez de volver a consultar la base. <code>scavengr cache</code> la muestra o la vacía.</p>
-                </div>
-            </div>
-        </div>
-    </section>
+<header class="contenedor cabecera">
+  <div class="marca">
+    <a href="./" class="logo"><span class="acento">&gt;_</span> scavengr</a>
+    <span class="version">v0.0.5 · alfa</span>
+  </div>
+  <nav class="navegacion" aria-label="Principal">
+    <a href="docs/guide/quickstart/" class="enlace">Primeros pasos</a>
+    <a href="docs/" class="enlace">Documentación</a>
+    <a href="https://github.com/JasRockr/Scavengr" class="enlace">GitHub</a>
+    <a href="https://pypi.org/project/scavengr/" class="enlace">PyPI</a>
+    <!-- Sin JavaScript la página queda en el tema oscuro y el botón no aparece -->
+    <button type="button" class="boton tema" id="tema" aria-label="Cambiar a tema claro" hidden>
+      <svg class="icono-sol" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
+      <svg class="icono-luna" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>
+    </button>
+  </nav>
+</header>
 
-    <!-- Workflow -->
-    <section class="section section-alt">
-        <div class="container">
-            <div class="section-header">
-                <h2>✅ Flujo de Trabajo Típico</h2>
-                <p>Configuración simple y comandos intuitivos</p>
-            </div>
-            <div class="workflow-steps">
-                <div class="step">
-                    <h3>1. Configuración Inicial</h3>
-                    <div class="code-block">
-                        <code><span class="code-comment"># Una sola vez</span><br>scavengr init</code>
-                    </div>
-                </div>
-                <div class="step">
-                    <h3>2. Extraer Esquema</h3>
-                    <div class="code-block">
-                        <code>scavengr extract -o schema.dbml</code>
-                    </div>
-                </div>
-                <div class="step">
-                    <h3>3. Validar</h3>
-                    <div class="code-block">
-                        <code>scavengr validate -i schema.dbml</code>
-                    </div>
-                </div>
-                <div class="step">
-                    <h3>4. Documentar</h3>
-                    <div class="code-block">
-                        <code>scavengr dictionary -i schema.dbml -o dict.xlsx</code>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
+<main>
+<section class="contenedor portada">
+  <div class="portada-texto">
+    <p class="etiqueta">PostgreSQL · MySQL/MariaDB · SQL Server</p>
+    <h1>Descubre lo que tus bases <span class="resalte">esconden</span>.</h1>
+    <p class="entrada">Qué tablas hay, cómo se relacionan y qué columnas guardan datos personales. Scavengr lo saca de los metadatos y lo entrega en DBML, un diccionario en Excel y un informe de calidad. Sin leer ni tocar un solo dato de las filas.</p>
+    <div class="botones">
+      <a href="docs/guide/quickstart/" class="boton primario">Empezar en 5 minutos</a>
+      <a href="https://github.com/JasRockr/Scavengr" class="boton">Ver en GitHub</a>
+    </div>
+    <code class="instalar"><span class="acento">$</span> pip install "scavengr[postgres]"</code>
+  </div>
+  <figure class="terminal">
+    <div class="terminal-barra" aria-hidden="true"><span class="punto"></span><span class="punto"></span><span class="punto ambar"></span><span class="titulo">laboratorio · postgresql · usuario de solo lectura</span></div>
+<!-- captura:extract -->
+<img class="captura" src="assets/capturas/extract.svg" width="799" height="435" alt="Salida real de la terminal: $ scavengr extract --env-file pg.env -o esquema.dbml
+Configuración cargada desde: pg.env
+Base de datos: postgresql en localhost:5433
+Sesión de solo lectura: Scavengr no puede modificar la base.
+╭─ Avisos ─────────────────────────────────────────────────────╮
+│ - La base tiene objetos que esta versión no extrae: 1 tabla  │
+│ particionada, 1 vista, 2 comentarios. Van listados al inicio │
+│ del DBML.                                                    │
+╰──────────────────────────────────────────────────────────────╯
+DBML generado: esquema.dbml
+╭────────────┬────────╮
+│ Tablas     │      7 │
+│ Columnas   │     33 │
+│ Relaciones │      4 │
+│ Índices    │      2 │
+│ Tamaño     │ 2.0 KB │
+╰────────────┴────────╯" loading="eager" decoding="async">
+<!-- /captura:extract -->
+  </figure>
+</section>
 
-    <!-- Installation -->
-    <section id="installation" class="section">
-        <div class="container">
-            <div class="section-header">
-                <h2>⚡ Instalación</h2>
-                <p>Python 3.11 o superior, con el extra del motor que vas a usar</p>
-            </div>
-            <div class="installation-options">
-                <div class="install-option">
-                    <h3>Desde PyPI (Recomendado)</h3>
-                    <div class="code-block">
-                        <code><span class="code-comment"># PostgreSQL; también [mysql], [mssql] o [all-db]</span><br>pip install "scavengr[postgres]"<br><br><span class="code-comment"># Verificar instalación</span><br>scavengr --version<br><br><span class="code-comment"># Configuración inicial</span><br>scavengr init</code>
-                    </div>
-                </div>
-                <div class="install-option">
-                    <h3>Desde Fuente (Desarrollo)</h3>
-                    <div class="code-block">
-                        <code><span class="code-comment"># Clonar repositorio</span><br>git clone https://github.com/JasRockr/Scavengr.git<br>cd Scavengr<br><br><span class="code-comment"># Instalar en modo desarrollo</span><br>pip install -e ".[dev,postgres,mysql,mssql]"</code>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
+<div class="contenedor vetas" aria-hidden="true">
+  <div style="opacity: 0.9"></div>
+  <div style="width: 82%; opacity: 0.55"></div>
+  <div style="width: 61%; opacity: 0.3"></div>
+  <div style="width: 35%; opacity: 0.15"></div>
+</div>
 
-    <!-- Usage -->
-    <section class="section section-alt">
-        <div class="container">
-            <div class="section-header">
-                <h2>🎯 Uso Básico</h2>
-                <p>Comandos principales y ejemplos prácticos</p>
-            </div>
-            <div class="features-grid">
-                <div class="feature-card">
-                    <h3>Configuración Rápida</h3>
-                    <div class="code-block">
-                        <code><span class="code-comment"># Generar archivo .env automáticamente</span><br>scavengr init<br><br><span class="code-comment"># O configuración global</span><br>scavengr init --global</code>
-                    </div>
-                </div>
-                <div class="feature-card">
-                    <h3>Extraer y Validar</h3>
-                    <div class="code-block">
-                        <code><span class="code-comment"># Extraer esquema completo</span><br>scavengr extract -o mi-esquema.dbml<br><br><span class="code-comment"># Con caché de 24 horas</span><br>scavengr extract --cache -o mi-esquema.dbml<br><br><span class="code-comment"># Validar estructura</span><br>scavengr validate -i mi-esquema.dbml</code>
-                    </div>
-                </div>
-                <div class="feature-card">
-                    <h3>Generar Documentación</h3>
-                    <div class="code-block">
-                        <code><span class="code-comment"># Diccionario de datos</span><br>scavengr dictionary -i schema.dbml -o diccionario.xlsx<br><br><span class="code-comment"># Reporte analítico</span><br>scavengr report -i schema.dbml -o reporte.xlsx</code>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
+<section class="contenedor modulos" aria-label="Qué hace">
+  <div><p class="etiqueta">01 · extract</p><h2>Esquema completo en DBML</h2><p class="tenue">Tablas, columnas, tipos, índices, PK y FK con su esquema y en orden, también las compuestas. Ábrelo en dbdiagram.io.</p></div>
+  <div><p class="etiqueta">02 · dictionary</p><h2>Diccionario con sensibilidad</h2><p class="tenue">Una fila por columna con 19 campos, del tipo de dato a la sensibilidad de BAJO a CRÍTICO, en Excel, CSV o JSON.</p></div>
+  <div><p class="etiqueta">03 · report</p><h2>Informe de calidad</h2><p class="tenue">Completitud, integridad referencial, nombres y documentación, con recomendaciones concretas.</p></div>
+  <div><p class="etiqueta">04 · validate</p><h2>Revisión del DBML</h2><p class="tenue">La gramática completa de DBML, relaciones e índices rotos y tablas sin PK, con línea y columna. Coincide con el parser oficial.</p></div>
+</section>
 
-    <!-- Estado -->
-    <section class="section">
-        <div class="container">
-            <div class="section-header">
-                <h2>⚠️ Estado del Proyecto</h2>
-                <p>Scavengr está en alfa. Una auditoría técnica de octubre de 2026 encontró fallos que dan resultados incorrectos sin avisar, y los estoy corrigiendo en la versión 0.0.5.</p>
-            </div>
-            <div class="features-grid">
-                <!-- data-hallazgos: los mismos IDs que "Estado del proyecto" del README; lo comprueba tests/unit/test_docs_alineadas.py -->
-                <div class="feature-card" data-hallazgos="C5">
-                    <h3>Limitaciones conocidas</h3>
-                    <p>La clasificación de sensibilidad se basa solo en el nombre de la columna y en un catálogo fijo: un nombre fuera del catálogo queda en BAJO. Las reglas configurables llegan en la Fase 1.</p>
-                </div>
-                <div class="feature-card">
-                    <h3>Cómo lo estoy probando</h3>
-                    <p>Cada arreglo lleva una prueba contra un laboratorio con PostgreSQL, MariaDB y SQL Server reales, y el DBML se valida con el parser oficial. El CI corre en Python 3.11 a 3.14 sobre Linux, Windows y macOS.</p>
-                </div>
-                <div class="feature-card">
-                    <h3>Más detalle</h3>
-                    <p>La lista completa y el plan hasta la v1.0 están en la <a href="https://github.com/JasRockr/Scavengr/blob/main/docs/auditoria-tecnica/README.md">auditoría técnica</a> y en el <a href="https://github.com/JasRockr/Scavengr#estado-del-proyecto">README</a>.</p>
-                </div>
-            </div>
-        </div>
-    </section>
+<section class="contenedor garantias" aria-labelledby="garantias">
+  <div class="garantias-titulo">
+    <h2 class="seccion" id="garantias">Cómo cuida tus datos</h2>
+    <p class="etiqueta">garantías</p>
+  </div>
+  <div class="rejilla">
+    <div class="garantia tarjeta"><p>Solo lectura</p><p class="tenue">La sesión no puede escribir en PostgreSQL y MySQL; en SQL Server te avisa si el usuario puede.</p></div>
+    <div class="garantia tarjeta"><p>Sin datos de las filas</p><p class="tenue">Solo estructura: nunca guarda valores ni contraseñas, ni en la caché.</p></div>
+    <div class="garantia tarjeta"><p>Citas legales verificadas</p><p class="tenue">Cada nivel de sensibilidad cita su norma (Ley 1581, RGPD, PCI DSS) con la <a href="docs/legal/fuentes/">fuente consultada</a>.</p></div>
+    <div class="garantia tarjeta"><p>Nada en silencio</p><p class="tenue">Lo que no puede ver o representar sale como aviso, y comentado en el DBML. Nunca un éxito a medias.</p></div>
+  </div>
+</section>
 
-    <!-- Footer -->
-    <footer class="footer">
-        <div class="container">
-            <div class="footer-links">
-                <a href="https://scavengr.jsonrivera.dev/docs/">📚 Documentación</a>
-                <a href="https://github.com/JasRockr/Scavengr">📁 Repositorio</a>
-                <a href="https://pypi.org/project/scavengr">📦 PyPI</a>
-                <a href="mailto:jsonrivera@proton.me">📧 Contacto</a>
-                <a href="https://github.com/JasRockr/Scavengr/issues">🐛 Reportar Issues</a>
-            </div>
-            <p>📄 Licencia MIT - Hecho con Python y mucho ☕ para revelar los secretos de tus bases de datos</p>
-            <p>✨ Por Json Rivera (@JasRockr)</p>
-        </div>
-    </footer>
+<section class="banda" aria-labelledby="diccionario">
+  <div class="contenedor dos-columnas">
+    <div class="texto">
+      <p class="etiqueta">vista previa · diccionario</p>
+      <h2 class="seccion" id="diccionario">Una fila por columna, lista para revisar</h2>
+      <p class="tenue">Diecinueve campos: tipo, longitud, descripción, máscara, criterios de calidad, relación, sensibilidad y observaciones.</p>
+    </div>
+    <div class="tabla tarjeta">
+      <table>
+        <thead><tr><th scope="col">Tabla</th><th scope="col">Columna</th><th scope="col">Tipo</th><th scope="col">Sensibilidad</th></tr></thead>
+        <tbody>
+<!-- captura:diccionario -->
+<tr><td>rrhh.clientes</td><td>Religion</td><td class="tenue">VARCHAR(30)</td><td><span class="nivel crit">CRÍTICO</span></td></tr>
+<tr><td>rrhh.clientes</td><td>eps</td><td class="tenue">VARCHAR(40)</td><td><span class="nivel crit">CRÍTICO</span></td></tr>
+<tr><td>public.clientes</td><td>tarjeta_credito</td><td class="tenue">VARCHAR(19)</td><td><span class="nivel crit">CRÍTICO</span></td></tr>
+<tr><td>public.clientes</td><td>email</td><td class="tenue">VARCHAR(255)</td><td><span class="nivel alto">ALTO</span></td></tr>
+<tr><td>rrhh.empleados</td><td>numeroDocumento</td><td class="tenue">VARCHAR(20)</td><td><span class="nivel alto">ALTO</span></td></tr>
+<tr><td>ventas.pedidos</td><td>total</td><td class="tenue">FLOAT8</td><td><span class="nivel bajo">BAJO</span></td></tr>
+<!-- /captura:diccionario -->
+        </tbody>
+      </table>
+      <p class="nota">Filas reales del diccionario del laboratorio de PostgreSQL.</p>
+    </div>
+  </div>
+</section>
+
+<section class="contenedor para-quien" aria-labelledby="para-quien">
+  <h2 class="seccion" id="para-quien">Para quién</h2>
+  <div class="rejilla amplia">
+    <div class="perfil tarjeta"><p class="etiqueta">equipos de datos</p><h3>Documenta una base heredada en minutos</h3><p class="tenue">El diagrama en dbdiagram.io y el diccionario listo para el repositorio.</p></div>
+    <div class="perfil tarjeta"><p class="etiqueta">protección de datos</p><h3>Ubica los datos personales</h3><p class="tenue">La sensibilidad de cada columna, de BAJO a CRÍTICO, con su base legal.</p></div>
+    <div class="perfil tarjeta"><p class="etiqueta">consultores</p><h3>Entra con solo lectura, sal con un informe</h3><p class="tenue">Calidad del esquema y recomendaciones para entregar al cliente.</p></div>
+  </div>
+</section>
+
+<section class="contenedor dos-columnas seguridad" aria-labelledby="seguridad">
+  <div class="texto">
+    <p class="etiqueta">seguridad primero</p>
+    <h2 class="seccion" id="seguridad">Solo lee. Y lo dice.</h2>
+    <p class="tenue">En PostgreSQL y MySQL la sesión se abre en modo de solo lectura: una escritura fallaría aunque el usuario pudiera hacerla. SQL Server no tiene ese modo, así que si el usuario puede escribir, el aviso de seguridad cierra la salida, para que no se pierda.</p>
+  </div>
+  <figure class="terminal">
+    <div class="terminal-barra" aria-hidden="true"><span class="punto"></span><span class="punto"></span><span class="punto ambar"></span><span class="titulo">laboratorio · sql server · usuario sa</span></div>
+<!-- captura:seguridad -->
+<img class="captura" src="assets/capturas/seguridad.svg" width="799" height="557" alt="Salida real de la terminal: $ scavengr extract --env-file sa.env -o sqlserver.dbml
+Configuración cargada desde: sa.env
+Base de datos: mssql en localhost:14333
+╭─ Avisos ─────────────────────────────────────────────────────╮
+│ - La base tiene objetos que esta versión no extrae: 1        │
+│ comentario. Van listados al inicio del DBML.                 │
+╰──────────────────────────────────────────────────────────────╯
+DBML generado: sqlserver.dbml
+╭────────────┬────────╮
+│ Tablas     │      6 │
+│ Columnas   │     21 │
+│ Relaciones │      4 │
+│ Índices    │      2 │
+│ Tamaño     │ 1.5 KB │
+╰────────────┴────────╯
+┏━ AVISO DE SEGURIDAD ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ El usuario de la conexión puede escribir en la base (INSERT, ┃
+┃ UPDATE, DELETE, ALTER, CREATE TABLE). Scavengr solo ejecuta  ┃
+┃ consultas de lectura sobre el catálogo y no modifica datos,  ┃
+┃ pero SQL Server no permite abrir la sesión en modo de solo   ┃
+┃ lectura. Usa un usuario de solo lectura (db_datareader).     ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛" loading="lazy" decoding="async">
+<!-- /captura:seguridad -->
+  </figure>
+</section>
+
+<section class="contenedor estado" aria-labelledby="estado">
+  <!-- data-hallazgos: los mismos IDs que "Estado del proyecto" del README; lo comprueba tests/unit/test_docs_alineadas.py -->
+  <div class="estado-caja feature-card" data-hallazgos="C5">
+    <div>
+      <h3 id="estado">Estado del proyecto: alfa</h3>
+      <p class="tenue">La 0.0.5 corrige los fallos de la auditoría técnica, cada uno con una prueba contra bases reales. Sigue abierto: la clasificación de sensibilidad se basa solo en el nombre de la columna y en un catálogo fijo; las reglas configurables llegan en la Fase 1.</p>
+    </div>
+    <a href="https://github.com/JasRockr/Scavengr#estado-del-proyecto" class="boton">Ver el detalle</a>
+  </div>
+</section>
+</main>
+
+<footer class="pie">
+  <div class="contenedor">
+    <span>Scavengr · Json Rivera</span>
+    <nav aria-label="Pie de página">
+      <a href="docs/" class="enlace">Documentación</a>
+      <a href="docs/legal/fuentes/" class="enlace">Fuentes legales</a>
+      <a href="https://github.com/JasRockr/Scavengr" class="enlace">GitHub</a>
+      <a href="https://pypi.org/project/scavengr/" class="enlace">PyPI</a>
+    </nav>
+    <span class="mono">v0.0.5 · Python 3.11+ · MIT</span>
+  </div>
+</footer>
+
+<script>
+// Tema claro u oscuro (oscuro por defecto). Se recuerda en este navegador.
+(function () {
+  var raiz = document.documentElement, boton = document.getElementById("tema");
+  try { var guardado = localStorage.getItem("scavengr-tema"); if (guardado === "claro" || guardado === "oscuro") raiz.dataset.theme = guardado; } catch (e) {}
+  function etiqueta() { boton.setAttribute("aria-label", raiz.dataset.theme === "oscuro" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"); }
+  boton.hidden = false; etiqueta();
+  boton.addEventListener("click", function () {
+    raiz.dataset.theme = raiz.dataset.theme === "oscuro" ? "claro" : "oscuro";
+    try { localStorage.setItem("scavengr-tema", raiz.dataset.theme); } catch (e) {}
+    etiqueta();
+  });
+})();
+</script>
 </body>
 </html>

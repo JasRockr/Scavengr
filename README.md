@@ -157,8 +157,9 @@ pre-commit install
 | `bandit -r scavengr -ll` | Problemas de seguridad de severidad media o alta. Bloquea en CI |
 | `mypy scavengr` | Tipos. Informativo hasta la Fase 1 |
 | `mkdocs build --strict` | Arma la documentación y falla ante cualquier aviso. Requiere el extra `docs` |
+| `python scripts/capturas_pagina.py` | Regenera las capturas de la página de inicio (`index.html`, `assets/capturas/`) contra el laboratorio |
 
-El CI (`.github/workflows/ci.yml`) corre las pruebas rápidas en Python 3.11 a 3.14 sobre Ubuntu y en 3.14 sobre Windows y macOS, y las del laboratorio en 3.11 y 3.14. Otro workflow (`docs.yml`) arma la documentación en cada PR y publica el sitio al fusionar en `main`; los detalles están en [DEPLOYMENT.md](DEPLOYMENT.md). Los checks `test`, `lint`, `security` y `docs` son obligatorios para fusionar en `main`.
+El CI (`.github/workflows/ci.yml`) corre las pruebas rápidas en Python 3.11 a 3.14 sobre Ubuntu y en 3.14 sobre Windows y macOS, y las del laboratorio en 3.11 y 3.14. Otro workflow (`docs.yml`) arma la documentación en cada PR y publica el sitio al fusionar en `main`: la página de inicio (`index.html` con sus capturas en `assets/`) en la raíz y la documentación en `/docs/`. Cómo verlo en local está en [DEPLOYMENT.md](DEPLOYMENT.md). Los checks `test`, `lint`, `security` y `docs` son obligatorios para fusionar en `main`.
 
 La estructura sigue capas:
 
