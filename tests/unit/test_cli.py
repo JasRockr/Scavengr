@@ -70,12 +70,11 @@ class TestInitCommand:
                 assert env_path.exists(), "Archivo .env debe existir"
 
                 # Verificar contenido
+                from scavengr.config.env_template import ENV_TEMPLATE
+
                 content = env_path.read_text(encoding="utf-8")
+                assert content == ENV_TEMPLATE  # la misma que .env.example
                 assert "DB_TYPE=postgresql" in content
-                assert "DB_HOST=localhost" in content
-                assert "DB_NAME=mi_base_datos" in content
-                assert "SCAVENGR" in content
-                assert "CONFIGURACIÓN" in content
 
             finally:
                 # Restaurar directorio original
