@@ -188,8 +188,8 @@ class TestInitCommand:
                 # Verificaciones
                 assert result is True
                 assert "Próximos pasos:" in captured.out
-                assert "Edite el archivo .env" in captured.out
-                assert "Configure sus credenciales" in captured.out
+                assert "Edita el archivo .env" in captured.out
+                assert "Completa la conexión" in captured.out
                 assert "scavengr extract" in captured.out
 
             finally:

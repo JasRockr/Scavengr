@@ -147,7 +147,7 @@ def validate_input_file_format(filepath: str) -> Path:
         >>> print(path.suffix)
         .dbml
     """
-    path_obj = validate_file_exists(filepath, "entrada")
+    path_obj = validate_file_exists(filepath, "Archivo DBML")
 
     # Validar extensión
     extension = path_obj.suffix.lower()
@@ -161,6 +161,6 @@ def validate_input_file_format(filepath: str) -> Path:
 
     # Validar que no esté vacío
     if path_obj.stat().st_size == 0:
-        raise ValidationError(f"El archivo {path_obj} esta vacio")
+        raise ValidationError(f"El archivo {path_obj} está vacío")
 
     return path_obj

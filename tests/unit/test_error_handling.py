@@ -287,8 +287,7 @@ class TestValidatorErrorScenarios:
         with pytest.raises(ValidationError) as exc_info:
             validate_input_file_format(str(empty_file))
 
-        # El mensaje usa "esta vacio" (sin acento)
-        assert "vacio" in str(exc_info.value).lower()
+        assert "está vacío" in str(exc_info.value).lower()
 
 
 # ===================================================================

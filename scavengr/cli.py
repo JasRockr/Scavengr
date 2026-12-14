@@ -570,8 +570,8 @@ def _ensure_encodable_streams() -> None:
 
 
 def _plural(count: int, singular: str, plural: str) -> str:
-    """``1 tabla`` / ``2 tablas``."""
-    return f"{count} {singular if count == 1 else plural}"
+    """``1 tabla`` / ``2 tablas`` / ``1,234 bytes``."""
+    return f"{count:,} {singular if count == 1 else plural}"
 
 
 def _size(size_bytes: int) -> str:
@@ -1115,8 +1115,10 @@ class ScavengrCLI:
         origen = ", desde la caché" if result.from_cache else ""
         self.console.summary(
             f"DBML generado: {result.output_path} "
-            f"({result.tables_count} tablas, {result.columns_count} columnas, "
-            f"{result.relationships_count} relaciones, {result.file_size:,} bytes{origen})",
+            f"({_plural(result.tables_count, 'tabla', 'tablas')}, "
+            f"{_plural(result.columns_count, 'columna', 'columnas')}, "
+            f"{_plural(result.relationships_count, 'relación', 'relaciones')}, "
+            f"{_plural(result.file_size, 'byte', 'bytes')}{origen})",
             f"DBML generado: {result.output_path}"
             + (" (desde la caché)" if result.from_cache else ""),
             [
@@ -1207,7 +1209,8 @@ class ScavengrCLI:
 
         self.console.summary(
             f"DBML válido: {input_path} "
-            f"({result.tables_count} tablas, {result.relationships_count} relaciones)",
+            f"({_plural(result.tables_count, 'tabla', 'tablas')}, "
+            f"{_plural(result.relationships_count, 'relación', 'relaciones')})",
             f"DBML válido: {input_path}",
             [
                 ("Tablas", str(result.tables_count)),
@@ -1261,8 +1264,8 @@ class ScavengrCLI:
         counts = result.sensitivity_counts
         self.console.summary(
             f"Diccionario generado: {result.output_path} "
-            f"({result.entries_count} entradas, {result.format.upper()}, "
-            f"{result.file_size:,} bytes)",
+            f"({_plural(result.entries_count, 'entrada', 'entradas')}, "
+            f"{result.format.upper()}, {_plural(result.file_size, 'byte', 'bytes')})",
             f"Diccionario generado: {result.output_path}",
             [
                 ("Entradas", str(result.entries_count)),
@@ -1296,8 +1299,9 @@ class ScavengrCLI:
 
         self.console.summary(
             f"Informe generado: {result.output_path} "
-            f"({result.format.upper()}, {result.tables_analyzed} tablas, "
-            f"{result.columns_analyzed} columnas, calidad {result.quality_score}%)",
+            f"({result.format.upper()}, {_plural(result.tables_analyzed, 'tabla', 'tablas')}, "
+            f"{_plural(result.columns_analyzed, 'columna', 'columnas')}, "
+            f"calidad {result.quality_score}%)",
             f"Informe generado: {result.output_path}",
             [
                 ("Formato", result.format.upper()),
@@ -1427,11 +1431,13 @@ class ScavengrCLI:
         self.console.info("")
         self.console.info("Próximos pasos:")
         if config_type == "global":
-            self.console.info(f"   1. Edite el archivo: {env_path}")
+            self.console.info(f"   1. Edita el archivo: {env_path}")
         else:
-            self.console.info("   1. Edite el archivo .env en este directorio")
-        self.console.info("   2. Configure sus credenciales de base de datos")
-        self.console.info("   3. Ejecute: scavengr extract -o mi-esquema.dbml")
+            self.console.info("   1. Edita el archivo .env de esta carpeta")
+        self.console.info(
+            "   2. Completa la conexión: DB_TYPE, DB_HOST, DB_NAME, DB_USER y DB_PASSWORD"
+        )
+        self.console.info("   3. Ejecuta: scavengr extract -o esquema.dbml")
         return True
 
 

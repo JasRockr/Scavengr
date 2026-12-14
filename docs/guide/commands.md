@@ -67,9 +67,9 @@ $ scavengr init
 Configuración local creada: C:\proyectos\mi-bd\.env
 
 Próximos pasos:
-   1. Edite el archivo .env en este directorio
-   2. Configure sus credenciales de base de datos
-   3. Ejecute: scavengr extract -o mi-esquema.dbml
+   1. Edita el archivo .env de esta carpeta
+   2. Completa la conexión: DB_TYPE, DB_HOST, DB_NAME, DB_USER y DB_PASSWORD
+   3. Ejecuta: scavengr extract -o esquema.dbml
 ```
 
 Si el archivo ya existe, pregunta `¿Sobrescribir? (y/N)`; con cualquier respuesta que no sea `y` o `s`, lo deja como está y termina con código 0.
