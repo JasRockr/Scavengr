@@ -602,11 +602,20 @@ def _driver(module: str, package: str, extra: str) -> str:
 
     try:
         loaded = importlib.import_module(module)
+    except ModuleNotFoundError as e:
+        if e.name in (module, module.split(".")[0]):
+            return f"no instalado ({_add_driver_hint(extra)})"
+        return f"instalado, pero no carga: falta el módulo {e.name}"
     except ImportError as e:
-        if getattr(e, "name", None) in (None, module, module.split(".")[0]):
-            return f'no instalado (pip install "scavengr[{extra}]")'
-        # El paquete está, pero le falta una librería del sistema (libodbc en Linux)
-        return f"instalado, pero no carga: {e}"
+        # El paquete está, pero no carga: le falta una biblioteca del sistema. Python
+        # da aquí name=<el módulo> igual que si faltara, así que solo el tipo lo distingue
+        detail = f"instalado, pero no carga: {e}"
+        if "odbc" in str(e).lower():
+            detail += (
+                " (instala unixODBC y el driver ODBC de Microsoft: "
+                "https://learn.microsoft.com/sql/connect/odbc/download-odbc-driver-for-sql-server)"
+            )
+        return detail
     version = getattr(loaded, "__version__", None) or getattr(loaded, "version", "")
     return f"{package} {str(version).split()[0]}".strip()
 
@@ -859,6 +868,24 @@ def _installed_engines() -> List[str]:
         if installed:
             found.append(name)
     return found
+
+
+def _add_driver_hint(extra: str) -> str:
+    """La orden para agregar el driver de ``extra`` a esta instalación.
+
+    pipx y uv instalan Scavengr en un entorno propio, donde ``pip install`` no llega:
+    se reinstala con su gestor, repitiendo los extras que ya están para no quitarlos.
+    """
+    parts = [part.lower() for part in Path(sys.prefix).parts]
+    if "pipx" in parts:
+        manager = "pipx install --force"
+    elif "uv" in parts and "tools" in parts:
+        manager = "uv tool install --force"
+    else:
+        return f'pip install "scavengr[{extra}]"'
+    installed = set(_installed_engines())
+    extras = [e for _module, name, e in _ENGINES if name in installed or e == extra]
+    return f'{manager} "scavengr[{",".join(extras)}]"'
 
 
 def _welcome_disabled() -> bool:
