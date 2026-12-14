@@ -609,7 +609,8 @@ def _driver(module: str, package: str, extra: str) -> str:
     except ImportError as e:
         # El paquete está, pero no carga: le falta una biblioteca del sistema. Python
         # da aquí name=<el módulo> igual que si faltara, así que solo el tipo lo distingue
-        detail = f"instalado, pero no carga: {e}"
+        # En una línea: en macOS el error de dlopen trae varias, e info da una por dato
+        detail = f"instalado, pero no carga: {' '.join(str(e).split())}"
         if "odbc" in str(e).lower():
             detail += (
                 " (instala unixODBC y el driver ODBC de Microsoft: "
