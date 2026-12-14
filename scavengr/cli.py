@@ -937,6 +937,17 @@ def _welcome(console: Console) -> None:
     console.welcome(_BANNER, f"Scavengr {__version__} - {_TAGLINE}", lines)
 
 
+def _generation_config(env_manager: Any) -> Dict[str, Any]:
+    """``get_generation_config()`` sin su DeprecationWarning: la CLI ya lo avisa en la
+    consola con ``retired_warnings()``."""
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        config: Dict[str, Any] = env_manager.get_generation_config()
+    return config
+
+
 def _legacy_cache() -> Optional[Any]:
     """La caché de versiones anteriores (``.scavengr_cache/`` en el directorio actual)."""
     from scavengr.infrastructure.cache import MetadataCache
@@ -997,10 +1008,10 @@ class ScavengrCLI:
                     )
                 return False
 
-            self.console.warnings(validation["warnings"])
+            self.console.warnings(validation["warnings"] + env_manager.retired_warnings())
 
             db_config: Dict[str, Any] = env_manager.get_db_config()
-            generation_config: Dict[str, Any] = env_manager.get_generation_config()
+            generation_config: Dict[str, Any] = _generation_config(env_manager)
         except ConfigError as e:
             return self._fail(str(e))
 
@@ -1190,7 +1201,8 @@ class ScavengrCLI:
             env_manager: EnvConfigManager = EnvConfigManager(
                 getattr(args, "env_file", None)
             )
-            generation_config: Dict[str, Any] = env_manager.get_generation_config()
+            self.console.warnings(env_manager.retired_warnings())
+            generation_config: Dict[str, Any] = _generation_config(env_manager)
 
             from scavengr.application import DictionaryResult, GenerateDictionary
 
@@ -1360,33 +1372,10 @@ class ScavengrCLI:
                     self.console.info("Inicialización cancelada; el archivo no cambió.")
                     return True
 
-            # Contenido del archivo .env de ejemplo
-            env_content: str = """
-# ====================================================================
-# SCAVENGR - CONFIGURACIÓN DE VARIABLES DE ENTORNO
-# ====================================================================
+            # La misma plantilla que .env.example
+            from scavengr.config.env_template import ENV_TEMPLATE
 
-# CONFIGURACIÓN DE BASE DE DATOS (REQUERIDA)
-DB_TYPE=postgresql
-DB_HOST=localhost
-DB_PORT=5432
-DB_NAME=mi_base_datos
-DB_USER=usuario_bd
-DB_PASSWORD=contraseña_segura
-
-# CONFIGURACIÓN DEL SISTEMA (OPCIONAL)
-SOURCE_SYSTEM_NAME=Mi Sistema
-SOURCE_SYSTEM_VERSION=1.0
-SOURCE_ENVIRONMENT=production
-OUTPUT_FILE_PREFIX=diccionario_datos
-
-# ====================================================================
-# INSTRUCCIONES:
-# 1. Edite las variables DB_* con sus credenciales reales
-# 2. Mantenga este archivo seguro (no lo comparta)
-# 3. Para más información: https://github.com/JasRockr/Scavengr#configuración
-# ====================================================================
-"""
+            env_content: str = ENV_TEMPLATE
 
             # Crear directorio si no existe
             os.makedirs(os.path.dirname(env_path), exist_ok=True)
