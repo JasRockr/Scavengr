@@ -21,8 +21,18 @@ from scavengr import cli
 from scavengr.infrastructure.cache import MetadataCache
 from scavengr.infrastructure.cache.metadata_cache import default_cache_dir
 
-CONFIG = {"type": "postgresql", "host": "h", "port": 5433, "name": "scv", "user": "admin", "password": "secreto"}
-DATOS = {"columns": [["public", "t", "id", "int", None, None, "NO", None]], "primary_keys": []}
+CONFIG = {
+    "type": "postgresql",
+    "host": "h",
+    "port": 5433,
+    "name": "scv",
+    "user": "admin",
+    "password": "secreto",
+}
+DATOS = {
+    "columns": [["public", "t", "id", "int", None, None, "NO", None]],
+    "primary_keys": [],
+}
 
 
 @pytest.fixture
@@ -49,7 +59,11 @@ class TestUbicacion:
     @pytest.mark.parametrize(
         "plataforma, entorno, esperado",
         [
-            ("win32", {"LOCALAPPDATA": "C:/Users/u/AppData/Local"}, Path("C:/Users/u/AppData/Local/Scavengr/Cache")),
+            (
+                "win32",
+                {"LOCALAPPDATA": "C:/Users/u/AppData/Local"},
+                Path("C:/Users/u/AppData/Local/Scavengr/Cache"),
+            ),
             ("linux", {"XDG_CACHE_HOME": "/x/cache"}, Path("/x/cache/scavengr")),
             ("linux", {}, Path.home() / ".cache" / "scavengr"),
             ("darwin", {}, Path.home() / "Library" / "Caches" / "Scavengr"),
@@ -91,7 +105,9 @@ class TestClave:
         cache.save(CONFIG, DATOS)
 
         assert cache.load({**CONFIG, "password": "otra"}) is not None
-        assert "secreto" not in "".join(p.read_text(encoding="utf-8") for p in cache_dir.iterdir())
+        assert "secreto" not in "".join(
+            p.read_text(encoding="utf-8") for p in cache_dir.iterdir()
+        )
 
 
 class TestFormato:
@@ -153,7 +169,13 @@ class TestLimpieza:
 
         (entrada,) = cache.list_entries()
 
-        assert entrada["db"] == {"type": "postgresql", "host": "h", "port": 5433, "name": "scv", "user": "admin"}
+        assert entrada["db"] == {
+            "type": "postgresql",
+            "host": "h",
+            "port": 5433,
+            "name": "scv",
+            "user": "admin",
+        }
         assert entrada["is_valid"] is True and entrada["size_bytes"] > 0
 
 
@@ -193,12 +215,16 @@ class TestComandoCache:
         cache = MetadataCache()
         cache.save({**CONFIG, "name": "vieja"}, DATOS)
         _envejecer(next(cache_dir.iterdir()), 25)
-        monkeypatch.setattr("builtins.input", lambda prompt="": pytest.fail("no debe preguntar"))
+        monkeypatch.setattr(
+            "builtins.input", lambda prompt="": pytest.fail("no debe preguntar")
+        )
 
         assert cli.main(["cache", "clear", "--expired"]) == 0
         assert list(cache_dir.glob("*.json")) == []
 
-    def test_clear_borra_la_cache_antigua_del_directorio_actual(self, cache_dir, tmp_path, monkeypatch, capsys):
+    def test_clear_borra_la_cache_antigua_del_directorio_actual(
+        self, cache_dir, tmp_path, monkeypatch, capsys
+    ):
         """La versión anterior dejaba .scavengr_cache/ en cada directorio de trabajo."""
         trabajo = tmp_path / "proyecto"
         antigua = trabajo / ".scavengr_cache"
@@ -222,17 +248,22 @@ def test_extract_con_cache_usa_la_carpeta_central(cache_dir, tmp_path, monkeypat
 
     scanner = mock.MagicMock()
     scanner.get_tables.return_value = []
-    scanner.get_columns.return_value = [("public", "t", "id", "int", None, None, "NO", None)]
+    scanner.get_columns.return_value = [
+        ("public", "t", "id", "int", None, None, "NO", None)
+    ]
     scanner.get_primary_keys.return_value = [("public", "t", "id", 1)]
     scanner.get_foreign_keys.return_value = []
     scanner.get_indexes.return_value = []
     scanner.get_visibility_warnings.return_value = []
     scanner.get_security_warnings.return_value = []
     monkeypatch.chdir(tmp_path)
-    with mock.patch("scavengr.application.extract.create_connector"), mock.patch(
-        "scavengr.application.extract.create_scanner", return_value=scanner
+    with (
+        mock.patch("scavengr.application.extract.create_connector"),
+        mock.patch("scavengr.application.extract.create_scanner", return_value=scanner),
     ):
-        result = ExtractMetadata(CONFIG, use_cache=True).execute(str(tmp_path / "e.dbml"))
+        result = ExtractMetadata(CONFIG, use_cache=True).execute(
+            str(tmp_path / "e.dbml")
+        )
 
     assert result.success
     assert len(list(cache_dir.glob("*.json"))) == 1
@@ -266,7 +297,23 @@ class TestSerializacion:
         from decimal import Decimal
 
         cache = MetadataCache()
-        cache.save(CONFIG, {"columns": [_Fila("dbo", "t", "id", "int", Decimal("10"), Decimal("2.5"), "NO", None)]})
+        cache.save(
+            CONFIG,
+            {
+                "columns": [
+                    _Fila(
+                        "dbo",
+                        "t",
+                        "id",
+                        "int",
+                        Decimal("10"),
+                        Decimal("2.5"),
+                        "NO",
+                        None,
+                    )
+                ]
+            },
+        )
 
         (fila,) = cache.load(CONFIG)["columns"]
 

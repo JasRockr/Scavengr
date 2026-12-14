@@ -106,7 +106,16 @@ class TestMSSQLScanner:
     def test_get_foreign_keys_executes_correct_query(self, mock_mssql_connector):
         """Test que get_foreign_keys ejecuta la query correcta."""
         mock_mssql_connector.execute_query.return_value = [
-            ("fk_usuario_id", "dbo", "pedidos", "usuario_id", "dbo", "usuarios", "id", 1),
+            (
+                "fk_usuario_id",
+                "dbo",
+                "pedidos",
+                "usuario_id",
+                "dbo",
+                "usuarios",
+                "id",
+                1,
+            ),
         ]
 
         scanner = MSSQLScanner(mock_mssql_connector)
@@ -131,7 +140,9 @@ class TestMSSQLScanner:
         query = mock_mssql_connector.execute_query.call_args[0][0]
         assert "sys.indexes" in query
         assert "index_id > 0" in query  # Ignorar heaps
-        assert result == [("dbo", "usuarios", "idx_email", "nonclustered", True, ["email"], [False])]
+        assert result == [
+            ("dbo", "usuarios", "idx_email", "nonclustered", True, ["email"], [False])
+        ]
 
     def test_get_stored_procedures_executes_correct_query(self, mock_mssql_connector):
         """Test que get_stored_procedures ejecuta la query correcta."""
@@ -267,7 +278,9 @@ class TestMySQLScanner:
         query = mock_mysql_connector.execute_query.call_args[0][0]
         assert "INFORMATION_SCHEMA.STATISTICS" in query
         assert "SEQ_IN_INDEX" in query
-        assert result == [("mydb", "usuarios", "idx_email", "btree", True, ["email"], [False])]
+        assert result == [
+            ("mydb", "usuarios", "idx_email", "btree", True, ["email"], [False])
+        ]
 
 
 # ===================================================================
@@ -329,7 +342,16 @@ class TestPostgreSQLScanner:
     def test_get_foreign_keys_executes_correct_query(self, mock_postgresql_connector):
         """Test que get_foreign_keys ejecuta la query correcta."""
         mock_postgresql_connector.execute_query.return_value = [
-            ("fk_usuario", "public", "pedidos", "usuario_id", "public", "usuarios", "id", 1),
+            (
+                "fk_usuario",
+                "public",
+                "pedidos",
+                "usuario_id",
+                "public",
+                "usuarios",
+                "id",
+                1,
+            ),
         ]
 
         scanner = PostgreSQLScanner(mock_postgresql_connector)
@@ -357,7 +379,9 @@ class TestPostgreSQLScanner:
         # Las expresiones salen de pg_get_indexdef, columna por columna (A3)
         assert "pg_get_indexdef" in query
         assert "pg_catalog.pg_index" in query
-        assert result == [("public", "usuarios", "idx_email", "btree", True, ["email"], [False])]
+        assert result == [
+            ("public", "usuarios", "idx_email", "btree", True, ["email"], [False])
+        ]
 
 
 # ===================================================================

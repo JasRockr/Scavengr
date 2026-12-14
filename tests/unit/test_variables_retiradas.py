@@ -23,7 +23,9 @@ DBML = RAIZ / "tests" / "fixtures" / "dbml" / "validos" / "jerarquia.dbml"
 
 @pytest.fixture(autouse=True)
 def entorno(monkeypatch, tmp_path):
-    for var in [k for k in __import__("os").environ if k.startswith(("DB_", "SOURCE_"))]:
+    for var in [
+        k for k in __import__("os").environ if k.startswith(("DB_", "SOURCE_"))
+    ]:
         monkeypatch.delenv(var)
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
@@ -57,7 +59,9 @@ def test_sin_definir_no_hay_aviso():
 
 def test_definidas_en_un_env_se_avisan(tmp_path):
     archivo = tmp_path / "x.env"
-    archivo.write_text("SOURCE_ENVIRONMENT=staging\nSOURCE_SYSTEM_NAME=ERP\n", encoding="utf-8")
+    archivo.write_text(
+        "SOURCE_ENVIRONMENT=staging\nSOURCE_SYSTEM_NAME=ERP\n", encoding="utf-8"
+    )
     manager = EnvConfigManager(str(archivo))
     avisos = manager.retired_warnings()
     assert len(avisos) == 1

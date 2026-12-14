@@ -261,7 +261,9 @@ class TestReportCommand:
                 assert result is True
                 assert mock_report_result_success.format == "json"
 
-    def test_report_quality_score_logging(self, cli, mock_report_result_success, capsys):
+    def test_report_quality_score_logging(
+        self, cli, mock_report_result_success, capsys
+    ):
         """Test que report registra el quality score correctamente."""
         with tempfile.TemporaryDirectory() as tmpdir:
             input_file = Path(tmpdir) / "test_schema.dbml"

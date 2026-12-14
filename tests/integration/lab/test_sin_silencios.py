@@ -33,13 +33,19 @@ def test_pg_avisa_lo_que_no_extrae(lab_env_file, tmp_path, dbml_check, user):
     for parte in ("1 vista", "1 tabla particionada", "2 comentarios"):
         assert parte in aviso
     dbml = salida.read_text(encoding="utf-8")
-    for linea in ("//   vista: ventas.v_resumen", "//   tabla particionada: public.eventos",
-                  "//   comentario: public.clientes", "//   comentario: public.clientes.email"):
+    for linea in (
+        "//   vista: ventas.v_resumen",
+        "//   tabla particionada: public.eventos",
+        "//   comentario: public.clientes",
+        "//   comentario: public.clientes.email",
+    ):
         assert linea in dbml
     assert dbml_check(dbml)["valid"]
 
 
-@pytest.mark.parametrize("engine, tabla", [("mariadb", "scv.clientes"), ("mssql", "dbo.clientes")])
+@pytest.mark.parametrize(
+    "engine, tabla", [("mariadb", "scv.clientes"), ("mssql", "dbo.clientes")]
+)
 def test_comentarios_no_extraidos(lab_env_file, tmp_path, engine, tabla):
     result, salida = _extraer(lab_env_file, tmp_path, engine)
     assert "1 comentario" in _aviso(result, "no extrae")
@@ -65,7 +71,9 @@ def objetos_raros(lab_connect):
         cur.execute("DROP SCHEMA prueba_n2x CASCADE")
 
 
-def test_pg_objetos_que_dbml_no_admite(objetos_raros, lab_env_file, tmp_path, dbml_check):
+def test_pg_objetos_que_dbml_no_admite(
+    objetos_raros, lab_env_file, tmp_path, dbml_check
+):
     result, salida = _extraer(lab_env_file, tmp_path, "postgres")
     dbml = salida.read_text(encoding="utf-8")
 
@@ -73,7 +81,9 @@ def test_pg_objetos_que_dbml_no_admite(objetos_raros, lab_env_file, tmp_path, db
     assert "(tags) [name: 'ix_gin', note: 'tipo en la base: gin']" in dbml  # N21
     assert "default en la base: 'a`b'::text" in dbml  # N22
     _aviso(result, "prueba_n2x.t.s", "comilla invertida")
-    assert "\"raro'nombre\" integer [note: 'nombre en la base: raro\"nombre']" in dbml  # N23
+    assert (
+        "\"raro'nombre\" integer [note: 'nombre en la base: raro\"nombre']" in dbml
+    )  # N23
     _aviso(result, 'raro"nombre', "comillas dobles")
 
     assert dbml_check(dbml)["valid"]

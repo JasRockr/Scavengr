@@ -63,11 +63,19 @@ def _cli(capsys, *argv):
 
 def _cp1252(*argv, cwd):
     """Ejecuta la CLI como en una consola Windows cp1252 (sin modo UTF-8)."""
-    entorno = {k: v for k, v in os.environ.items() if k not in ("PYTHONUTF8", "PYTHONIOENCODING")}
+    entorno = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("PYTHONUTF8", "PYTHONIOENCODING")
+    }
     entorno.update(PYTHONIOENCODING="cp1252", PYTHONUTF8="0")
     return subprocess.run(
         [sys.executable, "-m", "scavengr", *argv],
-        cwd=cwd, env=entorno, capture_output=True, timeout=60, check=False,
+        cwd=cwd,
+        env=entorno,
+        capture_output=True,
+        timeout=60,
+        check=False,
     )
 
 
@@ -91,7 +99,9 @@ class TestConsolaCp1252:
         assert b"UnicodeEncodeError" not in proceso.stderr
 
     def test_extract_con_error_de_configuracion(self, tmp_path):
-        proceso = _cp1252("extract", "--env-file", str(tmp_path / "no-existe.env"), cwd=tmp_path)
+        proceso = _cp1252(
+            "extract", "--env-file", str(tmp_path / "no-existe.env"), cwd=tmp_path
+        )
         assert proceso.returncode == 1
         assert b"UnicodeEncodeError" not in proceso.stderr
         assert b"no-existe.env" in proceso.stderr
@@ -117,8 +127,13 @@ class TestLibreriaSinEfectos:
         entorno = {k: v for k, v in os.environ.items() if not k.startswith("DB_")}
         entorno.update(HOME=str(tmp_path), USERPROFILE=str(tmp_path))
         proceso = subprocess.run(
-            [sys.executable, "-c", codigo], cwd=tmp_path, env=entorno,
-            capture_output=True, text=True, timeout=60, check=False,
+            [sys.executable, "-c", codigo],
+            cwd=tmp_path,
+            env=entorno,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
         )
         assert proceso.returncode == 0, proceso.stderr
         assert (proceso.stdout, proceso.stderr) == ("", "")
@@ -166,7 +181,9 @@ class TestSalidaDeLaCli:
         assert "scavengr.application.validate" in err
 
     def test_errores_y_avisos_van_a_stderr(self, capsys, tmp_path, sin_color):
-        codigo, out, err = _cli(capsys, "validate", "-i", str(tmp_path / "no-existe.dbml"))
+        codigo, out, err = _cli(
+            capsys, "validate", "-i", str(tmp_path / "no-existe.dbml")
+        )
 
         assert codigo == 1
         assert "no-existe.dbml" in err
@@ -187,7 +204,9 @@ class TestSalidaDeLaCli:
         _, out, err = _cli(capsys, "validate", "-i", str(dbml))
         assert not ANSI.search(out + err)
 
-    def test_extract_dice_que_archivo_cargo(self, capsys, tmp_path, sin_color, monkeypatch):
+    def test_extract_dice_que_archivo_cargo(
+        self, capsys, tmp_path, sin_color, monkeypatch
+    ):
         """[A1] La CLI muestra el archivo de configuración aunque luego no pueda conectar."""
         for key in [k for k in os.environ if k.startswith("DB_")]:
             monkeypatch.delenv(key)
@@ -197,16 +216,32 @@ class TestSalidaDeLaCli:
             encoding="utf-8",
         )
         monkeypatch.chdir(tmp_path)
-        codigo, out, err = _cli(capsys, "extract", "--env-file", str(env_file), "-o", str(tmp_path / "o.dbml"))
+        codigo, out, err = _cli(
+            capsys,
+            "extract",
+            "--env-file",
+            str(env_file),
+            "-o",
+            str(tmp_path / "o.dbml"),
+        )
 
         assert codigo == 1
         assert (out + err).count(str(env_file)) == 1
 
-    def test_extract_sin_archivos_dice_variables_del_proceso(self, capsys, tmp_path, sin_color, monkeypatch):
+    def test_extract_sin_archivos_dice_variables_del_proceso(
+        self, capsys, tmp_path, sin_color, monkeypatch
+    ):
         """[A1] Sin .env, la CLI lo dice como información, no como aviso."""
         for key in [k for k in os.environ if k.startswith("DB_")]:
             monkeypatch.delenv(key)
-        for key, value in dict(DB_TYPE="postgresql", DB_HOST="127.0.0.1", DB_PORT="1", DB_NAME="a", DB_USER="b", DB_PASSWORD="c").items():
+        for key, value in dict(
+            DB_TYPE="postgresql",
+            DB_HOST="127.0.0.1",
+            DB_PORT="1",
+            DB_NAME="a",
+            DB_USER="b",
+            DB_PASSWORD="c",
+        ).items():
             monkeypatch.setenv(key, value)
         monkeypatch.setenv("HOME", str(tmp_path))
         monkeypatch.setenv("USERPROFILE", str(tmp_path))

@@ -30,10 +30,20 @@ def _scanner(foreign_keys):
 
 
 def _extraer(tmp_path, foreign_keys):
-    config = {"type": "postgresql", "host": "h", "name": "scv", "user": "u", "password": "p"}
+    config = {
+        "type": "postgresql",
+        "host": "h",
+        "name": "scv",
+        "user": "u",
+        "password": "p",
+    }
     salida = tmp_path / "e.dbml"
-    with mock.patch("scavengr.application.extract.create_connector"), mock.patch(
-        "scavengr.application.extract.create_scanner", return_value=_scanner(foreign_keys)
+    with (
+        mock.patch("scavengr.application.extract.create_connector"),
+        mock.patch(
+            "scavengr.application.extract.create_scanner",
+            return_value=_scanner(foreign_keys),
+        ),
     ):
         result = ExtractMetadata(config).execute(str(salida))
     assert result.success, result.error_message
@@ -53,7 +63,9 @@ def test_extract_omite_la_fk_y_lo_avisa(tmp_path):
     assert result.relationships_count == 2
     assert "jefe_id int [ref: > public.emp.id]" in dbml
     assert "id int [pk, not null]" in dbml  # sin ref activa hacia sí misma
-    assert "// Ref fk_misma: public.emp.id > public.emp.id" in dbml  # pero se ve, comentada
+    assert (
+        "// Ref fk_misma: public.emp.id > public.emp.id" in dbml
+    )  # pero se ve, comentada
     (aviso,) = [w for w in result.warnings if "fk_misma" in w]
     assert "public.emp" in aviso and "id" in aviso
     assert ValidateDBML().execute(str(salida)).get_errors() == []
@@ -61,16 +73,26 @@ def test_extract_omite_la_fk_y_lo_avisa(tmp_path):
 
 def test_distingue_mayusculas(tmp_path):
     """En PostgreSQL `"Id"` e `id` son columnas distintas: esa FK no es hacia sí misma."""
-    result, _ = _extraer(tmp_path, [("fk_id", "public", "emp", "Id", "public", "emp", "id", 1)])
+    result, _ = _extraer(
+        tmp_path, [("fk_id", "public", "emp", "Id", "public", "emp", "id", 1)]
+    )
     assert result.relationships_count == 1
     assert not [w for w in result.warnings if "fk_id" in w]
 
 
 def test_formatter_no_escribe_una_fk_hacia_si_misma():
     """Defensa para quien arma el esquema a mano con la librería."""
-    tabla = Table(name="emp", schema="s", columns=[Column(name="id", type="int", is_pk=True)])
-    rels = [Relationship(from_table="s.emp", from_column="id", to_table="s.emp", to_column="id")]
-    dbml = DBMLFormatter(schema=DatabaseSchema(name="x", tables=[tabla], relationships=rels), metadata={}).format()
+    tabla = Table(
+        name="emp", schema="s", columns=[Column(name="id", type="int", is_pk=True)]
+    )
+    rels = [
+        Relationship(
+            from_table="s.emp", from_column="id", to_table="s.emp", to_column="id"
+        )
+    ]
+    dbml = DBMLFormatter(
+        schema=DatabaseSchema(name="x", tables=[tabla], relationships=rels), metadata={}
+    ).format()
     activas = [line for line in dbml.splitlines() if not line.lstrip().startswith("//")]
     assert not any("ref:" in line or "Ref:" in line for line in activas)
     assert "// Ref: s.emp.id > s.emp.id" in dbml

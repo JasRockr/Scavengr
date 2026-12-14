@@ -23,9 +23,11 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.12"
-      - run: pip install "ruff>=0.6,<1" "mypy>=2.0,<3"
-      # Bloquea: solo errores reales (reglas en [tool.ruff.lint] de pyproject.toml)
-      - run: ruff check scavengr tests
+      - run: pip install "ruff>=0.17,<0.18" "mypy>=2.0,<3"
+      # Bloquea: errores reales y orden de imports (reglas en [tool.ruff.lint] de pyproject.toml)
+      - run: ruff check scavengr tests scripts
+      # Bloquea: el formato de ruff (88 columnas)
+      - run: ruff format --check scavengr tests scripts
       # Informativo hasta la Fase 1
       - name: Informe de estilo y tipos (no bloquea)
         continue-on-error: true

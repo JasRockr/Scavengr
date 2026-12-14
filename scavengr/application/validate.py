@@ -212,7 +212,11 @@ class ValidateDBML:
         issues.extend(own_errors)
 
         # Red de seguridad: lo que pydbml rechaza y las comprobaciones propias no vieron
-        if check and not check.syntax and not any(i.severity == "error" for i in own_errors):
+        if (
+            check
+            and not check.syntax
+            and not any(i.severity == "error" for i in own_errors)
+        ):
             issues.append(
                 ValidationIssue(
                     severity="error",
@@ -276,12 +280,16 @@ class ValidateDBML:
             )
 
         seen: Dict[str, int] = {}
-        for name in table_names if table_names is not None else [t.name for t in schema.tables]:
+        for name in (
+            table_names if table_names is not None else [t.name for t in schema.tables]
+        ):
             qualified = _qualified(name)
             seen[qualified] = seen.get(qualified, 0) + 1
             if seen[qualified] == 2:
                 issues.append(
-                    ValidationIssue(severity="error", message=f"Tabla '{qualified}' duplicada")
+                    ValidationIssue(
+                        severity="error", message=f"Tabla '{qualified}' duplicada"
+                    )
                 )
 
         # Validar cada tabla
@@ -423,7 +431,10 @@ class ValidateDBML:
                 continue
 
             # Una columna que se referencia a sí misma: DBML no lo admite
-            if from_name == to_name and relationship.columns == relationship.ref_columns:
+            if (
+                from_name == to_name
+                and relationship.columns == relationship.ref_columns
+            ):
                 issues.append(
                     ValidationIssue(
                         severity="error",
@@ -479,11 +490,9 @@ class ValidateDBML:
 
         # Agrupar columnas por tabla para análisis más eficiente
         for table in schema.tables:
-
             # Detectar problemas PostgreSQL
             pgsql_issues = self._detect_postgresql_issues(table)
             issues.extend(pgsql_issues)
-
 
         return issues
 

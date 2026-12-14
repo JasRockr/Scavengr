@@ -32,7 +32,8 @@ docker compose -f tests/lab/docker-compose.yml up -d --wait
 npm ci --prefix tests/lab                  # una vez
 pytest tests/integration -m lab -q         # contra el laboratorio
 node tests/lab/dbmlcheck.js <archivo.dbml> # parser oficial de DBML
-ruff check scavengr tests                  # bloquea en CI (errores reales)
+ruff check scavengr tests scripts          # bloquea en CI (errores reales e imports)
+ruff format --check scavengr tests scripts # bloquea en CI (formato)
 bandit -r scavengr -ll                     # bloquea en CI (severidad media o alta)
 mypy scavengr                              # informativo hasta la Fase 1
 mkdocs build --strict                      # documentación (extra docs); bloquea en el job docs

@@ -51,10 +51,21 @@ def test_trinquete_del_benchmark(svc):
     filas = _benchmark()
     sensibles = [f for f in filas if not f["expected_max_level"]]
     controles = [f for f in filas if f["expected_max_level"]]
-    aciertos = [f for f in sensibles if ORDEN[_nivel(svc, f["column_name"])] >= ORDEN[f["expected_min_level"]]]
-    falsos = [f for f in controles if ORDEN[_nivel(svc, f["column_name"])] > ORDEN[f["expected_max_level"]]]
+    aciertos = [
+        f
+        for f in sensibles
+        if ORDEN[_nivel(svc, f["column_name"])] >= ORDEN[f["expected_min_level"]]
+    ]
+    falsos = [
+        f
+        for f in controles
+        if ORDEN[_nivel(svc, f["column_name"])] > ORDEN[f["expected_max_level"]]
+    ]
 
-    fallos = sorted(set(f["column_name"] for f in sensibles) - set(f["column_name"] for f in aciertos))
+    fallos = sorted(
+        set(f["column_name"] for f in sensibles)
+        - set(f["column_name"] for f in aciertos)
+    )
     assert (len(sensibles), len(controles)) == (55, 10)
     assert len(aciertos) >= RECALL_MIN, fallos
     assert len(falsos) <= FP_MAX, [f["column_name"] for f in falsos]
@@ -62,19 +73,38 @@ def test_trinquete_del_benchmark(svc):
 
 @pytest.mark.parametrize(
     "nombre",
-    ["email", "correo", "telefono", "celular", "nombre", "nombres", "apellido", "apellidos",
-     "direccion", "documento", "numero_documento", "identificacion", "salario", "sueldo"],
+    [
+        "email",
+        "correo",
+        "telefono",
+        "celular",
+        "nombre",
+        "nombres",
+        "apellido",
+        "apellidos",
+        "direccion",
+        "documento",
+        "numero_documento",
+        "identificacion",
+        "salario",
+        "sueldo",
+    ],
 )
 def test_terminos_de_la_auditoria_son_al_menos_alto(svc, nombre):
     assert ORDEN[_nivel(svc, nombre)] >= ORDEN["ALTO"]
 
 
-@pytest.mark.parametrize("nombre", ["tarjeta_credito", "numero_tarjeta", "cvv", "TarjetaCredito"])
+@pytest.mark.parametrize(
+    "nombre", ["tarjeta_credito", "numero_tarjeta", "cvv", "TarjetaCredito"]
+)
 def test_tarjetas_y_cvv_son_criticos(svc, nombre):
     assert _nivel(svc, nombre) == "CRÍTICO"
 
 
-@pytest.mark.parametrize("nombre", ["fe", "genero_producto", "ips_count", "pass_through", "pin_code_producto"])
+@pytest.mark.parametrize(
+    "nombre",
+    ["fe", "genero_producto", "ips_count", "pass_through", "pin_code_producto"],
+)
 def test_sin_falsos_positivos(svc, nombre):
     assert _nivel(svc, nombre) == "BAJO"
 
@@ -107,7 +137,9 @@ def test_el_termino_mas_largo_manda(svc, nombre, nivel):
     assert _nivel(svc, nombre) == nivel
 
 
-@pytest.mark.parametrize("nombre, nivel", [("saldo", "ALTO"), ("saldo_inventario", "BAJO")])
+@pytest.mark.parametrize(
+    "nombre, nivel", [("saldo", "ALTO"), ("saldo_inventario", "BAJO")]
+)
 def test_saldo_de_una_persona_y_no_de_inventario(svc, nombre, nivel):
     assert _nivel(svc, nombre) == nivel
 
@@ -116,7 +148,10 @@ def test_explica_por_que_descarta_una_coincidencia(svc):
     """Nada en silencio: si un término coincide pero el contexto lo descarta, lo dice."""
     resultado = svc.analyze_sensitivity("genero_producto")
     assert resultado["nivel"] == "BAJO"
-    assert "genero" in resultado["observaciones"] and "producto" in resultado["observaciones"]
+    assert (
+        "genero" in resultado["observaciones"]
+        and "producto" in resultado["observaciones"]
+    )
 
 
 def test_dice_que_termino_coincidio(svc):
@@ -124,8 +159,18 @@ def test_dice_que_termino_coincidio(svc):
     assert svc.analyze_sensitivity("cantidad")["termino"] == ""
 
 
-MUESTRA = ["religion", "huella", "tarjeta_credito", "password", "salario", "email", "edad", "margen",
-           "cantidad", "estado_civil"]
+MUESTRA = [
+    "religion",
+    "huella",
+    "tarjeta_credito",
+    "password",
+    "salario",
+    "email",
+    "edad",
+    "margen",
+    "cantidad",
+    "estado_civil",
+]
 
 
 @pytest.fixture(scope="module")
@@ -139,9 +184,19 @@ class TestEtiquetasLegales:
 
     def test_claves_del_resultado(self, resultados):
         for r in resultados.values():
-            assert {"nivel", "categoria", "normativa", "retencion", "observaciones", "termino", "fuentes"} <= set(r)
+            assert {
+                "nivel",
+                "categoria",
+                "normativa",
+                "retencion",
+                "observaciones",
+                "termino",
+                "fuentes",
+            } <= set(r)
 
-    def test_ninguna_etiqueta_atribuye_privado_o_semiprivado_a_la_1581(self, resultados):
+    def test_ninguna_etiqueta_atribuye_privado_o_semiprivado_a_la_1581(
+        self, resultados
+    ):
         for nombre, r in resultados.items():
             texto = f"{r['categoria']} {r['normativa']}"
             if re.search(r"(?i)\b(semi)?privad", texto):
@@ -151,11 +206,16 @@ class TestEtiquetasLegales:
         for nombre, r in resultados.items():
             texto = f"{r['categoria']} {r['normativa']} {r['observaciones']}"
             if re.search(r"(?i)art(\.|ículo)?\s*6\b", texto):
-                assert r["nivel"] == "CRÍTICO" and "art. 5" in r["categoria"], (nombre, texto)
+                assert r["nivel"] == "CRÍTICO" and "art. 5" in r["categoria"], (
+                    nombre,
+                    texto,
+                )
 
     def test_sin_la_lopd_derogada(self, resultados):
         for r in resultados.values():
-            assert not re.search(r"\bLOPD\b(?!GDD)", f"{r['normativa']} {r['categoria']}")
+            assert not re.search(
+                r"\bLOPD\b(?!GDD)", f"{r['normativa']} {r['categoria']}"
+            )
 
     def test_sin_plazos_de_retencion_inventados(self, resultados):
         for r in resultados.values():
@@ -175,7 +235,9 @@ class TestEtiquetasLegales:
         for nombre in ("estado_civil", "EstadoCivil", "profesion", "oficio"):
             r = svc.analyze_sensitivity(nombre)
             assert r["nivel"] == "MEDIO", nombre
-            assert r["categoria"] == "Dato público (Decreto 1377 de 2013, art. 3, num. 2)"
+            assert (
+                r["categoria"] == "Dato público (Decreto 1377 de 2013, art. 3, num. 2)"
+            )
 
     def test_es_una_sugerencia_no_un_dictamen(self, resultados):
         for r in resultados.values():
@@ -196,7 +258,14 @@ class TestFuentes:
                 assert FUENTES_LEGALES[fuente][0] in DOCUMENTOS_LEGALES
 
     def test_las_categorias_legales_tienen_fuentes(self, resultados):
-        for nombre in ("religion", "email", "salario", "edad", "estado_civil", "tarjeta_credito"):
+        for nombre in (
+            "religion",
+            "email",
+            "salario",
+            "edad",
+            "estado_civil",
+            "tarjeta_credito",
+        ):
             assert resultados[nombre]["fuentes"], nombre
 
     def test_documentacion_con_huella_de_cada_documento(self):

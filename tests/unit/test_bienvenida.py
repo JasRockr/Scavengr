@@ -22,7 +22,12 @@ TITULO = "Para empezar"
 
 @pytest.fixture(autouse=True)
 def entorno(monkeypatch, tmp_path):
-    for var in ("NO_COLOR", "FORCE_COLOR", "SCAVENGR_FORCE_COLOR", "SCAVENGR_NO_WELCOME"):
+    for var in (
+        "NO_COLOR",
+        "FORCE_COLOR",
+        "SCAVENGR_FORCE_COLOR",
+        "SCAVENGR_NO_WELCOME",
+    ):
         monkeypatch.delenv(var, raising=False)
     for var in [k for k in __import__("os").environ if k.startswith("DB_")]:
         monkeypatch.delenv(var)

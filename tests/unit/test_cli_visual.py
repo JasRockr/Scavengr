@@ -67,7 +67,10 @@ class TestSinTerminal:
     def test_validate_igual_que_antes(self, capsys, dbml):
         codigo, out, err = _cli(capsys, "validate", "-i", str(dbml))
         assert codigo == 0
-        assert out == f"DBML válido: {dbml} (2 tablas, 1 relaciones)\n1 advertencia encontrada (1 tabla sin PK)\n"
+        assert (
+            out
+            == f"DBML válido: {dbml} (2 tablas, 1 relaciones)\n1 advertencia encontrada (1 tabla sin PK)\n"
+        )
         assert err == "Aviso: Tabla 'ventas.items_hist' no tiene primary key definida\n"
 
     def test_ayuda_con_argparse_sin_rich(self):
@@ -98,13 +101,20 @@ class TestTerminalInteractiva:
         assert ANSI.search(out), "en una terminal, con color"
         texto_out, texto_err = _plano(out), _plano(err)
         assert "DBML válido" in texto_out
-        assert re.search(r"Tablas\s+.*2", texto_out) and re.search(r"Relaciones\s+.*1", texto_out)
+        assert re.search(r"Tablas\s+.*2", texto_out) and re.search(
+            r"Relaciones\s+.*1", texto_out
+        )
         assert "Avisos" in texto_err and "no tiene primary key definida" in texto_err
         assert "Aviso: " not in texto_err  # en un panel, no como línea suelta
 
-    def test_error_de_sintaxis_muestra_el_fragmento(self, capsys, tmp_path, interactiva):
+    def test_error_de_sintaxis_muestra_el_fragmento(
+        self, capsys, tmp_path, interactiva
+    ):
         roto = tmp_path / "roto.dbml"
-        roto.write_text("Table ventas.pedidos {\n  id bigint [pk\n  estado varchar(20)\n}\n", encoding="utf-8")
+        roto.write_text(
+            "Table ventas.pedidos {\n  id bigint [pk\n  estado varchar(20)\n}\n",
+            encoding="utf-8",
+        )
         codigo, _, err = _cli(capsys, "validate", "-i", str(roto))
         texto = _plano(err)
         assert codigo == 1
@@ -114,22 +124,37 @@ class TestTerminalInteractiva:
         assert "^" in texto  # y la columna marcada
 
     def test_seguridad_en_panel(self, capsys, interactiva):
-        consola = cli.Console(color_out=True, color_err=True, rich_out=True, rich_err=True)
+        consola = cli.Console(
+            color_out=True, color_err=True, rich_out=True, rich_err=True
+        )
         consola.security(["El usuario puede escribir en la base."])
         texto = _plano(capsys.readouterr().err)
-        assert "AVISO DE SEGURIDAD" in texto and "El usuario puede escribir en la base." in texto
+        assert (
+            "AVISO DE SEGURIDAD" in texto
+            and "El usuario puede escribir en la base." in texto
+        )
         assert "+=====" not in texto  # el recuadro ASCII es para la salida sin terminal
 
     def test_resumen_en_tabla(self, capsys):
-        consola = cli.Console(color_out=True, color_err=True, rich_out=True, rich_err=True)
-        consola.summary("DBML generado: x.dbml (7 tablas)", "DBML generado: x.dbml", [("Tablas", "7"), ("Columnas", "33")])
+        consola = cli.Console(
+            color_out=True, color_err=True, rich_out=True, rich_err=True
+        )
+        consola.summary(
+            "DBML generado: x.dbml (7 tablas)",
+            "DBML generado: x.dbml",
+            [("Tablas", "7"), ("Columnas", "33")],
+        )
         texto = _plano(capsys.readouterr().out)
         assert "DBML generado: x.dbml" in texto and re.search(r"Columnas\s+.*33", texto)
         assert "(7 tablas)" not in texto
 
     def test_resumen_sin_terminal_es_la_linea_de_siempre(self, capsys):
         consola = cli.Console()
-        consola.summary("DBML generado: x.dbml (7 tablas)", "DBML generado: x.dbml", [("Tablas", "7")])
+        consola.summary(
+            "DBML generado: x.dbml (7 tablas)",
+            "DBML generado: x.dbml",
+            [("Tablas", "7")],
+        )
         assert capsys.readouterr().out == "DBML generado: x.dbml (7 tablas)\n"
 
     def test_progreso_solo_en_terminal(self, capsys):
@@ -146,7 +171,9 @@ class TestTerminalInteractiva:
 
     def test_consola_cp1252_usa_marcos_ascii(self, monkeypatch):
         crudo = io.BytesIO()
-        flujo = io.TextIOWrapper(crudo, encoding="cp1252", errors="strict", write_through=True)
+        flujo = io.TextIOWrapper(
+            crudo, encoding="cp1252", errors="strict", write_through=True
+        )
         monkeypatch.setattr("sys.stderr", flujo)
         consola = cli.Console(color_err=True, rich_err=True)
         consola.warnings(["Configuración con tildes: ñ y á."])
@@ -161,7 +188,9 @@ def test_extract_informa_cada_paso(tmp_path):
     from scavengr.application import ExtractMetadata
 
     scanner = mock.MagicMock()
-    scanner.get_columns.return_value = [("public", "t", "id", "int", None, None, "NO", None)]
+    scanner.get_columns.return_value = [
+        ("public", "t", "id", "int", None, None, "NO", None)
+    ]
     scanner.get_primary_keys.return_value = []
     scanner.get_foreign_keys.return_value = []
     scanner.get_indexes.return_value = []
@@ -169,11 +198,20 @@ def test_extract_informa_cada_paso(tmp_path):
     scanner.get_security_warnings.return_value = []
     scanner.get_unextracted_objects.return_value = []
     pasos = []
-    config = {"type": "postgresql", "host": "h", "name": "scv", "user": "u", "password": "p"}
-    with mock.patch("scavengr.application.extract.create_connector"), mock.patch(
-        "scavengr.application.extract.create_scanner", return_value=scanner
+    config = {
+        "type": "postgresql",
+        "host": "h",
+        "name": "scv",
+        "user": "u",
+        "password": "p",
+    }
+    with (
+        mock.patch("scavengr.application.extract.create_connector"),
+        mock.patch("scavengr.application.extract.create_scanner", return_value=scanner),
     ):
-        result = ExtractMetadata(config, progress=pasos.append).execute(str(tmp_path / "e.dbml"))
+        result = ExtractMetadata(config, progress=pasos.append).execute(
+            str(tmp_path / "e.dbml")
+        )
     assert result.success
     assert pasos[0].startswith("Conectando") and "Leyendo columnas…" in pasos
     assert pasos[-1] == "Escribiendo el DBML…"
@@ -183,6 +221,9 @@ def test_diccionario_cuenta_la_sensibilidad(tmp_path):
     from scavengr.application import GenerateDictionary
 
     path = tmp_path / "s.dbml"
-    path.write_text("Table s.t {\n  id int [pk]\n  email varchar(100)\n  religion varchar(20)\n}\n", encoding="utf-8")
+    path.write_text(
+        "Table s.t {\n  id int [pk]\n  email varchar(100)\n  religion varchar(20)\n}\n",
+        encoding="utf-8",
+    )
     result = GenerateDictionary().execute(str(path), str(tmp_path / "d.json"), "json")
     assert result.sensitivity_counts == {"CRÍTICO": 1, "ALTO": 1, "MEDIO": 0, "BAJO": 1}

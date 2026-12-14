@@ -8,13 +8,23 @@ FKS = {
     "postgres": {
         ("ventas.pedidos", ("cliente_id",), "public.clientes", ("id",)),
         ("ventas.items", ("pedido_id",), "ventas.pedidos", ("id",)),
-        ("ventas.items_hist", ("pedido_id", "linea"), "ventas.items", ("pedido_id", "linea")),
+        (
+            "ventas.items_hist",
+            ("pedido_id", "linea"),
+            "ventas.items",
+            ("pedido_id", "linea"),
+        ),
         ("rrhh.empleados", ("cliente_codigo",), "rrhh.clientes", ("codigo",)),
     },
     "mssql": {
         ("ventas.pedidos", ("cliente_id",), "dbo.clientes", ("id",)),
         ("ventas.items", ("pedido_id",), "ventas.pedidos", ("id",)),
-        ("ventas.items_hist", ("pedido_id", "linea"), "ventas.items", ("pedido_id", "linea")),
+        (
+            "ventas.items_hist",
+            ("pedido_id", "linea"),
+            "ventas.items",
+            ("pedido_id", "linea"),
+        ),
         ("rrhh.empleados", ("cliente_codigo",), "rrhh.clientes", ("codigo",)),
     },
     "mariadb": {

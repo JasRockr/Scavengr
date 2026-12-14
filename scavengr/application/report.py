@@ -151,9 +151,7 @@ class GenerateReport:
 
             logger.info(f"Informe generado: {output_path}")
             logger.info(f"Tablas analizadas: {resumen.get('total_tablas', 0)}")
-            logger.info(
-                f"Columnas analizadas: {resumen.get('total_columnas', 0)}"
-            )
+            logger.info(f"Columnas analizadas: {resumen.get('total_columnas', 0)}")
             logger.info(f"Score de calidad: {calidad.get('score_general', 0)}%")
 
             return ReportResult(

@@ -14,7 +14,6 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from scavengr.core.entities import Column, Relationship, Table
 
-
 # Un identificador DBML: palabra o texto entre comillas dobles
 _IDENT = r'(?:"[^"]+"|[\w]+)'
 # Extremo de una Ref: schema.tabla.columna, tabla.columna o schema.tabla.(a, b)
@@ -67,7 +66,10 @@ def _split_endpoint(endpoint: str) -> Tuple[str, List[str]]:
         columns = [_unquote(c) for c in cols_part[:-1].split(",") if c.strip()]
     else:
         parts = re.findall(_IDENT, endpoint)
-        table_part, columns = ".".join(parts[:-1]), [_unquote(parts[-1])] if parts else []
+        table_part, columns = (
+            ".".join(parts[:-1]),
+            [_unquote(parts[-1])] if parts else [],
+        )
     table = ".".join(_unquote(part) for part in re.findall(_IDENT, table_part))
     return table, columns
 
@@ -170,7 +172,9 @@ def _iter_tables(content: str) -> List[Tuple[str, str, str]]:
         close_pos = _closing(masked, open_pos, "{", "}")
         if close_pos == -1:
             continue
-        name = ".".join(_unquote(part) for part in re.findall(_IDENT, name_match.group(1)))
+        name = ".".join(
+            _unquote(part) for part in re.findall(_IDENT, name_match.group(1))
+        )
         tables.append(
             (name, content[open_pos + 1 : close_pos], masked[open_pos + 1 : close_pos])
         )
@@ -276,7 +280,7 @@ def _split_index_line(line: str) -> Optional[Tuple[List[Tuple[str, bool]], str]]
             else:
                 current += char
             continue
-        if char in "`\"":
+        if char in '`"':
             quote = char
             is_expression = is_expression or char == "`"
         elif char in ",)":
@@ -405,7 +409,9 @@ class DBMLParser:
             depth += opens - closes
         return column_lines, index_lines
 
-    def _parse_columns(self, lines: List[Tuple[str, str]], table_name: str) -> List[Column]:
+    def _parse_columns(
+        self, lines: List[Tuple[str, str]], table_name: str
+    ) -> List[Column]:
         """
         Lee las columnas de la tabla, con nombres y tipos entre comillas (C4).
 
@@ -441,11 +447,19 @@ class DBMLParser:
                     is_pk="pk" in settings or "primary key" in settings,
                     is_nullable="not null" not in settings,
                     default=next(
-                        (v for v in (_setting_value(a, "default") for a in attributes) if v is not None),
+                        (
+                            v
+                            for v in (_setting_value(a, "default") for a in attributes)
+                            if v is not None
+                        ),
                         None,
                     ),
                     note=next(
-                        (v for v in (_setting_value(a, "note") for a in attributes) if v is not None),
+                        (
+                            v
+                            for v in (_setting_value(a, "note") for a in attributes)
+                            if v is not None
+                        ),
                         None,
                     ),
                     ref_table=ref_table,
@@ -580,10 +594,15 @@ class DBMLParser:
                 continue
             name = match.group("name")
             found.setdefault(match.group("kind"), []).append(
-                ".".join(_unquote(p) for p in re.findall(_IDENT, name)) if name else "sin nombre"
+                ".".join(_unquote(p) for p in re.findall(_IDENT, name))
+                if name
+                else "sin nombre"
             )
         if found:
-            parts = [f"{len(names)} {kind} ({', '.join(names)})" for kind, names in found.items()]
+            parts = [
+                f"{len(names)} {kind} ({', '.join(names)})"
+                for kind, names in found.items()
+            ]
             self.warnings.append(
                 f"El DBML tiene bloques que Scavengr no lee: {', '.join(parts)}."
             )
@@ -591,7 +610,10 @@ class DBMLParser:
     def _add_relationship(self, rel: Relationship) -> None:
         """Agrega la relación si no hay otra con el mismo origen (tabla y columnas)."""
         for existing in self.relationships:
-            if existing.from_table == rel.from_table and existing.columns == rel.columns:
+            if (
+                existing.from_table == rel.from_table
+                and existing.columns == rel.columns
+            ):
                 return
         self.relationships.append(rel)
 

@@ -10,7 +10,14 @@ from scavengr.application.extract import ExtractionResult
 from scavengr.infrastructure.database.base_scanner import MetadataScanner
 from scavengr.infrastructure.database.scanners import MSSQLScanner
 
-CONFIG = {"type": "postgresql", "host": "h", "port": 5432, "name": "scv", "user": "u", "password": "p"}
+CONFIG = {
+    "type": "postgresql",
+    "host": "h",
+    "port": 5432,
+    "name": "scv",
+    "user": "u",
+    "password": "p",
+}
 
 # Dos `clientes` en esquemas distintos: la PK de una no debe marcar la otra
 COLUMNAS = [
@@ -25,7 +32,12 @@ class _Escaner(MetadataScanner):
 
     def __init__(self, columnas=(), pks=(), fks=(), indices=()):
         super().__init__(mock.MagicMock())
-        self.filas = {"columnas": list(columnas), "pks": list(pks), "fks": list(fks), "indices": list(indices)}
+        self.filas = {
+            "columnas": list(columnas),
+            "pks": list(pks),
+            "fks": list(fks),
+            "indices": list(indices),
+        }
 
     def get_columns(self):
         return self.filas["columnas"]
@@ -52,13 +64,16 @@ def _scanner(columnas=COLUMNAS, pks=(), avisos=()):
 
 
 def _ejecutar(scanner, tmp_path):
-    with mock.patch("scavengr.application.extract.create_connector"), mock.patch(
-        "scavengr.application.extract.create_scanner", return_value=scanner
+    with (
+        mock.patch("scavengr.application.extract.create_connector"),
+        mock.patch("scavengr.application.extract.create_scanner", return_value=scanner),
     ):
         use_case = ExtractMetadata(CONFIG)
         result = use_case.execute(str(tmp_path / "e.dbml"))
         use_case._connect()
-        schema = use_case._normalize_to_domain_entities(use_case._extract_raw_metadata())
+        schema = use_case._normalize_to_domain_entities(
+            use_case._extract_raw_metadata()
+        )
     return result, schema
 
 
@@ -66,7 +81,9 @@ class TestPkPorEsquema:
     """[C3] La PK se asocia por (schema, table), nunca por el nombre de la tabla."""
 
     def test_pk_de_rrhh_no_marca_public(self, tmp_path):
-        result, schema = _ejecutar(_scanner(pks=[("rrhh", "clientes", "codigo", 1)]), tmp_path)
+        result, schema = _ejecutar(
+            _scanner(pks=[("rrhh", "clientes", "codigo", 1)]), tmp_path
+        )
 
         pks = {(t.schema, c.name) for t in schema.tables for c in t.columns if c.is_pk}
         assert pks == {("rrhh", "codigo")}
@@ -89,7 +106,9 @@ class TestAvisos:
 
     def test_avisos_del_escaner_llegan_al_resultado(self, tmp_path):
         aviso = "No se ven los valores por defecto de 1 columna (dbo.t.c): falta el permiso VIEW DEFINITION."
-        result, _ = _ejecutar(_scanner(pks=[("public", "clientes", "id", 1)], avisos=[aviso]), tmp_path)
+        result, _ = _ejecutar(
+            _scanner(pks=[("public", "clientes", "id", 1)], avisos=[aviso]), tmp_path
+        )
 
         assert aviso in result.warnings
 
@@ -119,13 +138,17 @@ class TestAvisoMssql:
         return connector
 
     def test_default_oculto(self):
-        connector = self._connector([("dbo", "clientes", "saldo"), ("ventas", "pedidos", "estado")])
+        connector = self._connector(
+            [("dbo", "clientes", "saldo"), ("ventas", "pedidos", "estado")]
+        )
 
         avisos = MSSQLScanner(connector).get_visibility_warnings()
 
         assert len(avisos) == 1
         assert "VIEW DEFINITION" in avisos[0]
-        assert "dbo.clientes.saldo" in avisos[0] and "ventas.pedidos.estado" in avisos[0]
+        assert (
+            "dbo.clientes.saldo" in avisos[0] and "ventas.pedidos.estado" in avisos[0]
+        )
 
     def test_sin_default_oculto(self):
         assert MSSQLScanner(self._connector()).get_visibility_warnings() == []
@@ -148,14 +171,22 @@ class TestAvisoMssql:
 class TestCli:
     def test_extract_muestra_cada_aviso_una_vez(self, capsys, monkeypatch):
         aviso = "Ninguna de las 2 tablas tiene llave primaria visible."
-        resultado = ExtractionResult(success=True, output_path="e.dbml", tables_count=2, warnings=[aviso])
+        resultado = ExtractionResult(
+            success=True, output_path="e.dbml", tables_count=2, warnings=[aviso]
+        )
         monkeypatch.setattr(
             "scavengr.config.env_config.EnvConfigManager.validate_config",
             lambda self: {"valid": True, "issues": [], "warnings": []},
         )
-        monkeypatch.setattr("scavengr.config.env_config.EnvConfigManager.get_db_config", lambda self: dict(CONFIG))
+        monkeypatch.setattr(
+            "scavengr.config.env_config.EnvConfigManager.get_db_config",
+            lambda self: dict(CONFIG),
+        )
         # Sin depender del .env de quien corre las pruebas
-        monkeypatch.setattr("scavengr.config.env_config.EnvConfigManager.retired_warnings", lambda self: [])
+        monkeypatch.setattr(
+            "scavengr.config.env_config.EnvConfigManager.retired_warnings",
+            lambda self: [],
+        )
         with mock.patch("scavengr.application.ExtractMetadata") as uso:
             uso.return_value.execute.return_value = resultado
             codigo = cli.main(["extract", "-o", "e.dbml"])
@@ -174,9 +205,15 @@ class TestCliSeguridad:
             "scavengr.config.env_config.EnvConfigManager.validate_config",
             lambda self: {"valid": True, "issues": [], "warnings": []},
         )
-        monkeypatch.setattr("scavengr.config.env_config.EnvConfigManager.get_db_config", lambda self: dict(CONFIG))
+        monkeypatch.setattr(
+            "scavengr.config.env_config.EnvConfigManager.get_db_config",
+            lambda self: dict(CONFIG),
+        )
         # Sin depender del .env de quien corre las pruebas
-        monkeypatch.setattr("scavengr.config.env_config.EnvConfigManager.retired_warnings", lambda self: [])
+        monkeypatch.setattr(
+            "scavengr.config.env_config.EnvConfigManager.retired_warnings",
+            lambda self: [],
+        )
         with mock.patch("scavengr.application.ExtractMetadata") as uso:
             uso.return_value.execute.return_value = resultado
             codigo = cli.main(["extract", "-o", "e.dbml"])
@@ -184,8 +221,12 @@ class TestCliSeguridad:
 
     def test_recuadro_al_final(self, capsys, monkeypatch):
         aviso = "El usuario de la conexión puede escribir en la base (INSERT)."
-        resultado = ExtractionResult(success=True, output_path="e.dbml", security_warnings=[aviso],
-                                     read_only_session=False)
+        resultado = ExtractionResult(
+            success=True,
+            output_path="e.dbml",
+            security_warnings=[aviso],
+            read_only_session=False,
+        )
 
         codigo, salida = self._ejecutar(capsys, monkeypatch, resultado)
         lineas = salida.err.strip().splitlines()
@@ -194,15 +235,21 @@ class TestCliSeguridad:
         assert lineas[0].startswith("+====") and lineas[-1].startswith("+====")
         assert "AVISO DE SEGURIDAD" in lineas[1]
         assert aviso in salida.err
-        assert len({len(linea) for linea in lineas}) == 1, "todas las líneas del recuadro miden lo mismo"
+        assert len({len(linea) for linea in lineas}) == 1, (
+            "todas las líneas del recuadro miden lo mismo"
+        )
         assert "Sesión de solo lectura" not in salida.out
 
     def test_sesion_de_solo_lectura_se_confirma(self, capsys, monkeypatch):
-        resultado = ExtractionResult(success=True, output_path="e.dbml", read_only_session=True)
+        resultado = ExtractionResult(
+            success=True, output_path="e.dbml", read_only_session=True
+        )
 
         _, salida = self._ejecutar(capsys, monkeypatch, resultado)
 
-        assert "Sesión de solo lectura: Scavengr no puede modificar la base." in salida.out
+        assert (
+            "Sesión de solo lectura: Scavengr no puede modificar la base." in salida.out
+        )
         assert "AVISO DE SEGURIDAD" not in salida.err
 
 
@@ -218,12 +265,20 @@ class TestSchemaInfo:
         )
 
     def test_dos_tablas_con_el_mismo_nombre(self, scanner):
-        info = {f"{t['schema']}.{t['table']}": t for t in scanner.get_schema_info()["tables"]}
+        info = {
+            f"{t['schema']}.{t['table']}": t
+            for t in scanner.get_schema_info()["tables"]
+        }
 
         assert set(info) == {"public.clientes", "rrhh.clientes"}
         assert info["public.clientes"]["primary_key"] == ["id"]
         assert info["rrhh.clientes"]["primary_key"] == ["codigo"]
         assert info["rrhh.clientes"]["foreign_keys"] == [
-            {"name": "fk_x", "columns": ["id"], "references_table": "public.clientes", "references_columns": ["id"]}
+            {
+                "name": "fk_x",
+                "columns": ["id"],
+                "references_table": "public.clientes",
+                "references_columns": ["id"],
+            }
         ]
         assert info["public.clientes"]["foreign_keys"] == []

@@ -39,7 +39,9 @@ def dbml(tmp_path):
 class TestReportExtension:
     """[N6]"""
 
-    @pytest.mark.parametrize("nombre", ["informe.csv", "informe.xls", "informe.txt", "informe"])
+    @pytest.mark.parametrize(
+        "nombre", ["informe.csv", "informe.xls", "informe.txt", "informe"]
+    )
     def test_extension_no_soportada_falla_sin_escribir(self, dbml, tmp_path, nombre):
         salida = tmp_path / nombre
 
@@ -68,7 +70,9 @@ class TestReportExtension:
         assert result.success is True
         assert salida.read_bytes()[:4] == b"PK\x03\x04"
 
-    def test_xlsx_sin_openpyxl_falla_en_vez_de_escribir_json(self, dbml, tmp_path, monkeypatch):
+    def test_xlsx_sin_openpyxl_falla_en_vez_de_escribir_json(
+        self, dbml, tmp_path, monkeypatch
+    ):
         importar = builtins.__import__
 
         def sin_openpyxl(name, *args, **kwargs):
@@ -134,7 +138,9 @@ class TestDictionaryXls:
         assert ".xlsx" in err
         assert not salida.exists()
 
-    @pytest.mark.parametrize("nombre, formato", [("d.xlsx", "excel"), ("d.csv", "csv"), ("d.json", "json")])
+    @pytest.mark.parametrize(
+        "nombre, formato", [("d.xlsx", "excel"), ("d.csv", "csv"), ("d.json", "json")]
+    )
     def test_extensiones_validas(self, nombre, formato):
         assert validate_output_format(nombre) == formato
 
@@ -157,13 +163,20 @@ class TestOutputWriterSinEfectos:
             "import scavengr.infrastructure.exporters.output_writer as w\n"
             "assert w.EXCEL_SUPPORT is False\n"
         )
-        proceso = subprocess.run([sys.executable, "-c", codigo], cwd=tmp_path,
-                                 capture_output=True, text=True, check=False)
+        proceso = subprocess.run(
+            [sys.executable, "-c", codigo],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
         assert proceso.returncode == 0, proceso.stderr
         assert (proceso.stdout, proceso.stderr) == ("", "")
 
     @pytest.mark.parametrize("formato", ["csv", "json", "excel"])
-    def test_error_de_escritura_es_processing_error(self, tmp_path, monkeypatch, formato):
+    def test_error_de_escritura_es_processing_error(
+        self, tmp_path, monkeypatch, formato
+    ):
         from scavengr.infrastructure.exporters.output_writer import OutputWriter
         from scavengr.utils.exceptions import ProcessingError
 

@@ -32,7 +32,10 @@ Version: 0.1.0
 
 from typing import Any, List, Tuple
 
-from scavengr.infrastructure.database.base_scanner import MetadataScanner, group_index_rows
+from scavengr.infrastructure.database.base_scanner import (
+    MetadataScanner,
+    group_index_rows,
+)
 from scavengr.infrastructure.database.connector import (
     MSSQLConnector,
     MySQLConnector,
@@ -155,7 +158,9 @@ class MSSQLScanner(MetadataScanner):
         hidden = [f"{row[0]}.{row[1]}.{row[2]}" for row in self._execute_query(query)]
         if not hidden:
             return []
-        shown = ", ".join(hidden[:10]) + (f" y {len(hidden) - 10} más" if len(hidden) > 10 else "")
+        shown = ", ".join(hidden[:10]) + (
+            f" y {len(hidden) - 10} más" if len(hidden) > 10 else ""
+        )
         noun = "columna" if len(hidden) == 1 else "columnas"
         return [
             f"No se ven los valores por defecto de {len(hidden)} {noun} ({shown}): "
@@ -557,7 +562,16 @@ class MySQLScanner(MetadataScanner):
         rows = self._execute_query(query)
         return group_index_rows(
             [
-                (schema, table, name, index_type, not non_unique, position, column, expr)
+                (
+                    schema,
+                    table,
+                    name,
+                    index_type,
+                    not non_unique,
+                    position,
+                    column,
+                    expr,
+                )
                 for schema, table, name, index_type, non_unique, position, column, expr in rows
             ]
         )
@@ -763,7 +777,15 @@ class PostgreSQLScanner(MetadataScanner):
             n.nspname, t.relname, i.relname
         """
         return [
-            (schema, table, name, index_type, bool(is_unique), list(columns), list(is_expression))
+            (
+                schema,
+                table,
+                name,
+                index_type,
+                bool(is_unique),
+                list(columns),
+                list(is_expression),
+            )
             for schema, table, name, index_type, is_unique, columns, is_expression in (
                 self._execute_query(query)
             )

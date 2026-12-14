@@ -46,17 +46,34 @@ ANCHO = 64  # columnas de la terminal capturada: legible en la columna de la pá
 ANCHO_README = 80  # las del README y la documentación tienen más espacio
 
 # El contenedor del instalador: imagen y pipx fijos, para que la captura sea reproducible
-IMAGEN_INSTALADOR = "python@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e"
+IMAGEN_INSTALADOR = (
+    "python@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e"
+)
 PIPX_INSTALADOR = "1.21.3"
-ORDEN_INSTALADOR = ("sh install.sh --dry-run --engines postgres,mssql "
-                    "--from git+https://github.com/JasRockr/Scavengr")
+ORDEN_INSTALADOR = (
+    "sh install.sh --dry-run --engines postgres,mssql "
+    "--from git+https://github.com/JasRockr/Scavengr"
+)
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 # Credenciales públicas del laboratorio (las de tests/lab/docker-compose.yml)
-PG_LECTOR = {"DB_TYPE": "postgresql", "DB_HOST": "localhost", "DB_PORT": "5433",
-             "DB_NAME": "scv", "DB_USER": "lector", "DB_PASSWORD": "Lect0r!;x=1"}
-MSSQL_SA = {"DB_TYPE": "mssql", "DB_HOST": "localhost", "DB_PORT": "14333", "DB_NAME": "scv",
-            "DB_USER": "sa", "DB_PASSWORD": "Scavengr_Lab_2026!", "DB_TRUST_SERVER_CERTIFICATE": "yes"}
+PG_LECTOR = {
+    "DB_TYPE": "postgresql",
+    "DB_HOST": "localhost",
+    "DB_PORT": "5433",
+    "DB_NAME": "scv",
+    "DB_USER": "lector",
+    "DB_PASSWORD": "Lect0r!;x=1",
+}
+MSSQL_SA = {
+    "DB_TYPE": "mssql",
+    "DB_HOST": "localhost",
+    "DB_PORT": "14333",
+    "DB_NAME": "scv",
+    "DB_USER": "sa",
+    "DB_PASSWORD": "Scavengr_Lab_2026!",
+    "DB_TRUST_SERVER_CERTIFICATE": "yes",
+}
 
 # Filas del diccionario que muestra la página, en este orden
 FILAS = [
@@ -74,11 +91,14 @@ def _plantilla_svg() -> str:
     """La plantilla SVG de rich sin fuentes de terceros: solo las monoespaciadas del sistema."""
     from rich._export_format import CONSOLE_SVG_FORMAT
 
-    sin_fuentes = re.sub(r"@font-face \{\{.*?\}\}\s*", "", CONSOLE_SVG_FORMAT, flags=re.S)
+    sin_fuentes = re.sub(
+        r"@font-face \{\{.*?\}\}\s*", "", CONSOLE_SVG_FORMAT, flags=re.S
+    )
     # Sin la ventana de rich (puntos y título): la página ya dibuja la suya. Sí con el
     # fondo del terminal, para que se lea igual en el README (GitHub y PyPI en tema claro)
     sin_fuentes = sin_fuentes.replace(
-        "{chrome}", '<rect fill="#12161B" x="0" y="0" width="{width}" height="{height}" rx="8"/>'
+        "{chrome}",
+        '<rect fill="#12161B" x="0" y="0" width="{width}" height="{height}" rx="8"/>',
     )
     return sin_fuentes.replace(
         "font-family: Fira Code, monospace;",
@@ -94,10 +114,26 @@ def _tema() -> object:
     return TerminalTheme(
         (0x12, 0x16, 0x1B),
         (0xC9, 0xD1, 0xD9),
-        [(0x12, 0x16, 0x1B), (0xFF, 0x7B, 0x72), (0x7E, 0xE2, 0xA8), (0xF2, 0xA3, 0x3A),
-         (0x79, 0xC0, 0xFF), (0xD2, 0xA8, 0xFF), (0x56, 0xD4, 0xDD), (0xC9, 0xD1, 0xD9)],
-        [(0x6E, 0x76, 0x81), (0xFF, 0xA1, 0x98), (0x56, 0xD3, 0x64), (0xFF, 0xC1, 0x6B),
-         (0xA5, 0xD6, 0xFF), (0xE2, 0xC5, 0xFF), (0x76, 0xE3, 0xEA), (0xF0, 0xF6, 0xFC)],
+        [
+            (0x12, 0x16, 0x1B),
+            (0xFF, 0x7B, 0x72),
+            (0x7E, 0xE2, 0xA8),
+            (0xF2, 0xA3, 0x3A),
+            (0x79, 0xC0, 0xFF),
+            (0xD2, 0xA8, 0xFF),
+            (0x56, 0xD4, 0xDD),
+            (0xC9, 0xD1, 0xD9),
+        ],
+        [
+            (0x6E, 0x76, 0x81),
+            (0xFF, 0xA1, 0x98),
+            (0x56, 0xD3, 0x64),
+            (0xFF, 0xC1, 0x6B),
+            (0xA5, 0xD6, 0xFF),
+            (0xE2, 0xC5, 0xFF),
+            (0x76, 0xE3, 0xEA),
+            (0xF0, 0xF6, 0xFC),
+        ],
     )
 
 
@@ -109,18 +145,28 @@ class _Terminal(io.TextIOWrapper):
 
 
 @contextlib.contextmanager
-def _entorno(carpeta: Path, ancho: int = ANCHO, bienvenida: bool = False) -> Iterator[None]:
+def _entorno(
+    carpeta: Path, ancho: int = ANCHO, bienvenida: bool = False
+) -> Iterator[None]:
     """Entorno limpio: sin variables DB_* ni .env ajenos, y la carpeta de trabajo propia.
 
     Sin ``bienvenida``, la del primer uso no sale; con ella, sale (carpeta de
     configuración vacía).
     """
     antes, cwd = dict(os.environ), os.getcwd()
-    for clave in [k for k in os.environ if k.startswith("DB_") or k in ("NO_COLOR", "FORCE_COLOR")]:
+    for clave in [
+        k for k in os.environ if k.startswith("DB_") or k in ("NO_COLOR", "FORCE_COLOR")
+    ]:
         del os.environ[clave]
-    os.environ.update(HOME=str(carpeta), USERPROFILE=str(carpeta), COLUMNS=str(ancho),
-                      COLORTERM="truecolor", SCAVENGR_CACHE_DIR=str(carpeta / "cache"),
-                      SCAVENGR_NO_WELCOME="1", SCAVENGR_CONFIG_DIR=str(carpeta / "config"))
+    os.environ.update(
+        HOME=str(carpeta),
+        USERPROFILE=str(carpeta),
+        COLUMNS=str(ancho),
+        COLORTERM="truecolor",
+        SCAVENGR_CACHE_DIR=str(carpeta / "cache"),
+        SCAVENGR_NO_WELCOME="1",
+        SCAVENGR_CONFIG_DIR=str(carpeta / "config"),
+    )
     if bienvenida:
         del os.environ["SCAVENGR_NO_WELCOME"]
         os.environ["SCAVENGR_CONFIG_DIR"] = str(carpeta / "config-primer-uso")
@@ -133,7 +179,9 @@ def _entorno(carpeta: Path, ancho: int = ANCHO, bienvenida: bool = False) -> Ite
         os.environ.update(antes)
 
 
-def _ejecutar(argv: List[str], carpeta: Path, ancho: int = ANCHO, bienvenida: bool = False) -> str:
+def _ejecutar(
+    argv: List[str], carpeta: Path, ancho: int = ANCHO, bienvenida: bool = False
+) -> str:
     """Ejecuta la CLI como en una terminal interactiva y devuelve su salida con color.
 
     stdout y stderr van al mismo stream, así queda el orden real. El indicador de
@@ -159,16 +207,23 @@ def _ejecutar(argv: List[str], carpeta: Path, ancho: int = ANCHO, bienvenida: bo
     try:
         # Una terminal moderna (como Windows Terminal o la de Linux y macOS): así la
         # captura es la misma en cualquier sistema donde se genere
-        with _entorno(carpeta, ancho, bienvenida), mock.patch.object(cli, "__version__", release), \
-                mock.patch.object(cli, "_interactive", lambda stream: True), \
-                mock.patch.object(cli.Console, "status", sin_progreso), \
-                mock.patch("rich.console.detect_legacy_windows", return_value=False), \
-                mock.patch.object(RichConsole, "_detect_color_system", return_value=ColorSystem.TRUECOLOR):
+        with (
+            _entorno(carpeta, ancho, bienvenida),
+            mock.patch.object(cli, "__version__", release),
+            mock.patch.object(cli, "_interactive", lambda stream: True),
+            mock.patch.object(cli.Console, "status", sin_progreso),
+            mock.patch("rich.console.detect_legacy_windows", return_value=False),
+            mock.patch.object(
+                RichConsole, "_detect_color_system", return_value=ColorSystem.TRUECOLOR
+            ),
+        ):
             codigo = cli.main(argv)
     finally:
         sys.stdout, sys.stderr = salida, errores
     if codigo != 0:
-        raise SystemExit(f"scavengr {' '.join(argv)} terminó con código {codigo}:\n{crudo.getvalue().decode()}")
+        raise SystemExit(
+            f"scavengr {' '.join(argv)} terminó con código {codigo}:\n{crudo.getvalue().decode()}"
+        )
     return crudo.getvalue().decode("utf-8")
 
 
@@ -177,15 +232,22 @@ def _svg(comando: str, salida: str, titulo: str, ancho: int = ANCHO) -> Tuple[st
     from rich.console import Console
     from rich.text import Text
 
-    consola = Console(record=True, width=ancho, file=io.StringIO(), force_terminal=True,
-                      color_system="truecolor")
+    consola = Console(
+        record=True,
+        width=ancho,
+        file=io.StringIO(),
+        force_terminal=True,
+        color_system="truecolor",
+    )
     consola.print(Text.assemble(("$ ", "bold #F2A33A"), (comando, "bold")))
     consola.print(Text.from_ansi(salida.rstrip("\n")))
     svg = consola.export_svg(title=titulo, theme=_tema(), code_format=_plantilla_svg())
     # rich reserva 40 px arriba para su ventana; sin ella, se recorta ese espacio
     svg = re.sub(
         r'viewBox="0 0 ([\d.]+) ([\d.]+)"',
-        lambda m: f'viewBox="0 30 {float(m.group(1)):.0f} {float(m.group(2)) - 30:.0f}"',
+        lambda m: (
+            f'viewBox="0 30 {float(m.group(1)):.0f} {float(m.group(2)) - 30:.0f}"'
+        ),
         svg,
         count=1,
     )
@@ -193,12 +255,16 @@ def _svg(comando: str, salida: str, titulo: str, ancho: int = ANCHO) -> Tuple[st
     return svg, transcripcion
 
 
-def _img(ruta: str, svg: str, transcripcion: str, clase: str, diferir: bool = True) -> str:
+def _img(
+    ruta: str, svg: str, transcripcion: str, clase: str, diferir: bool = True
+) -> str:
     ancho, alto = re.search(r'viewBox="0 [\d.]+ ([\d.]+) ([\d.]+)"', svg).groups()
     alt = html.escape(f"Salida real de la terminal: {transcripcion}", quote=True)
     carga = "eager" if diferir is False else "lazy"
-    return (f'<img class="{clase}" src="{ruta}" width="{round(float(ancho))}" '
-            f'height="{round(float(alto))}" alt="{alt}" loading="{carga}" decoding="async">')
+    return (
+        f'<img class="{clase}" src="{ruta}" width="{round(float(ancho))}" '
+        f'height="{round(float(alto))}" alt="{alt}" loading="{carga}" decoding="async">'
+    )
 
 
 def _filas_diccionario(entradas: List[dict]) -> str:
@@ -208,7 +274,7 @@ def _filas_diccionario(entradas: List[dict]) -> str:
         entrada = por_columna[(tabla, columna)]
         nivel = entrada["SENSIBILIDAD"]
         lineas.append(
-            f'<tr><td>{html.escape(tabla)}</td><td>{html.escape(columna)}</td>'
+            f"<tr><td>{html.escape(tabla)}</td><td>{html.escape(columna)}</td>"
             f'<td class="tenue">{html.escape(entrada["TIPO_DE_DATO"])}</td>'
             f'<td><span class="nivel {CLASE_NIVEL[nivel]}">{html.escape(nivel)}</span></td></tr>'
         )
@@ -218,7 +284,9 @@ def _filas_diccionario(entradas: List[dict]) -> str:
 def _driver_odbc() -> str:
     import pyodbc
 
-    drivers = sorted(d for d in pyodbc.drivers() if d.startswith("ODBC Driver") and "SQL Server" in d)
+    drivers = sorted(
+        d for d in pyodbc.drivers() if d.startswith("ODBC Driver") and "SQL Server" in d
+    )
     if not drivers:
         raise SystemExit("No hay un driver ODBC de SQL Server instalado")
     return drivers[-1]
@@ -233,21 +301,35 @@ def _instalador() -> str:
         "useradd -m ana && cp /instalador/install.sh /home/ana/ && "
         # script da una terminal (pty): el instalador usa sus colores
         f"su ana -c 'cd ~ && stty cols {ANCHO_README} 2>/dev/null; "
-        f"script -qec \"{ORDEN_INSTALADOR}\" /dev/null'"
+        f'script -qec "{ORDEN_INSTALADOR}" /dev/null\''
     )
     r = subprocess.run(  # nosec B603 B607
-        ["docker", "run", "--rm", "-v", f"{REPO / 'install'}:/instalador:ro",
-         IMAGEN_INSTALADOR, "sh", "-c", guion],
-        capture_output=True, timeout=600,
+        [
+            "docker",
+            "run",
+            "--rm",
+            "-v",
+            f"{REPO / 'install'}:/instalador:ro",
+            IMAGEN_INSTALADOR,
+            "sh",
+            "-c",
+            guion,
+        ],
+        capture_output=True,
+        timeout=600,
     )
     salida = r.stdout.decode("utf-8").replace("\r\n", "\n")
     if r.returncode != 0:
-        raise SystemExit(f"El instalador terminó con código {r.returncode}:\n{salida}{r.stderr.decode()}")
+        raise SystemExit(
+            f"El instalador terminó con código {r.returncode}:\n{salida}{r.stderr.decode()}"
+        )
     return salida
 
 
 def _reemplazar(texto: str, nombre: str, contenido: str) -> str:
-    patron = re.compile(rf"(<!-- captura:{nombre} -->)(.*?)(<!-- /captura:{nombre} -->)", re.S)
+    patron = re.compile(
+        rf"(<!-- captura:{nombre} -->)(.*?)(<!-- /captura:{nombre} -->)", re.S
+    )
     if not patron.search(texto):
         raise SystemExit(f"index.html no tiene el bloque captura:{nombre}")
     return patron.sub(lambda m: f"{m.group(1)}\n{contenido}\n{m.group(3)}", texto)
@@ -255,24 +337,39 @@ def _reemplazar(texto: str, nombre: str, contenido: str) -> str:
 
 def main(argv: List[str] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--raiz", type=Path, default=REPO, help="Copia del repositorio donde escribir")
-    parser.add_argument("--instalador", action="store_true",
-                        help="También la captura del instalador (necesita Docker)")
+    parser.add_argument(
+        "--raiz", type=Path, default=REPO, help="Copia del repositorio donde escribir"
+    )
+    parser.add_argument(
+        "--instalador",
+        action="store_true",
+        help="También la captura del instalador (necesita Docker)",
+    )
     opciones = parser.parse_args(argv)
     raiz = opciones.raiz
 
     with tempfile.TemporaryDirectory() as tmp:
         carpeta = Path(tmp)
-        (carpeta / "pg.env").write_text("".join(f"{k}='{v}'\n" for k, v in PG_LECTOR.items()), encoding="utf-8")
+        (carpeta / "pg.env").write_text(
+            "".join(f"{k}='{v}'\n" for k, v in PG_LECTOR.items()), encoding="utf-8"
+        )
         mssql = {**MSSQL_SA, "DB_DRIVER": _driver_odbc()}
-        (carpeta / "sa.env").write_text("".join(f"{k}='{v}'\n" for k, v in mssql.items()), encoding="utf-8")
+        (carpeta / "sa.env").write_text(
+            "".join(f"{k}='{v}'\n" for k, v in mssql.items()), encoding="utf-8"
+        )
 
         comando = "scavengr extract --env-file pg.env -o esquema.dbml"
-        extract_svg, extract_txt = _svg(comando, _ejecutar(comando.split()[1:], carpeta), "scavengr extract")
+        extract_svg, extract_txt = _svg(
+            comando, _ejecutar(comando.split()[1:], carpeta), "scavengr extract"
+        )
         comando = "scavengr extract --env-file sa.env -o sqlserver.dbml"
-        seguridad_svg, seguridad_txt = _svg(comando, _ejecutar(comando.split()[1:], carpeta), "scavengr extract")
+        seguridad_svg, seguridad_txt = _svg(
+            comando, _ejecutar(comando.split()[1:], carpeta), "scavengr extract"
+        )
 
-        _ejecutar(["dictionary", "-i", "esquema.dbml", "-o", "diccionario.json"], carpeta)
+        _ejecutar(
+            ["dictionary", "-i", "esquema.dbml", "-o", "diccionario.json"], carpeta
+        )
 
         comando = "scavengr validate -i esquema.dbml"
         bienvenida_svg, _ = _svg(
@@ -281,21 +378,45 @@ def main(argv: List[str] = None) -> int:
             "scavengr: primer uso",
             ANCHO_README,
         )
-        entradas = json.loads((carpeta / "diccionario.json").read_text(encoding="utf-8"))
+        entradas = json.loads(
+            (carpeta / "diccionario.json").read_text(encoding="utf-8")
+        )
 
     capturas = raiz / "assets" / "capturas"
     capturas.mkdir(parents=True, exist_ok=True)
     (capturas / "extract.svg").write_text(extract_svg, encoding="utf-8", newline="\n")
-    (capturas / "seguridad.svg").write_text(seguridad_svg, encoding="utf-8", newline="\n")
-    (capturas / "bienvenida.svg").write_text(bienvenida_svg, encoding="utf-8", newline="\n")
+    (capturas / "seguridad.svg").write_text(
+        seguridad_svg, encoding="utf-8", newline="\n"
+    )
+    (capturas / "bienvenida.svg").write_text(
+        bienvenida_svg, encoding="utf-8", newline="\n"
+    )
     if opciones.instalador:
-        instalador_svg, _ = _svg(ORDEN_INSTALADOR, _instalador(), "instalador", ANCHO_README)
-        (capturas / "instalador.svg").write_text(instalador_svg, encoding="utf-8", newline="\n")
+        instalador_svg, _ = _svg(
+            ORDEN_INSTALADOR, _instalador(), "instalador", ANCHO_README
+        )
+        (capturas / "instalador.svg").write_text(
+            instalador_svg, encoding="utf-8", newline="\n"
+        )
 
     indice = raiz / "index.html"
     texto = indice.read_text(encoding="utf-8")
-    texto = _reemplazar(texto, "extract", _img("assets/capturas/extract.svg", extract_svg, extract_txt, "captura", diferir=False))
-    texto = _reemplazar(texto, "seguridad", _img("assets/capturas/seguridad.svg", seguridad_svg, seguridad_txt, "captura"))
+    texto = _reemplazar(
+        texto,
+        "extract",
+        _img(
+            "assets/capturas/extract.svg",
+            extract_svg,
+            extract_txt,
+            "captura",
+            diferir=False,
+        ),
+    )
+    texto = _reemplazar(
+        texto,
+        "seguridad",
+        _img("assets/capturas/seguridad.svg", seguridad_svg, seguridad_txt, "captura"),
+    )
     texto = _reemplazar(texto, "diccionario", _filas_diccionario(entradas))
     indice.write_text(texto, encoding="utf-8", newline="\n")
     print(f"Capturas escritas en {capturas} y {indice}")

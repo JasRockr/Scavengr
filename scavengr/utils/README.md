@@ -54,6 +54,7 @@ logger = setup_logging(force_color=True)
 
 # Con formato personalizado
 from scavengr.utils import DEFAULT_LOG_FORMAT
+
 logger = setup_logging(fmt="[%(levelname)s] %(message)s")
 logger.info("Formato simplificado")
 
@@ -67,7 +68,7 @@ logger = setup_logging(fmt=DEFAULT_LOG_FORMAT)
 
 ```python
 logger = setup_logging(force_color=True)  # Forzar colores
-logger = setup_logging(force_color=False) # Deshabilitar colores
+logger = setup_logging(force_color=False)  # Deshabilitar colores
 ```
 
 #### Por variable de entorno
@@ -159,7 +160,7 @@ logger.info("Logger principal de la aplicación")
 # Para crear un logger específico que herede automáticamente
 import logging
 
-logger = logging.getLogger(__name__)  # Ej: "scavengr.core.services" 
+logger = logging.getLogger(__name__)  # Ej: "scavengr.core.services"
 logger.debug("Logger específico que hereda configuración global")
 ```
 
@@ -172,11 +173,12 @@ En `scavengr/cli.py`:
 ```python
 from scavengr.utils import setup_logging
 
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--verbose', action='store_true')
+    parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
-    
+
     # Configurar logging (configura tanto el logger principal como el raíz)
     global logger
     if args.verbose:
@@ -185,7 +187,7 @@ def main():
         logger.debug(f"Argumentos parseados: {vars(args)}")
     else:
         logger = setup_logging(verbose=False)
-    
+
     # Usar el logger
     logger.info("Iniciando aplicación")
 ```
@@ -199,6 +201,7 @@ Después de configurar el logger en CLI, cualquier módulo puede usar logging si
 import logging
 
 logger = logging.getLogger(__name__)  # "scavengr.application.extract"
+
 
 def extract_metadata():
     logger.debug("[DEBUG] Iniciando extracción...")  # ✅ Se ve si verbose=True
@@ -274,7 +277,7 @@ logger.debug("No se veía")  # ❌ No heredaba la configuración DEBUG
 setup_logging(verbose=True)  # Afecta al logger raíz + "Scavengr"
 
 # En casos de uso:
-logger = logging.getLogger(__name__)  # "scavengr.application.extract"  
+logger = logging.getLogger(__name__)  # "scavengr.application.extract"
 logger.debug("Se ve perfectamente")  # ✅ Hereda DEBUG del logger raíz
 ```
 
@@ -313,6 +316,7 @@ logger.info("[INFO] Proceso completado exitosamente")
 ```python
 # No crear loggers personalizados innecesarios
 from scavengr.utils import setup_logging
+
 logger = setup_logging(name="MiLogger")  # ❌ Innecesario en la mayoría de casos
 
 # No configurar logging múltiples veces
@@ -329,11 +333,12 @@ from typing import Dict, Any
 
 logger = logging.getLogger(__name__)  # "scavengr.application.extract"
 
+
 class ExtractMetadata:
     def execute(self, output_path: str) -> ExtractResult:
         logger.debug(f"[DEBUG] Iniciando extracción hacia: {output_path}")
         logger.info("[INFO] Conectando a base de datos...")
-        
+
         try:
             # Lógica de extracción...
             logger.debug("[DEBUG] Metadatos extraídos exitosamente")

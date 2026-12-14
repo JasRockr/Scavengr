@@ -8,7 +8,11 @@ expresiones) en el orden del índice.
 from unittest import mock
 
 from scavengr.core.entities import Column, DatabaseSchema, Index, Table
-from scavengr.infrastructure.database.scanners import MSSQLScanner, MySQLScanner, PostgreSQLScanner
+from scavengr.infrastructure.database.scanners import (
+    MSSQLScanner,
+    MySQLScanner,
+    PostgreSQLScanner,
+)
 from scavengr.infrastructure.formatters import DBMLFormatter
 from scavengr.infrastructure.parsers import DBMLParser
 
@@ -22,8 +26,24 @@ def _connector(*respuestas):
 class TestEscaneres:
     def test_postgresql_expresion_y_columnas(self):
         filas = [
-            ("ventas", "pedidos", "idx_ped_lower", "btree", False, ["lower(estado::text)"], [True]),
-            ("public", "clientes", "idx_nombre", "btree", True, ["NombreCompleto", "email"], [False, False]),
+            (
+                "ventas",
+                "pedidos",
+                "idx_ped_lower",
+                "btree",
+                False,
+                ["lower(estado::text)"],
+                [True],
+            ),
+            (
+                "public",
+                "clientes",
+                "idx_nombre",
+                "btree",
+                True,
+                ["NombreCompleto", "email"],
+                [False, False],
+            ),
         ]
         scanner = PostgreSQLScanner(_connector(filas))
 
@@ -32,8 +52,24 @@ class TestEscaneres:
         query = scanner.connector.execute_query.call_args[0][0]
         assert "pg_get_indexdef" in query
         assert indices == [
-            ("ventas", "pedidos", "idx_ped_lower", "btree", False, ["lower(estado::text)"], [True]),
-            ("public", "clientes", "idx_nombre", "btree", True, ["NombreCompleto", "email"], [False, False]),
+            (
+                "ventas",
+                "pedidos",
+                "idx_ped_lower",
+                "btree",
+                False,
+                ["lower(estado::text)"],
+                [True],
+            ),
+            (
+                "public",
+                "clientes",
+                "idx_nombre",
+                "btree",
+                True,
+                ["NombreCompleto", "email"],
+                [False, False],
+            ),
         ]
 
     def test_mysql_columnas_en_orden_y_unique_real(self):
@@ -46,7 +82,15 @@ class TestEscaneres:
         indices = MySQLScanner(_connector(tiene_expression, filas)).get_indexes()
 
         assert indices == [
-            ("scv", "pedidos", "idx_cli_estado", "btree", False, ["cliente_id", "estado"], [False, False]),
+            (
+                "scv",
+                "pedidos",
+                "idx_cli_estado",
+                "btree",
+                False,
+                ["cliente_id", "estado"],
+                [False, False],
+            ),
             ("scv", "clientes", "email", "btree", True, ["email"], [False]),
         ]
 
@@ -62,7 +106,15 @@ class TestEscaneres:
 
     def test_mssql_sin_columnas_incluidas(self):
         filas = [
-            ("ventas", "pedidos", "idx_ped_estado", "NONCLUSTERED", False, 1, "cliente_id"),
+            (
+                "ventas",
+                "pedidos",
+                "idx_ped_estado",
+                "NONCLUSTERED",
+                False,
+                1,
+                "cliente_id",
+            ),
             ("ventas", "pedidos", "idx_ped_estado", "NONCLUSTERED", False, 2, "estado"),
         ]
         connector = _connector(filas)
@@ -71,7 +123,17 @@ class TestEscaneres:
 
         query = connector.execute_query.call_args[0][0]
         assert "is_included_column = 0" in query and "is_primary_key = 0" in query
-        assert indices == [("ventas", "pedidos", "idx_ped_estado", "nonclustered", False, ["cliente_id", "estado"], [False, False])]
+        assert indices == [
+            (
+                "ventas",
+                "pedidos",
+                "idx_ped_estado",
+                "nonclustered",
+                False,
+                ["cliente_id", "estado"],
+                [False, False],
+            )
+        ]
 
     def test_mysql_tipos_completos(self):
         connector = _connector([])
@@ -87,27 +149,63 @@ class TestEscaneres:
 
 class TestDbml:
     def _schema(self, indice):
-        tabla = Table(name="pedidos", schema="ventas", columns=[Column(name="estado", type="varchar(20)"), Column(name="id", type="int", is_pk=True)])
-        return DatabaseSchema(name="scv", tables=[tabla], relationships=[], indexes=[indice], metadata={})
+        tabla = Table(
+            name="pedidos",
+            schema="ventas",
+            columns=[
+                Column(name="estado", type="varchar(20)"),
+                Column(name="id", type="int", is_pk=True),
+            ],
+        )
+        return DatabaseSchema(
+            name="scv", tables=[tabla], relationships=[], indexes=[indice], metadata={}
+        )
 
     def test_expresion_entre_comillas_invertidas(self):
-        indice = Index(table="pedidos", schema="ventas", columns=["lower(estado::text)", "id"], name="idx", expressions=[True, False])
+        indice = Index(
+            table="pedidos",
+            schema="ventas",
+            columns=["lower(estado::text)", "id"],
+            name="idx",
+            expressions=[True, False],
+        )
         dbml = DBMLFormatter(schema=self._schema(indice), metadata={}).format()
         assert "(`lower(estado::text)`, id) [name: 'idx']" in dbml
 
     def test_comillas_invertidas_de_mysql_y_columnas_escapadas(self):
         """DBML no admite escapar ` dentro de una expresión: se quitan las de MySQL."""
-        indice = Index(table="pedidos", schema="ventas", columns=["lower(`estado`)", "NombreCompleto"], expressions=[True, False])
+        indice = Index(
+            table="pedidos",
+            schema="ventas",
+            columns=["lower(`estado`)", "NombreCompleto"],
+            expressions=[True, False],
+        )
         dbml = DBMLFormatter(schema=self._schema(indice), metadata={}).format()
         assert '(`lower(estado)`, "NombreCompleto")' in dbml
 
     def test_tipo_solo_si_dbml_lo_admite(self):
-        btree = Index(table="pedidos", schema="ventas", columns=["id"], name="a", index_type="btree")
-        nonclustered = Index(table="pedidos", schema="ventas", columns=["id"], name="b", index_type="nonclustered")
-        assert "(id) [type: btree, name: 'a']" in DBMLFormatter(schema=self._schema(btree), metadata={}).format()
-        assert "(id) [name: 'b', note: 'tipo en la base: nonclustered']" in DBMLFormatter(
-            schema=self._schema(nonclustered), metadata={}
-        ).format()
+        btree = Index(
+            table="pedidos",
+            schema="ventas",
+            columns=["id"],
+            name="a",
+            index_type="btree",
+        )
+        nonclustered = Index(
+            table="pedidos",
+            schema="ventas",
+            columns=["id"],
+            name="b",
+            index_type="nonclustered",
+        )
+        assert (
+            "(id) [type: btree, name: 'a']"
+            in DBMLFormatter(schema=self._schema(btree), metadata={}).format()
+        )
+        assert (
+            "(id) [name: 'b', note: 'tipo en la base: nonclustered']"
+            in DBMLFormatter(schema=self._schema(nonclustered), metadata={}).format()
+        )
 
     def test_parser_lee_la_expresion_con_comas(self, tmp_path):
         path = tmp_path / "e.dbml"
@@ -123,14 +221,27 @@ class TestDbml:
         assert indice.name == "mix"
 
     def test_ida_y_vuelta(self, tmp_path):
-        indice = Index(table="pedidos", schema="ventas", columns=["lower(estado::text)"], name="idx_ped_lower", expressions=[True])
+        indice = Index(
+            table="pedidos",
+            schema="ventas",
+            columns=["lower(estado::text)"],
+            name="idx_ped_lower",
+            expressions=[True],
+        )
         path = tmp_path / "e.dbml"
-        path.write_text(DBMLFormatter(schema=self._schema(indice), metadata={}).format(), encoding="utf-8")
+        path.write_text(
+            DBMLFormatter(schema=self._schema(indice), metadata={}).format(),
+            encoding="utf-8",
+        )
 
         (tabla,) = DBMLParser(str(path)).parse()["tables"]
         (leido,) = tabla.indexes
 
-        assert (leido.columns, leido.expressions, leido.name) == (["lower(estado::text)"], [True], "idx_ped_lower")
+        assert (leido.columns, leido.expressions, leido.name) == (
+            ["lower(estado::text)"],
+            [True],
+            "idx_ped_lower",
+        )
 
 
 def test_parser_acepta_comentario_y_columna_suelta(tmp_path):
@@ -140,7 +251,10 @@ def test_parser_acepta_comentario_y_columna_suelta(tmp_path):
         encoding="utf-8",
     )
     (tabla,) = DBMLParser(str(path)).parse()["tables"]
-    assert [(i.name, i.columns, i.unique) for i in tabla.indexes] == [("u", ["a"], True), ("suelta", ["a"], False)]
+    assert [(i.name, i.columns, i.unique) for i in tabla.indexes] == [
+        ("u", ["a"], True),
+        ("suelta", ["a"], False),
+    ]
 
 
 def test_validate_rechaza_los_indices_sin_columnas():

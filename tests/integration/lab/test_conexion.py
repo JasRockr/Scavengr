@@ -62,8 +62,22 @@ def test_extract_cli_respeta_db_port(lab_env_file, tmp_path, engine):
     entorno = {k: v for k, v in os.environ.items() if not k.startswith("DB_")}
     entorno["PYTHONUTF8"] = "1"
     proceso = subprocess.run(
-        [sys.executable, "-m", "scavengr", "extract", "--env-file", str(env_file), "-o", str(salida)],
-        cwd=tmp_path, env=entorno, capture_output=True, text=True, encoding="utf-8", timeout=120,
+        [
+            sys.executable,
+            "-m",
+            "scavengr",
+            "extract",
+            "--env-file",
+            str(env_file),
+            "-o",
+            str(salida),
+        ],
+        cwd=tmp_path,
+        env=entorno,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=120,
         check=False,
     )
     assert proceso.returncode == 0, proceso.stdout + proceso.stderr
@@ -84,10 +98,29 @@ def test_extract_cli_env_file_exclusivo(lab_env_file, tmp_path, engine):
     (tmp_path / ".scavengr.env").write_text(malo, encoding="utf-8")
     salida = tmp_path / f"{engine}.dbml"
     entorno = {k: v for k, v in os.environ.items() if not k.startswith("DB_")}
-    entorno.update(PYTHONUTF8="1", HOME=str(tmp_path), USERPROFILE=str(tmp_path), DB_HOST="no-existe.invalid")
+    entorno.update(
+        PYTHONUTF8="1",
+        HOME=str(tmp_path),
+        USERPROFILE=str(tmp_path),
+        DB_HOST="no-existe.invalid",
+    )
     proceso = subprocess.run(
-        [sys.executable, "-m", "scavengr", "extract", "--env-file", str(env_file), "-o", str(salida)],
-        cwd=tmp_path, env=entorno, capture_output=True, text=True, encoding="utf-8", timeout=120,
+        [
+            sys.executable,
+            "-m",
+            "scavengr",
+            "extract",
+            "--env-file",
+            str(env_file),
+            "-o",
+            str(salida),
+        ],
+        cwd=tmp_path,
+        env=entorno,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=120,
         check=False,
     )
     assert proceso.returncode == 0, proceso.stdout + proceso.stderr

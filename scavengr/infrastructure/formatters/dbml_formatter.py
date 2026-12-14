@@ -299,7 +299,7 @@ class DBMLFormatter:
         dbml_content.append(f"    * Relaciones: {relationships_count}")
         dbml_content.append(f"    * Índices: {indexes_count}")
         dbml_content.append(
-            f'    * Escaneado por Scavengr - {datetime.now().strftime("%Y-%m-%d")}'
+            f"    * Escaneado por Scavengr - {datetime.now().strftime('%Y-%m-%d')}"
         )
         dbml_content.append("  '''")
         dbml_content.append("}")
@@ -360,9 +360,16 @@ class DBMLFormatter:
                     f"{label} de {rel.from_table} ({columns}) apunta a sus propias "
                     "columnas. La base la acepta pero DBML no: va comentada al final del DBML."
                 )
-            elif rel.from_table not in self._table_names or rel.to_table not in self._table_names:
+            elif (
+                rel.from_table not in self._table_names
+                or rel.to_table not in self._table_names
+            ):
                 missing.append(rel)
-                absent = rel.to_table if rel.to_table not in self._table_names else rel.from_table
+                absent = (
+                    rel.to_table
+                    if rel.to_table not in self._table_names
+                    else rel.from_table
+                )
                 self.gaps.append(
                     f"{label} de {rel.from_table} ({columns}) apunta a {rel.to_table}, "
                     f"pero {absent} no está en la extracción (sin permiso para verla o "
@@ -373,7 +380,7 @@ class DBMLFormatter:
         if to_itself:
             lines.append(
                 "// FK de una columna hacia sí misma: la base las acepta, DBML no "
-                "(\"Two endpoints are the same\")"
+                '("Two endpoints are the same")'
             )
             lines.extend(
                 f"// {self._format_relationship(rel, getattr(rel, 'constraint_name', None))}"
@@ -395,7 +402,9 @@ class DBMLFormatter:
     def _commented_orphans(self) -> List[str]:
         """PK e índices de tablas (o columnas) que no están en este DBML (N20)."""
         lines: List[str] = []
-        orphan_pks: Dict[str, List[str]] = self.metadata.get("orphan_primary_keys") or {}
+        orphan_pks: Dict[str, List[str]] = (
+            self.metadata.get("orphan_primary_keys") or {}
+        )
         for table_name, columns in orphan_pks.items():
             lines.append(f"// PK de {table_name}: ({', '.join(columns)})")
             self.gaps.append(
@@ -410,7 +419,9 @@ class DBMLFormatter:
                     "pero la tabla no tiene columnas visibles: va comentado al final del DBML."
                 )
         if lines:
-            lines.insert(0, "// PK e índices de tablas o columnas que no están en este DBML:")
+            lines.insert(
+                0, "// PK e índices de tablas o columnas que no están en este DBML:"
+            )
             lines.append("")
         return lines
 
@@ -599,8 +610,12 @@ class DBMLFormatter:
             source = f"{from_table}.{_escape_identifier(columns[0])}"
             target = f"{to_table}.{_escape_identifier(ref_columns[0])}"
         else:
-            source = f"{from_table}.({', '.join(_escape_identifier(c) for c in columns)})"
-            target = f"{to_table}.({', '.join(_escape_identifier(c) for c in ref_columns)})"
+            source = (
+                f"{from_table}.({', '.join(_escape_identifier(c) for c in columns)})"
+            )
+            target = (
+                f"{to_table}.({', '.join(_escape_identifier(c) for c in ref_columns)})"
+            )
         label = f" {_escape_identifier(name)}" if name else ""
         return f"Ref{label}: {source} {rel_type} {target}"
 

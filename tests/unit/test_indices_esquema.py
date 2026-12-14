@@ -10,19 +10,38 @@ from scavengr.infrastructure.formatters import DBMLFormatter
 
 def _schema(indexes):
     tablas = [
-        Table(name="clientes", schema="public", columns=[Column(name="id", type="int", is_pk=True), Column(name="email", type="varchar")]),
-        Table(name="clientes", schema="rrhh", columns=[Column(name="codigo", type="int", is_pk=True)]),
+        Table(
+            name="clientes",
+            schema="public",
+            columns=[
+                Column(name="id", type="int", is_pk=True),
+                Column(name="email", type="varchar"),
+            ],
+        ),
+        Table(
+            name="clientes",
+            schema="rrhh",
+            columns=[Column(name="codigo", type="int", is_pk=True)],
+        ),
     ]
-    return DatabaseSchema(name="scv", tables=tablas, relationships=[], indexes=indexes, metadata={})
+    return DatabaseSchema(
+        name="scv", tables=tablas, relationships=[], indexes=indexes, metadata={}
+    )
 
 
 def _bloque(dbml, tabla):
     inicio = dbml.index(f"Table {tabla} {{")
-    return dbml[inicio:dbml.index("\n}", inicio)]
+    return dbml[inicio : dbml.index("\n}", inicio)]
 
 
 def test_indice_con_esquema_solo_en_su_tabla():
-    indice = Index(table="clientes", schema="public", columns=["email"], name="clientes_email_key", unique=True)
+    indice = Index(
+        table="clientes",
+        schema="public",
+        columns=["email"],
+        name="clientes_email_key",
+        unique=True,
+    )
     dbml = DBMLFormatter(schema=_schema([indice]), metadata={}).format()
 
     assert "clientes_email_key" in _bloque(dbml, "public.clientes")
@@ -47,19 +66,34 @@ def test_extract_guarda_el_esquema_del_indice(tmp_path):
     ]
     scanner.get_primary_keys.return_value = [("rrhh", "clientes", "codigo", 1)]
     scanner.get_foreign_keys.return_value = []
-    scanner.get_indexes.return_value = [("public", "clientes", "clientes_email_key", "btree", True, ["email"], [False])]
+    scanner.get_indexes.return_value = [
+        ("public", "clientes", "clientes_email_key", "btree", True, ["email"], [False])
+    ]
     scanner.get_visibility_warnings.return_value = []
     scanner.get_security_warnings.return_value = []
-    config = {"type": "postgresql", "host": "h", "name": "scv", "user": "u", "password": "p"}
-    with mock.patch("scavengr.application.extract.create_connector"), mock.patch(
-        "scavengr.application.extract.create_scanner", return_value=scanner
+    config = {
+        "type": "postgresql",
+        "host": "h",
+        "name": "scv",
+        "user": "u",
+        "password": "p",
+    }
+    with (
+        mock.patch("scavengr.application.extract.create_connector"),
+        mock.patch("scavengr.application.extract.create_scanner", return_value=scanner),
     ):
         use_case = ExtractMetadata(config)
         use_case._connect()
-        schema = use_case._normalize_to_domain_entities(use_case._extract_raw_metadata())
+        schema = use_case._normalize_to_domain_entities(
+            use_case._extract_raw_metadata()
+        )
 
     (indice,) = schema.indexes
-    assert (indice.schema, indice.table, indice.name) == ("public", "clientes", "clientes_email_key")
+    assert (indice.schema, indice.table, indice.name) == (
+        "public",
+        "clientes",
+        "clientes_email_key",
+    )
 
 
 def test_mssql_no_lista_la_pk_como_indice():

@@ -151,7 +151,9 @@ def setup_logging(
         logger.removeHandler(old)
         old.close()
 
-    use_color: bool = force_color if force_color is not None else supports_color(sys.stderr)
+    use_color: bool = (
+        force_color if force_color is not None else supports_color(sys.stderr)
+    )
     log_format: str = fmt if fmt is not None else DEFAULT_LOG_FORMAT
 
     console_handler: logging.Handler = logging.StreamHandler(sys.stderr)
@@ -166,6 +168,8 @@ def setup_logging(
         handlers.append(file_handler)
 
     for handler in handlers:
-        setattr(handler, "_scavengr_setup", True)  # marca para reemplazarlo en otra llamada
+        setattr(
+            handler, "_scavengr_setup", True
+        )  # marca para reemplazarlo en otra llamada
         logger.addHandler(handler)
     return logger

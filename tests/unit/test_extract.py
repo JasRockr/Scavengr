@@ -107,12 +107,14 @@ class TestExtractMetadata:
             output_path = os.path.join(tmpdir, "test_output.dbml")
 
             # Mock de connector y scanner
-            with mock.patch(
-                "scavengr.application.extract.create_connector"
-            ) as mock_create_connector, mock.patch(
-                "scavengr.application.extract.create_scanner"
-            ) as mock_create_scanner:
-
+            with (
+                mock.patch(
+                    "scavengr.application.extract.create_connector"
+                ) as mock_create_connector,
+                mock.patch(
+                    "scavengr.application.extract.create_scanner"
+                ) as mock_create_scanner,
+            ):
                 mock_connector = mock.MagicMock()
                 mock_connector.connect.return_value = None
                 mock_connector.close.return_value = None
@@ -170,12 +172,14 @@ class TestExtractMetadata:
                 ("test_db", "users", "idx_id", "btree", True, ["id"], [False]),
             ]
 
-            with mock.patch(
-                "scavengr.application.extract.create_connector"
-            ) as mock_create_connector, mock.patch(
-                "scavengr.application.extract.create_scanner"
-            ) as mock_create_scanner:
-
+            with (
+                mock.patch(
+                    "scavengr.application.extract.create_connector"
+                ) as mock_create_connector,
+                mock.patch(
+                    "scavengr.application.extract.create_scanner"
+                ) as mock_create_scanner,
+            ):
                 mock_connector = mock.MagicMock()
                 mock_create_connector.return_value = mock_connector
                 mock_create_scanner.return_value = mock_scanner
@@ -216,15 +220,25 @@ class TestExtractMetadata:
             ]
             # (schema, table, index, type, is_unique, columns, is_expression)
             mock_scanner.get_indexes.return_value = [
-                ("dbo", "employees", "IX_employees", "nonclustered", True, ["FirstName"], [False]),
+                (
+                    "dbo",
+                    "employees",
+                    "IX_employees",
+                    "nonclustered",
+                    True,
+                    ["FirstName"],
+                    [False],
+                ),
             ]
 
-            with mock.patch(
-                "scavengr.application.extract.create_connector"
-            ) as mock_create_connector, mock.patch(
-                "scavengr.application.extract.create_scanner"
-            ) as mock_create_scanner:
-
+            with (
+                mock.patch(
+                    "scavengr.application.extract.create_connector"
+                ) as mock_create_connector,
+                mock.patch(
+                    "scavengr.application.extract.create_scanner"
+                ) as mock_create_scanner,
+            ):
                 mock_connector = mock.MagicMock()
                 mock_create_connector.return_value = mock_connector
                 mock_create_scanner.return_value = mock_scanner
@@ -265,12 +279,14 @@ class TestExtractMetadata:
         with tempfile.TemporaryDirectory() as tmpdir:
             output_path = os.path.join(tmpdir, "scanner_error.dbml")
 
-            with mock.patch(
-                "scavengr.application.extract.create_connector"
-            ) as mock_create_connector, mock.patch(
-                "scavengr.application.extract.create_scanner"
-            ) as mock_create_scanner:
-
+            with (
+                mock.patch(
+                    "scavengr.application.extract.create_connector"
+                ) as mock_create_connector,
+                mock.patch(
+                    "scavengr.application.extract.create_scanner"
+                ) as mock_create_scanner,
+            ):
                 mock_connector = mock.MagicMock()
                 mock_scanner = mock.MagicMock()
                 mock_scanner.get_columns.side_effect = RuntimeError(
@@ -301,7 +317,16 @@ class TestExtractMetadata:
                 ("public", "posts", "user_id", "integer", None, None, "NO", None),
             ]
             mock_scanner.get_foreign_keys.return_value = [
-                ("fk_posts_user", "public", "posts", "user_id", "public", "users", "id", 1),
+                (
+                    "fk_posts_user",
+                    "public",
+                    "posts",
+                    "user_id",
+                    "public",
+                    "users",
+                    "id",
+                    1,
+                ),
             ]
             mock_scanner.get_primary_keys.return_value = [
                 ("public", "users", "id", 1),
@@ -309,12 +334,14 @@ class TestExtractMetadata:
             ]
             mock_scanner.get_indexes.return_value = []
 
-            with mock.patch(
-                "scavengr.application.extract.create_connector"
-            ) as mock_create_connector, mock.patch(
-                "scavengr.application.extract.create_scanner"
-            ) as mock_create_scanner:
-
+            with (
+                mock.patch(
+                    "scavengr.application.extract.create_connector"
+                ) as mock_create_connector,
+                mock.patch(
+                    "scavengr.application.extract.create_scanner"
+                ) as mock_create_scanner,
+            ):
                 mock_connector = mock.MagicMock()
                 mock_create_connector.return_value = mock_connector
                 mock_create_scanner.return_value = mock_scanner
@@ -352,19 +379,30 @@ class TestExtractMetadata:
             ]
             # Autorreferencia inválida: departments.id -> departments.id (mismo endpoint exacto)
             mock_scanner.get_foreign_keys.return_value = [
-                ("fk_self_ref", "public", "departments", "id", "public", "departments", "id", 1),
+                (
+                    "fk_self_ref",
+                    "public",
+                    "departments",
+                    "id",
+                    "public",
+                    "departments",
+                    "id",
+                    1,
+                ),
             ]
             mock_scanner.get_primary_keys.return_value = [
                 ("public", "departments", "id", 1),
             ]
             mock_scanner.get_indexes.return_value = []
 
-            with mock.patch(
-                "scavengr.application.extract.create_connector"
-            ) as mock_create_connector, mock.patch(
-                "scavengr.application.extract.create_scanner"
-            ) as mock_create_scanner:
-
+            with (
+                mock.patch(
+                    "scavengr.application.extract.create_connector"
+                ) as mock_create_connector,
+                mock.patch(
+                    "scavengr.application.extract.create_scanner"
+                ) as mock_create_scanner,
+            ):
                 mock_connector = mock.MagicMock()
                 mock_create_connector.return_value = mock_connector
                 mock_create_scanner.return_value = mock_scanner
@@ -378,7 +416,10 @@ class TestExtractMetadata:
                 assert any("fk_self_ref" in w for w in result.warnings)
                 with open(output_path, encoding="utf-8") as f:
                     dbml = f.read()
-                assert "// Ref fk_self_ref: public.departments.id > public.departments.id" in dbml
+                assert (
+                    "// Ref fk_self_ref: public.departments.id > public.departments.id"
+                    in dbml
+                )
                 assert "[ref:" not in dbml
 
     def test_extract_creates_output_directory(
@@ -388,12 +429,14 @@ class TestExtractMetadata:
         with tempfile.TemporaryDirectory() as tmpdir:
             nested_path = os.path.join(tmpdir, "subdir", "nested", "output.dbml")
 
-            with mock.patch(
-                "scavengr.application.extract.create_connector"
-            ) as mock_create_connector, mock.patch(
-                "scavengr.application.extract.create_scanner"
-            ) as mock_create_scanner:
-
+            with (
+                mock.patch(
+                    "scavengr.application.extract.create_connector"
+                ) as mock_create_connector,
+                mock.patch(
+                    "scavengr.application.extract.create_scanner"
+                ) as mock_create_scanner,
+            ):
                 mock_connector = mock.MagicMock()
                 mock_create_connector.return_value = mock_connector
                 mock_create_scanner.return_value = mock_scanner_with_data
@@ -412,12 +455,14 @@ class TestExtractMetadata:
         with tempfile.TemporaryDirectory() as tmpdir:
             output_path = os.path.join(tmpdir, "no_config.dbml")
 
-            with mock.patch(
-                "scavengr.application.extract.create_connector"
-            ) as mock_create_connector, mock.patch(
-                "scavengr.application.extract.create_scanner"
-            ) as mock_create_scanner:
-
+            with (
+                mock.patch(
+                    "scavengr.application.extract.create_connector"
+                ) as mock_create_connector,
+                mock.patch(
+                    "scavengr.application.extract.create_scanner"
+                ) as mock_create_scanner,
+            ):
                 mock_connector = mock.MagicMock()
                 mock_create_connector.return_value = mock_connector
                 mock_create_scanner.return_value = mock_scanner_with_data
@@ -442,12 +487,14 @@ class TestExtractMetadata:
             mock_scanner.get_primary_keys.return_value = []
             mock_scanner.get_indexes.return_value = []
 
-            with mock.patch(
-                "scavengr.application.extract.create_connector"
-            ) as mock_create_connector, mock.patch(
-                "scavengr.application.extract.create_scanner"
-            ) as mock_create_scanner:
-
+            with (
+                mock.patch(
+                    "scavengr.application.extract.create_connector"
+                ) as mock_create_connector,
+                mock.patch(
+                    "scavengr.application.extract.create_scanner"
+                ) as mock_create_scanner,
+            ):
                 mock_connector = mock.MagicMock()
                 mock_create_connector.return_value = mock_connector
                 mock_create_scanner.return_value = mock_scanner
@@ -499,16 +546,34 @@ class TestExtractMetadata:
             ]
             mock_scanner.get_indexes.return_value = [
                 ("public", "users", "idx_email", "btree", True, ["email"], [False]),
-                ("public", "users", "idx_username", "btree", False, ["username"], [False]),
-                ("public", "users", "idx_email_username", "btree", False, ["email", "username"], [False, False]),
+                (
+                    "public",
+                    "users",
+                    "idx_username",
+                    "btree",
+                    False,
+                    ["username"],
+                    [False],
+                ),
+                (
+                    "public",
+                    "users",
+                    "idx_email_username",
+                    "btree",
+                    False,
+                    ["email", "username"],
+                    [False, False],
+                ),
             ]
 
-            with mock.patch(
-                "scavengr.application.extract.create_connector"
-            ) as mock_create_connector, mock.patch(
-                "scavengr.application.extract.create_scanner"
-            ) as mock_create_scanner:
-
+            with (
+                mock.patch(
+                    "scavengr.application.extract.create_connector"
+                ) as mock_create_connector,
+                mock.patch(
+                    "scavengr.application.extract.create_scanner"
+                ) as mock_create_scanner,
+            ):
                 mock_connector = mock.MagicMock()
                 mock_create_connector.return_value = mock_connector
                 mock_create_scanner.return_value = mock_scanner
@@ -539,12 +604,14 @@ class TestExtractMetadata:
                 ("test_db", "users", "idx3", "fulltext", False, ["id"], [False]),
             ]
 
-            with mock.patch(
-                "scavengr.application.extract.create_connector"
-            ) as mock_create_connector, mock.patch(
-                "scavengr.application.extract.create_scanner"
-            ) as mock_create_scanner:
-
+            with (
+                mock.patch(
+                    "scavengr.application.extract.create_connector"
+                ) as mock_create_connector,
+                mock.patch(
+                    "scavengr.application.extract.create_scanner"
+                ) as mock_create_scanner,
+            ):
                 mock_connector = mock.MagicMock()
                 mock_create_connector.return_value = mock_connector
                 mock_create_scanner.return_value = mock_scanner
@@ -567,12 +634,14 @@ class TestExtractMetadata:
         with tempfile.TemporaryDirectory() as tmpdir:
             output_path = os.path.join(tmpdir, "error.dbml")
 
-            with mock.patch(
-                "scavengr.application.extract.create_connector"
-            ) as mock_create_connector, mock.patch(
-                "scavengr.application.extract.create_scanner"
-            ) as mock_create_scanner:
-
+            with (
+                mock.patch(
+                    "scavengr.application.extract.create_connector"
+                ) as mock_create_connector,
+                mock.patch(
+                    "scavengr.application.extract.create_scanner"
+                ) as mock_create_scanner,
+            ):
                 mock_connector = mock.MagicMock()
                 mock_scanner = mock.MagicMock()
                 mock_scanner.get_columns.side_effect = Exception("Error crítico")

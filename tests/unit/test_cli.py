@@ -159,9 +159,9 @@ class TestInitCommand:
                     result = cli.init_command(mock_args_local)
 
                     # Verificaciones
-                    assert (
-                        result is True
-                    ), "Cancelación debe retornar True (no es un error)"
+                    assert result is True, (
+                        "Cancelación debe retornar True (no es un error)"
+                    )
 
                     # Verificar que el archivo NO fue modificado
                     content = env_path.read_text(encoding="utf-8")
@@ -237,9 +237,9 @@ class TestInitCommand:
                         result = cli.init_command(mock_args_local)
 
                         # Verificaciones
-                        assert (
-                            result is True
-                        ), f"Respuesta '{response}' debe ser aceptada"
+                        assert result is True, (
+                            f"Respuesta '{response}' debe ser aceptada"
+                        )
 
                         # Verificar sobreescritura
                         content = env_path.read_text(encoding="utf-8")

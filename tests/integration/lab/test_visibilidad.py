@@ -23,7 +23,9 @@ def _extraer(env_file, tmp_path):
     use_case = ExtractMetadata(config)
     use_case._connect()
     try:
-        schema = use_case._normalize_to_domain_entities(use_case._extract_raw_metadata())
+        schema = use_case._normalize_to_domain_entities(
+            use_case._extract_raw_metadata()
+        )
     finally:
         use_case._disconnect()
     result = ExtractMetadata(config).execute(str(tmp_path / f"{env_file.stem}.dbml"))
@@ -41,7 +43,10 @@ def _pks(schema):
 
 
 def _fks(schema):
-    return {(r.from_table, tuple(r.columns), r.to_table, tuple(r.ref_columns)) for r in schema.relationships}
+    return {
+        (r.from_table, tuple(r.columns), r.to_table, tuple(r.ref_columns))
+        for r in schema.relationships
+    }
 
 
 def _columnas(schema):
@@ -69,7 +74,9 @@ def test_lector_igual_que_admin_o_avisa(lab_env_file, tmp_path, engine):
 
     columnas_admin, columnas_lector = _columnas(admin), _columnas(lector)
     assert set(columnas_lector) == set(columnas_admin)
-    distintas = sorted(k for k in columnas_admin if columnas_admin[k] != columnas_lector[k])
+    distintas = sorted(
+        k for k in columnas_admin if columnas_admin[k] != columnas_lector[k]
+    )
     avisos = " ".join(result.warnings)
     for tabla, columna in distintas:
         assert f"{tabla}.{columna}" in avisos, (distintas, result.warnings)

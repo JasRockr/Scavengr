@@ -68,7 +68,11 @@ def default_cache_dir() -> Path:
         return Path(configured)
     if sys.platform == "win32":
         base = os.environ.get("LOCALAPPDATA")
-        return (Path(base) if base else Path.home() / "AppData" / "Local") / "Scavengr" / "Cache"
+        return (
+            (Path(base) if base else Path.home() / "AppData" / "Local")
+            / "Scavengr"
+            / "Cache"
+        )
     if sys.platform == "darwin":
         return Path.home() / "Library" / "Caches" / "Scavengr"
     xdg = os.environ.get("XDG_CACHE_HOME")
@@ -146,7 +150,9 @@ class MetadataCache:
                 stacklevel=2,
             )
 
-        self.cache_dir = Path(cache_dir) if cache_dir is not None else default_cache_dir()
+        self.cache_dir = (
+            Path(cache_dir) if cache_dir is not None else default_cache_dir()
+        )
         self.ttl = timedelta(hours=ttl_hours)
         self.serialization = serialization
 
@@ -269,7 +275,9 @@ class MetadataCache:
         try:
             cache_data = self._read(cache_path)
             if cache_data.get("format_version") != CACHE_FORMAT_VERSION:
-                logger.info(f"Cache de otra versión de Scavengr ignorado: {cache_path.name}")
+                logger.info(
+                    f"Cache de otra versión de Scavengr ignorado: {cache_path.name}"
+                )
                 return None
             if self._age(cache_data) >= self.ttl:
                 logger.info(f"Cache vencido: {cache_path.name}")

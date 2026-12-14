@@ -50,9 +50,21 @@ def test_sin_terminal_una_linea_por_dato(capsys, tmp_path):
     assert lineas[0].startswith("Scavengr ")
     etiquetas = [linea.split(":", 1)[0] for linea in lineas[1:]]
     assert etiquetas == [
-        "Python", "Entorno", "Paquete", "Dependencias", "Sistema", "PostgreSQL", "MySQL/MariaDB",
-        "SQL Server", "Comando scavengr", "Configuración", "Caché", "Documentación",
-        "Fuentes legales", "Repositorio", "Licencia",
+        "Python",
+        "Entorno",
+        "Paquete",
+        "Dependencias",
+        "Sistema",
+        "PostgreSQL",
+        "MySQL/MariaDB",
+        "SQL Server",
+        "Comando scavengr",
+        "Configuración",
+        "Caché",
+        "Documentación",
+        "Fuentes legales",
+        "Repositorio",
+        "Licencia",
     ]
     assert f"Caché: {tmp_path / 'cache'}" in out
     assert "Documentación: https://scavengr.jsonrivera.dev/docs/" in out
@@ -139,7 +151,10 @@ def test_motivo_de_varias_lineas_queda_en_una(capsys, monkeypatch):
             "AppData/Roaming/uv/data/tools/scavengr",
             'uv tool install --force "scavengr[postgres,mssql]"',
         ),
-        (".local/share/uv/tools/scavengr", 'uv tool install --force "scavengr[postgres,mssql]"'),
+        (
+            ".local/share/uv/tools/scavengr",
+            'uv tool install --force "scavengr[postgres,mssql]"',
+        ),
         ("proyecto/.venv", 'pip install "scavengr[postgres]"'),
     ],
 )
@@ -152,7 +167,9 @@ def test_driver_que_falta_con_la_orden_del_gestor(
 
 
 def test_muestra_que_archivos_se_cargan_nunca_su_contenido(capsys, tmp_path):
-    (tmp_path / ".env").write_text("DB_TYPE=postgresql\nDB_PASSWORD=supersecreto123\n", encoding="utf-8")
+    (tmp_path / ".env").write_text(
+        "DB_TYPE=postgresql\nDB_PASSWORD=supersecreto123\n", encoding="utf-8"
+    )
     _, out, _ = _info(capsys)
     assert "Configuración: " in out and ".env" in out
     assert "supersecreto123" not in out
@@ -161,7 +178,9 @@ def test_muestra_que_archivos_se_cargan_nunca_su_contenido(capsys, tmp_path):
 def test_esta_en_la_ayuda(capsys):
     with pytest.raises(SystemExit):
         cli.main(["--help"])
-    assert re.search(r"\{[^}]*\binfo\b[^}]*\}", capsys.readouterr().out)  # en la lista de comandos
+    assert re.search(
+        r"\{[^}]*\binfo\b[^}]*\}", capsys.readouterr().out
+    )  # en la lista de comandos
 
 
 # ---------------------------------------------------------------- instalaciones
@@ -175,10 +194,16 @@ def _instalacion(raiz, version, windows=True):
         lanzador = scripts / nombre
         lanzador.write_text("", encoding="utf-8")
         lanzador.chmod(0o755)
-    sitio = raiz / "Lib" / "site-packages" if windows else raiz / "lib" / "python3.11" / "site-packages"
+    sitio = (
+        raiz / "Lib" / "site-packages"
+        if windows
+        else raiz / "lib" / "python3.11" / "site-packages"
+    )
     info = sitio / f"scavengr-{version}.dist-info"
     info.mkdir(parents=True)
-    (info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: scavengr\nVersion: {version}\n", encoding="utf-8")
+    (info / "METADATA").write_text(
+        f"Metadata-Version: 2.1\nName: scavengr\nVersion: {version}\n", encoding="utf-8"
+    )
     (raiz / "python.exe").write_text("", encoding="utf-8")
     return scripts
 
@@ -198,7 +223,8 @@ def test_dice_si_la_otra_es_editable(capsys, monkeypatch, tmp_path):
     info = next((tmp_path / "Python313").glob("Lib/site-packages/scavengr-*.dist-info"))
     repo = tmp_path / "repo"
     (info / "direct_url.json").write_text(
-        '{"dir_info": {"editable": true}, "url": "' + repo.as_uri() + '"}', encoding="utf-8"
+        '{"dir_info": {"editable": true}, "url": "' + repo.as_uri() + '"}',
+        encoding="utf-8",
     )
     monkeypatch.setenv("PATH", str(otra))
     _, _, err = _info(capsys)

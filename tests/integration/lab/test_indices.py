@@ -71,14 +71,18 @@ def _extraer(lab_env_file, tmp_path, engine):
 
 @pytest.mark.parametrize("engine", list(CATALOGO))
 def test_cada_indice_en_su_tabla(lab_env_file, lab_connect, tmp_path, engine):
-    assert _en_el_dbml(_extraer(lab_env_file, tmp_path, engine)) == _esperado(lab_connect, engine)
+    assert _en_el_dbml(_extraer(lab_env_file, tmp_path, engine)) == _esperado(
+        lab_connect, engine
+    )
 
 
 def test_mssql_las_pk_no_se_listan_como_indices(lab_env_file, lab_connect, tmp_path):
     cur = lab_connect("mssql", "admin").cursor()
     cur.execute(PKS["mssql"])
     pks = {row[0] for row in cur.fetchall()}
-    nombres = {nombre for _, nombre in _en_el_dbml(_extraer(lab_env_file, tmp_path, "mssql"))}
+    nombres = {
+        nombre for _, nombre in _en_el_dbml(_extraer(lab_env_file, tmp_path, "mssql"))
+    }
 
     assert pks and not (pks & nombres)
 
@@ -94,7 +98,9 @@ def test_mssql_dbml_valido(lab_env_file, tmp_path, dbml_check):
 
 def _linea_de(dbml, tabla, inicio):
     """La línea de la tabla que empieza por `inicio` (columna o índice), sin espacios."""
-    bloque = re.search(rf"^Table {re.escape(tabla)} \{{(.*?)^\}}", dbml, re.M | re.S).group(1)
+    bloque = re.search(
+        rf"^Table {re.escape(tabla)} \{{(.*?)^\}}", dbml, re.M | re.S
+    ).group(1)
     for linea in bloque.splitlines():
         if linea.strip().startswith(inicio):
             return linea.strip()
@@ -104,7 +110,10 @@ def _linea_de(dbml, tabla, inicio):
 def test_indice_por_expresion_pg(lab_env_file, tmp_path):
     """[A3] El índice por expresión sale con la expresión entre comillas invertidas."""
     dbml = _extraer(lab_env_file, tmp_path, "postgres")
-    assert _linea_de(dbml, "ventas.pedidos", "(`") == "(`lower(estado::text)`) [type: btree, name: 'idx_ped_lower']"
+    assert (
+        _linea_de(dbml, "ventas.pedidos", "(`")
+        == "(`lower(estado::text)`) [type: btree, name: 'idx_ped_lower']"
+    )
 
 
 @pytest.mark.parametrize("user", ["admin", "lector"])
@@ -120,8 +129,14 @@ def test_pg_dbml_valido(lab_env_file, tmp_path, dbml_check, user):
 def test_mariadb_indices(lab_env_file, tmp_path):
     """[A3] Columnas en orden y `unique` solo donde lo es."""
     dbml = _extraer(lab_env_file, tmp_path, "mariadb")
-    assert _linea_de(dbml, "scv.pedidos", "(") == "(cliente_id, estado) [type: btree, name: 'idx_cli_estado']"
-    assert _linea_de(dbml, "scv.clientes", "(") == "(email) [type: btree, unique, name: 'email']"
+    assert (
+        _linea_de(dbml, "scv.pedidos", "(")
+        == "(cliente_id, estado) [type: btree, name: 'idx_cli_estado']"
+    )
+    assert (
+        _linea_de(dbml, "scv.clientes", "(")
+        == "(email) [type: btree, unique, name: 'email']"
+    )
     assert "unique" not in _linea_de(dbml, "scv.items_hist", "(")
 
 
@@ -137,7 +152,9 @@ def test_tipos_con_longitud_y_precision(lab_env_file, tmp_path, engine):
 def test_mssql_nvarchar_max(lab_env_file, tmp_path):
     """[N18] `nvarchar(max)` conserva su longitud."""
     dbml = _extraer(lab_env_file, tmp_path, "mssql")
-    assert _linea_de(dbml, "ventas.items_hist", "nota ").startswith("nota nvarchar(max)")
+    assert _linea_de(dbml, "ventas.items_hist", "nota ").startswith(
+        "nota nvarchar(max)"
+    )
 
 
 @pytest.mark.parametrize("engine", ["postgres", "mariadb", "mssql"])
@@ -150,4 +167,8 @@ def test_validate_y_dictionary_leen_el_dbml(lab_env_file, tmp_path, engine):
     assert ExtractMetadata(config).execute(str(dbml)).success
 
     assert ValidateDBML().execute(str(dbml)).get_errors() == []
-    assert GenerateDictionary().execute(str(dbml), str(tmp_path / "d.json"), "json").success
+    assert (
+        GenerateDictionary()
+        .execute(str(dbml), str(tmp_path / "d.json"), "json")
+        .success
+    )

@@ -129,7 +129,9 @@ class TestDatabaseConnectorBase:
 
         assert connector.connection is None
 
-    def test_close_error_va_al_log_y_no_a_la_consola(self, postgresql_config, capsys, caplog):
+    def test_close_error_va_al_log_y_no_a_la_consola(
+        self, postgresql_config, capsys, caplog
+    ):
         """Si cerrar falla, la librería no imprime: avisa por logging y suelta la conexión."""
         connector = DatabaseConnector(postgresql_config)
         mock_connection = mock.MagicMock()
@@ -137,7 +139,9 @@ class TestDatabaseConnectorBase:
         connector.connection = mock_connection
         connector.cursor = mock.MagicMock()
 
-        with caplog.at_level("WARNING", logger="scavengr.infrastructure.database.connector"):
+        with caplog.at_level(
+            "WARNING", logger="scavengr.infrastructure.database.connector"
+        ):
             connector.close()
 
         assert capsys.readouterr().out == ""
@@ -463,9 +467,11 @@ class TestPuertoYDriver:
         }[motor]
         config["port"] = None
         base = "scavengr.infrastructure.database.connector"
-        with mock.patch(f"{base}.{modulo}") as driver, \
-                mock.patch(f"{base}.PGSQL_AVAILABLE", True), \
-                mock.patch(f"{base}.MYSQL_AVAILABLE", True):
+        with (
+            mock.patch(f"{base}.{modulo}") as driver,
+            mock.patch(f"{base}.PGSQL_AVAILABLE", True),
+            mock.patch(f"{base}.MYSQL_AVAILABLE", True),
+        ):
             conector(config).connect()
         assert driver.connect.call_args[1]["port"] == defecto
 
@@ -507,7 +513,10 @@ class TestPuertoYDriver:
         mssql_config["DB_DRIVER"] = "ODBC Driver 18 for SQL Server"
         with pytest.warns(DeprecationWarning, match="DB_DRIVER"):
             MSSQLConnector(mssql_config).connect()
-        assert "DRIVER={ODBC Driver 18 for SQL Server};" in mock_mssql.connect.call_args[0][0]
+        assert (
+            "DRIVER={ODBC Driver 18 for SQL Server};"
+            in mock_mssql.connect.call_args[0][0]
+        )
 
 
 class TestCadenaODBC:
@@ -533,7 +542,9 @@ class TestCadenaODBC:
 
     @pytest.mark.parametrize("campo, clave", [("user", "UID"), ("name", "DATABASE")])
     @mock.patch("scavengr.infrastructure.database.connector.mssql")
-    def test_otros_valores_tambien_se_escapan(self, mock_mssql, mssql_config, campo, clave):
+    def test_otros_valores_tambien_se_escapan(
+        self, mock_mssql, mssql_config, campo, clave
+    ):
         mssql_config[campo] = "x;Trusted_Connection=yes"
         conn_str = self._conn_str(mock_mssql, mssql_config)
         assert f"{clave}={{x;Trusted_Connection=yes}};" in conn_str
@@ -726,7 +737,9 @@ class TestSesionSoloLectura:
         connector = PostgreSQLConnector(postgresql_config)
         connector.connect()
 
-        mock_pgsql.connect.return_value.set_session.assert_called_once_with(readonly=True)
+        mock_pgsql.connect.return_value.set_session.assert_called_once_with(
+            readonly=True
+        )
         assert connector.read_only is True
         assert connector.session_warnings == []
 
@@ -746,7 +759,9 @@ class TestSesionSoloLectura:
     @mock.patch("scavengr.infrastructure.database.connector.pgsql")
     def test_si_no_se_puede_queda_un_aviso(self, mock_pgsql, postgresql_config):
         """Si el servidor no acepta el modo, la extracción sigue pero no en silencio."""
-        mock_pgsql.connect.return_value.set_session.side_effect = DriverError("no soportado")
+        mock_pgsql.connect.return_value.set_session.side_effect = DriverError(
+            "no soportado"
+        )
 
         connector = PostgreSQLConnector(postgresql_config)
         connector.connect()

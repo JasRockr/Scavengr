@@ -192,7 +192,8 @@ pre-commit install
 | `docker compose -f tests/lab/docker-compose.yml up -d --wait` | Levanta el laboratorio: PostgreSQL 16, MariaDB 10.11 y SQL Server 2022 |
 | `npm ci --prefix tests/lab` | Instala `@dbml/core`, el parser oficial de DBML (una vez) |
 | `pytest tests/integration -m lab -q` | Pruebas contra el laboratorio |
-| `ruff check scavengr tests` | Errores reales de código. Bloquea en CI |
+| `ruff check scavengr tests scripts` | Errores reales de código y orden de los imports. Bloquea en CI |
+| `ruff format scavengr tests scripts` | Da formato al código (88 columnas); en CI, `--check` bloquea |
 | `bandit -r scavengr -ll` | Problemas de seguridad de severidad media o alta. Bloquea en CI |
 | `mypy scavengr` | Tipos. Informativo hasta la Fase 1 |
 | `mkdocs build --strict` | Arma la documentación y falla ante cualquier aviso. Requiere el extra `docs` |
@@ -223,3 +224,5 @@ La [auditoría técnica](https://github.com/JasRockr/Scavengr/blob/main/docs/aud
 MIT. Ver [LICENSE](https://github.com/JasRockr/Scavengr/blob/main/LICENSE).
 
 Json Rivera ([@JasRockr](https://github.com/JasRockr)) · [jsonrivera@proton.me](mailto:jsonrivera@proton.me) · [Issues](https://github.com/JasRockr/Scavengr/issues)
+
+Para reportar una vulnerabilidad, no abras un issue: sigue la [política de seguridad](https://github.com/JasRockr/Scavengr/blob/main/SECURITY.md), con un canal privado y los plazos de respuesta.

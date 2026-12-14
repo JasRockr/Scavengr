@@ -43,7 +43,9 @@ class FileNotFoundError(ScavengrError):
     def __init__(self, filepath: str, file_type: str = "archivo"):
         self.filepath = filepath
         self.file_type = file_type
-        super().__init__(f"{file_type[:1].upper()}{file_type[1:]} no encontrado: {filepath}")
+        super().__init__(
+            f"{file_type[:1].upper()}{file_type[1:]} no encontrado: {filepath}"
+        )
 
 
 class InvalidFormatError(ScavengrError):

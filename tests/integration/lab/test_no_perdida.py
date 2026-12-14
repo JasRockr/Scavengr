@@ -68,17 +68,25 @@ def test_columnas_extract_igual_dictionary(lab_env_file, lab_connect, tmp_path, 
     assert len(esperado) == TOTAL[engine]
 
     dbml = _extraer(lab_env_file, tmp_path, engine)
-    parseado = {(t.name, c.name) for t in DBMLParser(str(dbml)).parse()["tables"] for c in t.columns}
+    parseado = {
+        (t.name, c.name)
+        for t in DBMLParser(str(dbml)).parse()["tables"]
+        for c in t.columns
+    }
     assert parseado == esperado
 
-    diccionario = {(fila["TABLA"], fila["NOMBRE_DATO"]) for fila in _diccionario(dbml, tmp_path)}
+    diccionario = {
+        (fila["TABLA"], fila["NOMBRE_DATO"]) for fila in _diccionario(dbml, tmp_path)
+    }
     assert diccionario == esperado
 
 
 def test_lector_pg_tampoco_pierde_columnas(lab_env_file, lab_connect, tmp_path):
     """Con el usuario de solo lectura, las columnas camelCase también llegan al diccionario."""
     dbml = _extraer(lab_env_file, tmp_path, "postgres", "lector")
-    diccionario = {(fila["TABLA"], fila["NOMBRE_DATO"]) for fila in _diccionario(dbml, tmp_path)}
+    diccionario = {
+        (fila["TABLA"], fila["NOMBRE_DATO"]) for fila in _diccionario(dbml, tmp_path)
+    }
     assert diccionario == _esperado(lab_connect, "postgres")
 
 
@@ -87,23 +95,48 @@ def test_nombres_con_comillas_dbml_valido(dbml_check):
     from scavengr.core.entities import Column, DatabaseSchema, Relationship, Table
     from scavengr.infrastructure.formatters import DBMLFormatter
 
-    clientes = Table(name="Clientes", schema="dbo", columns=[
-        Column(name="Id", type="int", is_pk=True, is_nullable=False),
-        Column(name="NombreCompleto", type="nvarchar(120)"),
-        Column(name="saldo", type="int(10) unsigned"),
-    ])
-    detalle = Table(name="Order Details", schema="dbo", columns=[
-        Column(name="Linea Id", type="int", is_pk=True),
-        Column(name="ClienteId", type="int"),
-        Column(name="a", type="int"),
-        Column(name="b", type="int"),
-    ])
+    clientes = Table(
+        name="Clientes",
+        schema="dbo",
+        columns=[
+            Column(name="Id", type="int", is_pk=True, is_nullable=False),
+            Column(name="NombreCompleto", type="nvarchar(120)"),
+            Column(name="saldo", type="int(10) unsigned"),
+        ],
+    )
+    detalle = Table(
+        name="Order Details",
+        schema="dbo",
+        columns=[
+            Column(name="Linea Id", type="int", is_pk=True),
+            Column(name="ClienteId", type="int"),
+            Column(name="a", type="int"),
+            Column(name="b", type="int"),
+        ],
+    )
     rels = [
-        Relationship(from_table="dbo.Order Details", from_column="ClienteId", to_table="dbo.Clientes", to_column="Id"),
-        Relationship(from_table="dbo.Order Details", from_column="a", to_table="dbo.Clientes", to_column="Id",
-                     columns=["a", "b"], ref_columns=["Id", "NombreCompleto"]),
+        Relationship(
+            from_table="dbo.Order Details",
+            from_column="ClienteId",
+            to_table="dbo.Clientes",
+            to_column="Id",
+        ),
+        Relationship(
+            from_table="dbo.Order Details",
+            from_column="a",
+            to_table="dbo.Clientes",
+            to_column="Id",
+            columns=["a", "b"],
+            ref_columns=["Id", "NombreCompleto"],
+        ),
     ]
-    schema = DatabaseSchema(name="scv", tables=[clientes, detalle], relationships=rels, indexes=[], metadata={})
+    schema = DatabaseSchema(
+        name="scv",
+        tables=[clientes, detalle],
+        relationships=rels,
+        indexes=[],
+        metadata={},
+    )
 
     resultado = dbml_check(DBMLFormatter(schema=schema, metadata={}).format())
     assert resultado["valid"], resultado["output"]

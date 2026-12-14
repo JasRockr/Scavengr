@@ -39,11 +39,17 @@ def _estado_readme():
 
 def _tarjeta_index():
     match = re.search(r'data-hallazgos="([^"]*)"', _leer("index.html"))
-    assert match, "index.html: falta data-hallazgos en la tarjeta de limitaciones conocidas"
+    assert match, (
+        "index.html: falta data-hallazgos en la tarjeta de limitaciones conocidas"
+    )
     return set(match.group(1).split())
 
 
-PUBLICOS = ["README.md", "index.html", *sorted(p.relative_to(RAIZ).as_posix() for p in (RAIZ / "docs/guide").glob("*.md"))]
+PUBLICOS = [
+    "README.md",
+    "index.html",
+    *sorted(p.relative_to(RAIZ).as_posix() for p in (RAIZ / "docs/guide").glob("*.md")),
+]
 
 
 @pytest.mark.parametrize("ruta", PUBLICOS)
@@ -52,7 +58,9 @@ def test_no_anuncia_hallazgos_corregidos(ruta):
     vistos = {}
     for match in ID.finditer(texto):
         vistos.setdefault(match.group(1), texto[: match.start()].count("\n") + 1)
-    corregidos = {hallazgo: linea for hallazgo, linea in vistos.items() if hallazgo in _cerrados()}
+    corregidos = {
+        hallazgo: linea for hallazgo, linea in vistos.items() if hallazgo in _cerrados()
+    }
     assert not corregidos, (
         f"{ruta} menciona hallazgos que el CHANGELOG da por corregidos (hallazgo: línea): {corregidos}"
     )
@@ -60,7 +68,9 @@ def test_no_anuncia_hallazgos_corregidos(ruta):
 
 def test_readme_e_index_listan_los_mismos_abiertos():
     readme, index = _estado_readme(), _tarjeta_index()
-    assert readme == index, f"Solo en el README: {sorted(readme - index)}; solo en index.html: {sorted(index - readme)}"
+    assert readme == index, (
+        f"Solo en el README: {sorted(readme - index)}; solo en index.html: {sorted(index - readme)}"
+    )
 
 
 def test_los_abiertos_no_estan_cerrados():
@@ -73,9 +83,12 @@ def test_readme_sin_enlaces_relativos():
     import re
     from pathlib import Path
 
-    texto = (Path(__file__).resolve().parents[2] / "README.md").read_text(encoding="utf-8")
+    texto = (Path(__file__).resolve().parents[2] / "README.md").read_text(
+        encoding="utf-8"
+    )
     relativos = [
-        destino for destino in re.findall(r"\]\(([^)\s]+)\)", texto)
+        destino
+        for destino in re.findall(r"\]\(([^)\s]+)\)", texto)
         if not re.match(r"(https?://|mailto:|#)", destino)
     ]
     assert relativos == []
