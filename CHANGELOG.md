@@ -41,6 +41,7 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 
 ### Changed
 
+- ruff es el único linter y formateador: `ruff format` y el orden de los imports bloquean en CI y corren en `pre-commit` con la misma versión (`ruff>=0.17,<0.18`). black, isort y flake8 salen de las dependencias de desarrollo y de `pre-commit`, donde aplicaban reglas que el CI no exigía. El código se reformateó una vez; ese commit está en `.git-blame-ignore-revs`.
 - Python mínimo: 3.11. La 3.10 dejó de recibir parches de seguridad el 1 de octubre de 2026.
 - Las dependencias pasan de versiones exactas a rangos (`>=x,<y`). Mínimos que suben por seguridad: `python-dotenv>=1.2.2` (PYSEC-2026-2270) y, en el build, `setuptools>=78.1.1` (CVE-2025-47273).
 - `safety` sale de las dependencias de desarrollo; la auditoría de dependencias la hace `pip-audit`.

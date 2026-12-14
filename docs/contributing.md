@@ -91,11 +91,12 @@ En Windows, una consola clásica en cp1252 se simula en la terminal con `PYTHONL
 
 | Comando | En CI |
 | --- | --- |
-| `ruff check scavengr tests` | Bloquea: solo errores reales (sintaxis, nombres indefinidos, imports sin usar) |
+| `ruff check scavengr tests scripts` | Bloquea: errores reales (sintaxis, nombres indefinidos, imports sin usar) y el orden de los imports |
+| `ruff format --check scavengr tests scripts` | Bloquea: el formato del código |
 | `bandit -r scavengr -ll` | Bloquea: problemas de seguridad de severidad media o alta |
 | `mypy scavengr` | Informativo hasta la Fase 1 |
 
-`pre-commit` aplica black, isort y flake8 antes de cada commit. Las líneas son de 88 caracteres y los docstrings, estilo Google: la [referencia de la API](api/core/entities.md) se genera desde ellos.
+ruff es el único linter y formateador: `ruff format scavengr tests scripts` da formato y `ruff check --fix` ordena los imports. `pre-commit` corre los dos antes de cada commit, con la misma versión que el CI. Las líneas son de 88 caracteres y los docstrings, estilo Google: la [referencia de la API](api/core/entities.md) se genera desde ellos.
 
 ## Commits y PR
 
