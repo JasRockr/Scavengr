@@ -10,6 +10,7 @@ Version: 0.0.1
 """
 
 import logging
+import re
 import warnings
 from typing import Any, Dict, List, Optional
 
@@ -70,6 +71,15 @@ def _config_value(
         )
         value = config[legacy_key]
     return default if value is None else value
+
+
+# Espacios y comentarios SQL al inicio de una consulta
+_LEADING = re.compile(r"\A(?:\s+|--[^\n]*(?:\n|\Z)|/\*.*?\*/)*", re.S)
+
+
+def _is_read_query(query: str) -> bool:
+    """True si la consulta empieza por ``SELECT``, sin contar espacios ni comentarios."""
+    return re.match(r"SELECT\b", _LEADING.sub("", query, count=1), re.I) is not None
 
 
 def _odbc_value(value: Any) -> str:
@@ -151,19 +161,32 @@ class DatabaseConnector:
 
     def execute_query(self, query: str, params: Optional[List[Any]] = None) -> Any:
         """
-        Ejecuta una consulta en la base de datos.
+        Ejecuta una consulta de lectura y devuelve sus filas.
+
+        Solo acepta consultas que empiezan por ``SELECT`` (después de espacios y
+        comentarios); cualquier otra se rechaza sin llegar al motor. Nunca confirma la
+        transacción: ningún conector activa ``autocommit``, así que una escritura que
+        se colara (un ``SELECT … INTO``) se revierte al cerrar la conexión.
 
         Args:
-            query: Consulta SQL a ejecutar
-            params: Parámetros para la consulta (opcional)
+            query: Consulta SQL de lectura.
+            params: Parámetros para la consulta (opcional).
 
         Returns:
-            Resultado de la consulta
+            Las filas del resultado (``fetchall``).
 
         Raises:
-            ConnectionFailed: Si no hay una conexión establecida
-            ProcessingError: Si hay un error al ejecutar la consulta
+            ProcessingError: Si la consulta no es de lectura, o si el motor la rechaza.
+            ConnectionFailed: Si no hay una conexión establecida.
         """
+        if not _is_read_query(query):
+            first = query.strip().split(None, 1)[0] if query.strip() else "(vacía)"
+            raise ProcessingError(
+                "la consulta",
+                f"Scavengr solo ejecuta consultas de lectura (SELECT); no se ejecutó "
+                f"una que empieza por {first[:20]!r}",
+            )
+
         if not self.connection:
             raise ConnectionFailed("No hay una conexión establecida")
 
@@ -176,13 +199,7 @@ class DatabaseConnector:
             else:
                 self.cursor.execute(query)
 
-            # Para consultas SELECT
-            if query.strip().upper().startswith("SELECT"):
-                return self.cursor.fetchall()
-
-            # Para consultas de modificación
-            self.connection.commit()
-            return True
+            return self.cursor.fetchall()
         except Exception as e:
             self.connection.rollback()
             raise ProcessingError("la consulta", str(e)) from e

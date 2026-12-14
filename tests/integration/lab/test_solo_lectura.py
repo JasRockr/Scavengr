@@ -1,8 +1,9 @@
 """[N15] Scavengr no puede escribir en la base, aunque el usuario tenga permisos.
 
-PostgreSQL y MySQL/MariaDB abren la sesión en modo de solo lectura: una escritura falla
-aunque la haga el administrador. SQL Server no tiene sesión de solo lectura; ahí la
-extracción avisa si el usuario puede escribir.
+Dos barreras: ``execute_query`` solo envía consultas que empiezan por ``SELECT`` y nunca
+confirma la transacción (PR 10f), y PostgreSQL y MySQL/MariaDB abren la sesión en modo
+de solo lectura, así que una escritura falla aunque la haga el administrador. SQL Server
+no tiene sesión de solo lectura; ahí la extracción avisa si el usuario puede escribir.
 
 Las escrituras de prueba son `UPDATE … WHERE 1 = 0`: aunque pasaran, no cambian ningún dato.
 """
@@ -27,18 +28,32 @@ def _config(env_file):
 
 
 @pytest.mark.parametrize("engine", list(ESCRITURA))
-def test_admin_no_puede_escribir_por_la_conexion_de_scavengr(lab_env_file, engine):
+def test_la_sesion_rechaza_escribir_aunque_sea_el_admin(lab_env_file, engine):
+    # Directo por el cursor del driver, sin pasar por execute_query: lo que se prueba
+    # es la sesión que abre el conector (N15), no el filtro de execute_query
     connector = create_connector(_config(lab_env_file(engine, "admin")))
     connector.connect()
     try:
-        with pytest.raises(ProcessingError) as error:
+        cursor = connector.connection.cursor()
+        with pytest.raises(Exception) as error:
+            cursor.execute(ESCRITURA[engine])
+    finally:
+        connector.close()
+    mensaje = str(error.value).lower()
+    assert "read only" in mensaje or "read-only" in mensaje
+
+
+@pytest.mark.parametrize("engine", list(ESCRITURA))
+def test_execute_query_no_envia_una_escritura(lab_env_file, engine):
+    # La primera barrera (PR 10f): execute_query rechaza lo que no es SELECT sin
+    # llegar al motor
+    connector = create_connector(_config(lab_env_file(engine, "admin")))
+    connector.connect()
+    try:
+        with pytest.raises(ProcessingError, match="solo ejecuta consultas de lectura"):
             connector.execute_query(ESCRITURA[engine])
     finally:
         connector.close()
-    assert (
-        "read only" in str(error.value).lower()
-        or "read-only" in str(error.value).lower()
-    )
 
 
 @pytest.mark.parametrize("engine", list(ESCRITURA))
