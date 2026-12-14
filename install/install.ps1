@@ -103,6 +103,10 @@ function Install-Scavengr {
         return $answer -match '^(s|si|y|yes)$' -or $answer -eq (T 's\u00ed')
     }
 
+    # Para Windows: en Linux y macOS (pwsh) faltarian el registro de ODBC y los .exe
+    if ($PSVersionTable.PSEdition -eq 'Core' -and -not $IsWindows) {
+        Fail 'install.ps1 es para Windows. En Linux y macOS usa install.sh: curl -fsSL https://scavengr.jsonrivera.dev/install.sh | sh'
+    }
     if ($Uninstall -and ($EnginesSet -or $From -or $Python -or $RemovePrevious -or $NoModifyPath)) {
         Fail '-Uninstall no se combina con -Engines, -From, -Python, -RemovePrevious ni -NoModifyPath.'
     }
