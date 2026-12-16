@@ -11,6 +11,8 @@ import re
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
+from scavengr.utils.exceptions import InvalidSchema
+
 
 def _needs_escaping(identifier: str) -> bool:
     """
@@ -259,10 +261,10 @@ class DBMLFormatter:
             str: Contenido DBML generado
 
         Raises:
-            ValueError: Si no hay schema disponible
+            InvalidSchema: Si no hay schema disponible
         """
         if not self.schema:
-            raise ValueError("Se requiere un DatabaseSchema para generar DBML")
+            raise InvalidSchema("Se requiere un DatabaseSchema para generar DBML")
 
         dbml_content = []
         self.gaps = []

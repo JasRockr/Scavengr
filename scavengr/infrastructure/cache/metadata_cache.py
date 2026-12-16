@@ -36,6 +36,8 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from scavengr.utils.exceptions import InvalidFormatError
+
 logger = logging.getLogger(__name__)
 
 # Versión de la forma de los metadatos guardados. Una entrada con otra versión no se usa.
@@ -135,12 +137,10 @@ class MetadataCache:
         """Inicializa la caché y crea su carpeta si no existe.
 
         Raises:
-            ValueError: Si serialization no es "json" ni "pickle".
+            InvalidFormatError: Si serialization no es "json" ni "pickle".
         """
         if serialization not in ("pickle", "json"):
-            raise ValueError(
-                f"Serialization debe ser 'json' o 'pickle', recibido: {serialization}"
-            )
+            raise InvalidFormatError(serialization, ["json", "pickle"])
         if serialization == "pickle":
             warnings.warn(
                 "serialization='pickle' está obsoleto: cargar un pickle puede ejecutar "

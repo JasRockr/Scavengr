@@ -33,6 +33,7 @@ from scavengr.core.services import (
 )
 from scavengr.infrastructure.exporters import OutputWriter
 from scavengr.infrastructure.parsers import DBMLParser
+from scavengr.utils.exceptions import FileNotFoundError
 
 logger = logging.getLogger(__name__)
 
@@ -137,7 +138,7 @@ class GenerateDictionary:
             # Paso 1: Validar archivo de entrada
             logger.debug("Paso 1: Validando archivo de entrada...")
             if not os.path.exists(input_path):
-                raise FileNotFoundError(f"Archivo no encontrado: {input_path}")
+                raise FileNotFoundError(input_path, "Archivo DBML")
             logger.debug(f"Archivo DBML válido: {os.path.getsize(input_path)} bytes")
 
             # Paso 2: Parsear DBML

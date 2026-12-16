@@ -19,7 +19,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
-from scavengr.utils.exceptions import ValidationError
+from scavengr.utils.exceptions import InvalidSchema, ValidationError
 
 
 @dataclass
@@ -105,7 +105,7 @@ class Relationship:
         if not self.ref_columns:
             self.ref_columns = [self.to_column]
         if len(self.columns) != len(self.ref_columns):
-            raise ValueError(
+            raise InvalidSchema(
                 f"La FK {self.from_table} -> {self.to_table} tiene {len(self.columns)} "
                 f"columnas de origen y {len(self.ref_columns)} de destino"
             )

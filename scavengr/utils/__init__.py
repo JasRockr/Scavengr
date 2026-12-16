@@ -13,9 +13,14 @@ from .exceptions import (
     ConfigError,
     ConnectionFailed,
     FileNotFoundError,
+    InvalidDBML,
     InvalidFormatError,
+    InvalidSchema,
+    MissingDependency,
+    NotWritable,
     ProcessingError,
     ScavengrError,
+    UnsupportedSource,
     ValidationError,
 )
 
@@ -52,6 +57,11 @@ __all__ = [
     "InvalidFormatError",
     "ProcessingError",
     "ValidationError",
+    "UnsupportedSource",
+    "InvalidDBML",
+    "InvalidSchema",
+    "MissingDependency",
+    "NotWritable",
     # Constantes
     "Commands",
     "Formats",

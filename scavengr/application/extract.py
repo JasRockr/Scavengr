@@ -26,6 +26,7 @@ from scavengr.infrastructure.database import create_connector, create_scanner
 from scavengr.infrastructure.database.base_scanner import MetadataScanner
 from scavengr.infrastructure.database.connector import DatabaseConnector
 from scavengr.infrastructure.formatters import DBMLFormatter
+from scavengr.utils.exceptions import ProcessingError
 
 logger = logging.getLogger(__name__)
 
@@ -298,7 +299,7 @@ class ExtractMetadata:
         logger.info("Extrayendo metadatos...")
 
         if not self.scanner:
-            raise RuntimeError("Scanner no inicializado")
+            raise ProcessingError("la extracción", "el escáner no se inicializó")
 
         # Extraer cada tipo de metadata
         tables_data: List[Any] = (
