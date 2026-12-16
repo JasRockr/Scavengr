@@ -18,8 +18,8 @@ El instalador revisa el equipo, te pregunta qué motores vas a usar, te muestra 
     curl -fsSL https://scavengr.jsonrivera.dev/install.sh | sh
     ```
 
-!!! warning "Antes de la 0.0.5"
-    El instalador solo instala la 0.0.5 o una posterior. Mientras PyPI tenga la 0.0.4.post1, se detiene sin cambiar nada y te dice cómo instalar desde el código: `--from git+https://github.com/JasRockr/Scavengr` (`-From` en Windows).
+!!! note "Versión mínima"
+    El instalador solo instala la 0.0.5 o una posterior, la primera con las correcciones de la auditoría: si PyPI ofreciera una anterior, se detiene sin cambiar nada. Para instalar desde el código, `--from git+https://github.com/JasRockr/Scavengr` (`-From` en Windows).
 
 Así se ve el plan, en modo de prueba (una ejecución real en Linux):
 
@@ -111,8 +111,7 @@ Si prefieres no ejecutar un script descargado, [pipx](https://pipx.pypa.io/) y [
     uv tool uninstall scavengr
     ```
 
-!!! note "Versión publicada"
-    PyPI tiene todavía la 0.0.4.post1, anterior a las correcciones de la auditoría. Hasta que se publique la 0.0.5, instala desde el código con la misma orden: `pipx install "scavengr[postgres] @ git+https://github.com/JasRockr/Scavengr"` (o `uv tool install` con el mismo texto).
+Para instalar desde el código con pipx o uv, la misma orden con el repositorio: `pipx install "scavengr[postgres] @ git+https://github.com/JasRockr/Scavengr"` (o `uv tool install` con el mismo texto).
 
 ## Con pip, en un entorno virtual
 
@@ -150,7 +149,7 @@ pip install "scavengr[mssql]"        # SQL Server (pyodbc)
 pip install "scavengr[all-db]"       # los tres
 ```
 
-El comando `scavengr` existe mientras el entorno esté activo. La versión de PyPI (0.0.4.post1) todavía declara Python 3.8+; la rama `main` ya exige 3.11, porque la 3.10 dejó de recibir parches de seguridad el 1 de octubre de 2026.
+El comando `scavengr` existe mientras el entorno esté activo. Scavengr exige Python 3.11 o superior desde la 0.0.5, porque la 3.10 dejó de recibir parches de seguridad el 1 de octubre de 2026; las versiones anteriores declaraban 3.8+ y no tienen las correcciones de la auditoría.
 
 ## Desde el código
 

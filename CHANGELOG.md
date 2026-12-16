@@ -4,6 +4,8 @@ Los cambios notables de cada versión. El formato sigue [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.0.5] - 2026-12-20
+
 Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.com/JasRockr/Scavengr/blob/main/docs/auditoria-tecnica/README.md): estabilizar antes de agregar funciones.
 
 ### Added
@@ -40,9 +42,11 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - Bienvenida en el primer uso: la primera vez que se usa la CLI en una terminal, antes del comando, sale el nombre con los pasos para empezar, qué lee Scavengr de la base y qué drivers hay. Sale una vez (lo recuerda la marca `welcome` en la carpeta de configuración del usuario, que guarda solo la versión y la fecha), nunca sin terminal y nunca con `SCAVENGR_NO_WELCOME=1`. `SCAVENGR_CONFIG_DIR` cambia la carpeta.
 - Capturas de la bienvenida y del instalador en el README y en la guía de instalación, generadas por `scripts/capturas_pagina.py` (`--instalador`, con Docker) y cubiertas por la prueba que exige que estén al día.
 - La referencia de la API documenta `EnvConfigManager`, la caché de metadatos (`MetadataCache`, `default_cache_dir`) y `setup_logging`. Una prueba ejecuta los ejemplos de los docstrings: los que necesitan una base, archivos o la consola están marcados como ilustrativos.
+- Publicación en PyPI desde GitHub Actions (`.github/workflows/publish.yml`) con Trusted Publishing: sin tokens, al publicar una GitHub Release, con un solo build revisado por `twine check --strict`, el tag comprobado contra la versión construida, la aprobación del autor en el entorno `pypi` y atestaciones del build. El procedimiento está en `DEPLOYMENT.md`.
 
 ### Changed
 
+- **Licencia: Apache-2.0** desde esta versión (`LICENSE` con el texto oficial y `NOTICE` con el aviso de copyright, declarados en el paquete como expresión SPDX). Las versiones publicadas hasta la 0.0.4.post1 se distribuyeron bajo MIT y la conservan.
 - ruff es el único linter y formateador: `ruff format` y el orden de los imports bloquean en CI y corren en `pre-commit` con la misma versión (`ruff>=0.17,<0.18`). black, isort y flake8 salen de las dependencias de desarrollo y de `pre-commit`, donde aplicaban reglas que el CI no exigía. El código se reformateó una vez; ese commit está en `.git-blame-ignore-revs`.
 - Python mínimo: 3.11. La 3.10 dejó de recibir parches de seguridad el 1 de octubre de 2026 (M4).
 - Las dependencias pasan de versiones exactas a rangos (`>=x,<y`). Mínimos que suben por seguridad: `python-dotenv>=1.2.2` (PYSEC-2026-2270) y, en el build, `setuptools>=78.1.1` (CVE-2025-47273).
@@ -92,6 +96,7 @@ Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.co
 - El archivo `CNAME`: con la publicación desde GitHub Actions, el dominio se configura en Settings → Pages.
 - `PyMySQL` de los extras `mysql` y `all-db`: el conector usa `mysql-connector-python` y nunca lo importaba (N8).
 - `scavengr/utils/README.md`: repetía, con datos que ya no eran ciertos (el logger raíz, prefijos `[INFO]`), lo que documenta el docstring de `setup_logging`, ahora en la referencia de la API.
+- `scripts/publish.ps1`, `scripts/cleanup-release.ps1` y `scripts/README.md`: publicaban desde el equipo del autor con un token de PyPI, detectaban la rama protegida con `git push --dry-run` (que no ve las reglas del servidor, así que con el rol de administrador habrían empujado el release a `main` sin pasar el CI) y hacían `git add .`. Su README describía pasos que el script no hacía. Los reemplaza `publish.yml`.
 
 ### Fixed
 
@@ -208,7 +213,8 @@ Primera versión publicada.
 - Logging con colores ANSI.
 - Dependencias: `python-dotenv` y `openpyxl`, y los drivers de cada motor como extras (`postgres`, `mysql`, `mssql`, `all-db`). Python 3.8+.
 
-[Unreleased]: https://github.com/JasRockr/Scavengr/compare/v0.0.4.post1...HEAD
+[Unreleased]: https://github.com/JasRockr/Scavengr/compare/v0.0.5...HEAD
+[0.0.5]: https://github.com/JasRockr/Scavengr/compare/v0.0.4.post1...v0.0.5
 [0.0.4.post1]: https://github.com/JasRockr/Scavengr/compare/v0.0.4...v0.0.4.post1
 [0.0.4]: https://github.com/JasRockr/Scavengr/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/JasRockr/Scavengr/compare/v0.0.2...v0.0.3

@@ -24,10 +24,15 @@ def _leer(ruta):
 
 
 def _cerrados():
+    # Todas las versiones, no solo [Unreleased]: al publicar, los hallazgos cerrados
+    # pasan a la sección de su versión y siguen cerrados
     changelog = _leer("CHANGELOG.md")
     inicio = changelog.index("## [Unreleased]")
-    fin = changelog.index("\n## [", inicio + 1)
-    return set(CERRADO.findall(changelog[inicio:fin]))
+    cerrados = set(CERRADO.findall(changelog[inicio:]))
+    assert {"C1", "C2", "A4"} <= cerrados, (
+        "el CHANGELOG ya no lista los hallazgos cerrados"
+    )
+    return cerrados
 
 
 def _estado_readme():
