@@ -12,6 +12,7 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from scavengr.core.entities import Column, Relationship, Table
+from scavengr.utils.exceptions import FileNotFoundError, InvalidDBML
 
 # Un identificador DBML: palabra o texto entre comillas dobles
 _IDENT = r'(?:"[^"]+"|[\w]+)'
@@ -325,19 +326,18 @@ class DBMLParser:
 
         Raises:
             FileNotFoundError: Si el archivo DBML no existe
-            ValueError: Si el formato del archivo DBML es inválido
+            InvalidDBML: Si el archivo está vacío o no se puede leer (la causa, en
+                ``__cause__``)
         """
         if not os.path.exists(self.dbml_file_path):
-            raise FileNotFoundError(
-                f"Archivo DBML no encontrado: {self.dbml_file_path}"
-            )
+            raise FileNotFoundError(self.dbml_file_path, "Archivo DBML")
 
         try:
             with open(self.dbml_file_path, "r", encoding="utf-8-sig") as file:
                 dbml_content = file.read()
 
             if not dbml_content.strip():
-                raise ValueError(f"El archivo DBML está vacío: {self.dbml_file_path}")
+                raise InvalidDBML(f"El archivo DBML está vacío: {self.dbml_file_path}")
 
             # Parsear tablas
             self._parse_tables(dbml_content)
@@ -363,8 +363,10 @@ class DBMLParser:
             }
 
             return schema
+        except InvalidDBML:
+            raise
         except Exception as e:
-            raise ValueError(f"Error al parsear el archivo DBML: {str(e)}")
+            raise InvalidDBML(f"Error al parsear el archivo DBML: {e}") from e
 
     def _parse_tables(self, content: str) -> None:
         """

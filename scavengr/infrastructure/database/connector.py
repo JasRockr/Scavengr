@@ -47,7 +47,12 @@ except ImportError:
 
 from scavengr.config.config_manager import ConfigManager
 from scavengr.utils.constants import DatabaseDefaults
-from scavengr.utils.exceptions import ConnectionFailed, ProcessingError
+from scavengr.utils.exceptions import (
+    ConnectionFailed,
+    MissingDependency,
+    ProcessingError,
+    UnsupportedSource,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -214,12 +219,14 @@ class MSSQLConnector(DatabaseConnector):
             Optional[Any]: Objeto de conexión a SQL Server
 
         Raises:
-            ImportError: Si no está instalado el paquete pyodbc
+            MissingDependency: Si no está instalado el paquete pyodbc
             ConnectionFailed: Si hay un error al conectar
         """
         if not MSSQL_AVAILABLE:
-            raise ImportError(
-                "El paquete pyodbc no está instalado. Instálelo con: pip install pyodbc"
+            raise MissingDependency(
+                "Falta el driver de SQL Server (pyodbc). Instálalo con: "
+                'pip install "scavengr[mssql]"; scavengr info da la orden según cómo '
+                "instalaste Scavengr"
             )
 
         try:
@@ -270,12 +277,14 @@ class MySQLConnector(DatabaseConnector):
             Optional[Any]: Objeto de conexión a MySQL
 
         Raises:
-            ImportError: Si no está instalado el paquete mysql-connector-python
+            MissingDependency: Si no está instalado el paquete mysql-connector-python
             ConnectionFailed: Si hay un error al conectar
         """
         if not MYSQL_AVAILABLE:
-            raise ImportError(
-                "El paquete mysql-connector-python no está instalado. Instálelo con: pip install mysql-connector-python"
+            raise MissingDependency(
+                "Falta el driver de MySQL/MariaDB (mysql-connector-python). Instálalo con: "
+                'pip install "scavengr[mysql]"; scavengr info da la orden según cómo '
+                "instalaste Scavengr"
             )
 
         try:
@@ -315,12 +324,14 @@ class PostgreSQLConnector(DatabaseConnector):
             Optional[Any]: Objeto de conexión a PostgreSQL
 
         Raises:
-            ImportError: Si no está instalado el paquete psycopg2
+            MissingDependency: Si no está instalado el paquete psycopg2
             ConnectionFailed: Si hay un error al conectar
         """
         if not PGSQL_AVAILABLE:
-            raise ImportError(
-                "El paquete psycopg2 no está instalado. Instálelo con: pip install psycopg2-binary"
+            raise MissingDependency(
+                "Falta el driver de PostgreSQL (psycopg2). Instálalo con: "
+                'pip install "scavengr[postgres]"; scavengr info da la orden según cómo '
+                "instalaste Scavengr"
             )
 
         try:
@@ -359,7 +370,7 @@ def create_connector(config: Dict[str, Any]) -> DatabaseConnector:
         DatabaseConnector: Instancia del conector apropiado
 
     Raises:
-        ValueError: Si el tipo de base de datos no es soportado
+        UnsupportedSource: Si el tipo de base de datos no es soportado
     """
     db_type = config.get("type", "").upper()
 
@@ -370,7 +381,7 @@ def create_connector(config: Dict[str, Any]) -> DatabaseConnector:
     elif db_type == "POSTGRESQL":
         return PostgreSQLConnector(config)
     else:
-        raise ValueError(f"Tipo de base de datos no soportado: {db_type}")
+        raise UnsupportedSource(f"Tipo de base de datos no soportado: {db_type}")
 
 
 class ConnectionManager:

@@ -40,6 +40,7 @@ from scavengr.infrastructure.database.connector import (
     PostgreSQLConnector,
 )
 from scavengr.utils.constants import PostgreSQLOIDs
+from scavengr.utils.exceptions import UnsupportedSource
 
 
 class MSSQLScanner(MetadataScanner):
@@ -858,7 +859,7 @@ def create_scanner(connector: Any) -> MetadataScanner:
         MetadataScanner: Escáner apropiado para el tipo de base de datos
 
     Raises:
-        ValueError: Si el tipo de conector no es soportado
+        UnsupportedSource: Si el tipo de conector no es soportado
     """
     if isinstance(connector, MSSQLConnector):
         return MSSQLScanner(connector)
@@ -867,4 +868,6 @@ def create_scanner(connector: Any) -> MetadataScanner:
     elif isinstance(connector, PostgreSQLConnector):
         return PostgreSQLScanner(connector)
     else:
-        raise ValueError(f"Tipo de conector no soportado: {type(connector).__name__}")
+        raise UnsupportedSource(
+            f"Tipo de conector no soportado: {type(connector).__name__}"
+        )

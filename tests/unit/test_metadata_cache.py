@@ -72,7 +72,11 @@ class TestMetadataCache:
 
     def test_initialization_invalid_serialization(self, temp_cache_dir: Path) -> None:
         """Test error con formato de serialización inválido."""
-        with pytest.raises(ValueError, match="Serialization debe ser"):
+        # InvalidFormatError sigue siendo ValueError (M1, PR 10g)
+        with pytest.raises(
+            ValueError,
+            match="Formato no soportado: xml. Formatos válidos: json, pickle",
+        ):
             MetadataCache(cache_dir=str(temp_cache_dir), serialization="xml")
 
     def test_generate_cache_key_consistency(

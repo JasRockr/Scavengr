@@ -9,7 +9,12 @@ import json
 import os
 from typing import Any, Dict, List, Optional
 
-from scavengr.utils.exceptions import ProcessingError
+from scavengr.utils.exceptions import (
+    InvalidFormatError,
+    MissingDependency,
+    NotWritable,
+    ProcessingError,
+)
 
 try:
     from openpyxl import Workbook
@@ -52,9 +57,7 @@ class OutputWriter:
         """Validar permisos de escritura en la ruta de salida."""
         output_dir = os.path.dirname(self.output_path) or "."
         if not os.access(output_dir, os.W_OK):
-            raise PermissionError(
-                f"No se puede escribir en el directorio: {output_dir}"
-            )
+            raise NotWritable(f"No se puede escribir en el directorio: {output_dir}")
 
     def write(self, data: List[Dict[str, Any]]) -> None:
         """
@@ -64,9 +67,9 @@ class OutputWriter:
             data: Lista de diccionarios con los datos a escribir
 
         Raises:
-            PermissionError: Si no se puede escribir en la carpeta de salida.
-            ImportError: Si el formato es Excel y falta openpyxl.
-            ValueError: Si el formato no está soportado.
+            NotWritable: Si no se puede escribir en la carpeta de salida.
+            MissingDependency: Si el formato es Excel y falta openpyxl.
+            InvalidFormatError: Si el formato no está soportado.
             ProcessingError: Si ocurre un error durante la escritura.
         """
         self._validate_output_permissions()
@@ -76,13 +79,13 @@ class OutputWriter:
             self._write_json(data)
         elif self.output_format == "excel":
             if not EXCEL_SUPPORT:
-                raise ImportError(
+                raise MissingDependency(
                     "La exportación a Excel requiere openpyxl. "
                     "Instálala con: pip install openpyxl"
                 )
             self._write_excel(data)
         else:
-            raise ValueError(f"Formato no soportado: {self.output_format}")
+            raise InvalidFormatError(self.output_format, ["csv", "excel", "json"])
 
     def _write_csv(self, data: List[Dict[str, Any]]) -> None:
         """

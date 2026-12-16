@@ -2,13 +2,22 @@
 ==============================
 
 Excepciones personalizadas para Scavengr.
-Todas las excepciones del proyecto heredan de ScavengrError.
+Todas las excepciones del proyecto heredan de ScavengrError. Las que reemplazan a una
+excepción de Python (``ValueError``, ``ImportError``, ``PermissionError``,
+``FileNotFoundError``) heredan también de ella: quien la capturaba no nota el cambio.
 
 Author: Json Rivera
 """
 
+import builtins
+
 __all__ = [
     "ScavengrError",
+    "UnsupportedSource",
+    "InvalidDBML",
+    "InvalidSchema",
+    "MissingDependency",
+    "NotWritable",
     "ConfigError",
     "ConnectionFailed",
     "FileNotFoundError",
@@ -27,7 +36,7 @@ class ScavengrError(Exception):
     pass
 
 
-class FileNotFoundError(ScavengrError):
+class FileNotFoundError(ScavengrError, builtins.FileNotFoundError):
     """Excepción para archivos no encontrados.
 
     Args:
@@ -49,7 +58,7 @@ class FileNotFoundError(ScavengrError):
         )
 
 
-class InvalidFormatError(ScavengrError):
+class InvalidFormatError(ScavengrError, ValueError):
     """Excepción para formatos de archivo no válidos.
 
     Args:
@@ -133,3 +142,30 @@ class ConnectionFailed(ScavengrError):
     """
 
     pass
+
+
+class UnsupportedSource(ScavengrError, ValueError):
+    """Motor de base de datos o conector que Scavengr no soporta.
+
+    Examples:
+        >>> raise UnsupportedSource("Tipo de base de datos no soportado: ORACLE")
+        Traceback (most recent call last):
+            ...
+        scavengr.utils.exceptions.UnsupportedSource: Tipo de base de datos no soportado: ORACLE
+    """
+
+
+class InvalidDBML(ScavengrError, ValueError):
+    """Archivo DBML vacío o que no se puede leer. El error original queda en ``__cause__``."""
+
+
+class InvalidSchema(ScavengrError, ValueError):
+    """Esquema del dominio incoherente (una FK con columnas desparejas) o ausente."""
+
+
+class MissingDependency(ScavengrError, ImportError):
+    """Falta un paquete opcional: el driver de un motor u openpyxl para Excel."""
+
+
+class NotWritable(ScavengrError, PermissionError):
+    """No se puede escribir en la carpeta de salida."""
