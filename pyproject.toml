@@ -11,7 +11,8 @@ dynamic = ["version"]
 description = "Scavengr — Recolector y documentador de metadatos en bases de datos"
 readme = "README.md"
 requires-python = ">=3.11"
-license = "MIT"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 authors = [
   { name = "Json Rivera", email = "jsonrivera@proton.me" }
 ]

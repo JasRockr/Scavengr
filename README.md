@@ -221,7 +221,7 @@ La [auditoría técnica](https://github.com/JasRockr/Scavengr/blob/main/docs/aud
 
 ## Licencia y contacto
 
-MIT. Ver [LICENSE](https://github.com/JasRockr/Scavengr/blob/main/LICENSE).
+Apache-2.0 desde la 0.0.5. Ver [LICENSE](https://github.com/JasRockr/Scavengr/blob/main/LICENSE) y [NOTICE](https://github.com/JasRockr/Scavengr/blob/main/NOTICE). Las versiones publicadas hasta la 0.0.4.post1 se distribuyeron bajo la licencia MIT y la conservan.
 
 Json Rivera ([@JasRockr](https://github.com/JasRockr)) · [jsonrivera@proton.me](mailto:jsonrivera@proton.me) · [Issues](https://github.com/JasRockr/Scavengr/issues)
 
