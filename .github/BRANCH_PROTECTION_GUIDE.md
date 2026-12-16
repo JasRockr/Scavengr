@@ -32,4 +32,4 @@ gh api repos/JasRockr/Scavengr/rulesets/<id>
 
 ## Publicar en PyPI
 
-No hay workflow de publicación. Las versiones se publican a mano con `scripts/publish.ps1` (ver [scripts/README.md](../scripts/README.md)).
+Lo publica `.github/workflows/publish.yml` al publicar una GitHub Release, con Trusted Publishing y la aprobación del autor en el entorno `pypi`. Nada se publica desde un equipo ni con push directo a `main`: el commit de la versión llega a `main` por PR, con los cuatro checks. El procedimiento está en [DEPLOYMENT.md](../DEPLOYMENT.md#releases).

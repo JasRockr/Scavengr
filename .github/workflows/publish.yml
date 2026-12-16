@@ -1,0 +1,63 @@
+name: Publish
+
+# Publica en PyPI al publicar una GitHub Release, con Trusted Publishing (OIDC): sin
+# tokens. El entorno `pypi` pide la aprobación del autor antes de subir. Detalle en
+# DEPLOYMENT.md ("Releases").
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  # Un solo build: lo que se revisa aquí es exactamente lo que se sube
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0  # setuptools-scm calcula la versión con el tag
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install "build>=1.2,<2" "twine>=6,<7"
+      - run: python -m build
+      - run: twine check --strict dist/*
+      # El tag llega por una variable de entorno, nunca interpolado en el script
+      - name: El tag es la versión que se construyó
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          case "$TAG" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "El tag '$TAG' no tiene la forma vX.Y.Z"; exit 1 ;;
+          esac
+          version="${TAG#v}"
+          ls dist
+          if [ ! -f "dist/scavengr-$version.tar.gz" ] || [ ! -f "dist/scavengr-$version-py3-none-any.whl" ]; then
+            echo "dist/ no tiene la versión $version del tag: ¿el tag apunta a este commit?"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/scavengr/
+    permissions:
+      id-token: write  # solo este job: el token OIDC que PyPI acepta en lugar de una contraseña
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      # Sube con Trusted Publishing y genera las atestaciones del build
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
