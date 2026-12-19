@@ -424,6 +424,49 @@ class TestMSSQLConnector:
 
     @mock.patch("scavengr.infrastructure.database.connector.MSSQL_AVAILABLE", True)
     @mock.patch("scavengr.infrastructure.database.connector.mssql")
+    def test_driver_odbc_no_instalado_dice_cuales_hay(self, mock_mssql, mssql_config):
+        """[N32] Si el driver ODBC pedido no está instalado, el error lo dice, nombra
+        los que hay y remite a `scavengr info`, en lugar del IM002 crudo del driver."""
+        mssql_config["driver"] = "ODBC Driver 18 for SQL Server"
+        mock_mssql.drivers.return_value = [
+            "SQL Server",
+            "Microsoft Excel Driver (*.xls)",
+            "ODBC Driver 17 for SQL Server",
+        ]
+
+        with pytest.raises(ConnectionFailed) as exc_info:
+            MSSQLConnector(mssql_config).connect()
+
+        mensaje = str(exc_info.value)
+        assert "ODBC Driver 18 for SQL Server" in mensaje
+        assert "no está instalado" in mensaje
+        assert "SQL Server, ODBC Driver 17 for SQL Server" in mensaje
+        assert "Excel" not in mensaje
+        assert "scavengr info" in mensaje
+        mock_mssql.connect.assert_not_called()
+
+    @mock.patch("scavengr.infrastructure.database.connector.MSSQL_AVAILABLE", True)
+    @mock.patch("scavengr.infrastructure.database.connector.mssql")
+    def test_ningun_driver_odbc_instalado(self, mock_mssql, mssql_config):
+        mock_mssql.drivers.return_value = ["Microsoft Access Driver (*.mdb)"]
+
+        with pytest.raises(ConnectionFailed) as exc_info:
+            MSSQLConnector(mssql_config).connect()
+
+        assert "ningún driver ODBC" in str(exc_info.value)
+        mock_mssql.connect.assert_not_called()
+
+    @mock.patch("scavengr.infrastructure.database.connector.MSSQL_AVAILABLE", True)
+    @mock.patch("scavengr.infrastructure.database.connector.mssql")
+    def test_driver_instalado_conecta(self, mock_mssql, mssql_config):
+        mock_mssql.drivers.return_value = ["ODBC Driver 17 for SQL Server"]
+
+        MSSQLConnector(mssql_config).connect()
+
+        mock_mssql.connect.assert_called_once()
+
+    @mock.patch("scavengr.infrastructure.database.connector.MSSQL_AVAILABLE", True)
+    @mock.patch("scavengr.infrastructure.database.connector.mssql")
     def test_connect_validates_connection(self, mock_mssql, mssql_config):
         """Debe validar que la conexión se estableció."""
         # Simular conexión None (fallo silencioso)

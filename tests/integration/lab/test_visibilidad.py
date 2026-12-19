@@ -1,8 +1,9 @@
-"""[C3][N11] El usuario de solo lectura ve lo mismo que el administrador, o la extracción lo avisa.
+"""[C3][N11][N30] El usuario de solo lectura ve lo mismo que el administrador, o la extracción lo avisa.
 
 - C3: en PostgreSQL, `lector` no veía ninguna PK (`information_schema` oculta las restricciones
   de las tablas de otro dueño) y la extracción terminaba en éxito.
 - N11: en SQL Server, sin `VIEW DEFINITION`, `lector` no ve los `default` y nada lo decía.
+- N30: esos avisos van también comentados en el DBML.
 """
 
 import pytest
@@ -99,3 +100,19 @@ def test_mssql_lector_avisa_los_default_ocultos(lab_env_file, tmp_path):
     avisos = " ".join(result.warnings)
     assert "VIEW DEFINITION" in avisos
     assert "dbo.clientes.saldo" in avisos and "ventas.pedidos.estado" in avisos
+
+
+def test_mssql_lector_comenta_los_default_ocultos_en_el_dbml(
+    lab_env_file, tmp_path, dbml_check
+):
+    """[N30] El aviso de los default ocultos va también comentado en el DBML, que sigue
+    siendo válido para el parser oficial."""
+    _, result = _extraer(lab_env_file("mssql", "lector"), tmp_path)
+    with open(result.output_path, encoding="utf-8-sig") as handle:
+        dbml = handle.read()
+    comentarios = [linea for linea in dbml.splitlines() if linea.startswith("//")]
+    assert "// Avisos de visibilidad: este DBML puede estar incompleto." in comentarios
+    aviso = next(c for c in comentarios if "VIEW DEFINITION" in c)
+    assert "dbo.clientes.saldo" in aviso and "ventas.pedidos.estado" in aviso
+    resultado = dbml_check(dbml)
+    assert resultado["valid"], resultado["output"]

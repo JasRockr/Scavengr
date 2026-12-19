@@ -239,6 +239,16 @@ class TestDBMLFormatterFormat:
         assert "* 2 Tablas" in dbml
         assert "* 6 Campos" in dbml
 
+    def test_nota_del_project_sin_tabuladores(self, sample_schema, sample_metadata):
+        """La nota del Project usa la misma sangría en todas sus líneas: antes, Tablas
+        y Campos iban con tabuladores y el resto con espacios."""
+        dbml = DBMLFormatter(schema=sample_schema, metadata=sample_metadata).format()
+        inicio = dbml.index("  note: '''")
+        fin = dbml.index("'''", inicio + 11)
+        nota = [linea for linea in dbml[inicio:fin].splitlines()[1:] if linea.strip()]
+        assert nota and all(linea.startswith("    ") for linea in nota), nota
+        assert "\t" not in dbml[: dbml.index("Table ")]
+
     def test_format_generates_table_definitions(self, sample_schema, sample_metadata):
         """Test que genera definiciones de tablas."""
         formatter = DBMLFormatter(schema=sample_schema, metadata=sample_metadata)

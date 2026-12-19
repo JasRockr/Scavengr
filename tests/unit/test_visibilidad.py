@@ -1,4 +1,4 @@
-"""[C3][N11][N14] PK por (schema, table) y avisos explícitos cuando la visibilidad es incompleta."""
+"""[C3][N11][N14][N30] PK por (schema, table) y avisos explícitos cuando la visibilidad es incompleta, también en el DBML."""
 
 from unittest import mock
 
@@ -119,6 +119,50 @@ class TestAvisos:
 
     def test_escaner_base_sin_avisos(self):
         assert _Escaner().get_visibility_warnings() == []
+
+
+class TestAvisosEnElDbml:
+    """[N30] Lo que no se pudo ver va también comentado en el DBML, no solo en el
+    resultado: quien recibe el archivo sin la consola sabe que está incompleto."""
+
+    ENCABEZADO = "// Avisos de visibilidad: este DBML puede estar incompleto."
+
+    @staticmethod
+    def _dbml(tmp_path):
+        return (tmp_path / "e.dbml").read_text(encoding="utf-8-sig")
+
+    def test_avisos_del_escaner_van_comentados(self, tmp_path):
+        aviso = "No se ven los valores por defecto de 1 columna (dbo.t.c): falta el permiso VIEW DEFINITION."
+        _ejecutar(
+            _scanner(pks=[("public", "clientes", "id", 1)], avisos=[aviso]), tmp_path
+        )
+
+        lineas = self._dbml(tmp_path).splitlines()
+        assert self.ENCABEZADO in lineas
+        assert f"//   {aviso}" in lineas
+
+    def test_sin_pk_visible_va_comentado(self, tmp_path):
+        result, _ = _ejecutar(_scanner(pks=[]), tmp_path)
+
+        aviso = next(w for w in result.warnings if "llave primaria" in w)
+        assert f"//   {aviso}" in self._dbml(tmp_path).splitlines()
+
+    def test_aviso_de_varias_lineas_queda_comentado_entero(self, tmp_path):
+        _ejecutar(
+            _scanner(
+                pks=[("public", "clientes", "id", 1)], avisos=["primera\nsegunda"]
+            ),
+            tmp_path,
+        )
+
+        lineas = self._dbml(tmp_path).splitlines()
+        assert "//   primera" in lineas and "//   segunda" in lineas
+        assert "segunda" not in [linea.strip() for linea in lineas]
+
+    def test_sin_avisos_no_hay_bloque(self, tmp_path):
+        _ejecutar(_scanner(pks=[("public", "clientes", "id", 1)]), tmp_path)
+
+        assert "Avisos de visibilidad" not in self._dbml(tmp_path)
 
 
 class TestAvisoMssql:
