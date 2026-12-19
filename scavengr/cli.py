@@ -23,6 +23,7 @@ Author: Json Rivera
 """
 
 import argparse
+import codecs
 import logging
 import os
 import platform
@@ -549,16 +550,69 @@ def _configure_logging(verbose: bool, console: Console) -> None:
     package.addHandler(handler)
 
 
+def _console_output_codepage() -> int:
+    """Página de códigos de salida de la consola de Windows; 0 sin consola o fuera de
+    Windows."""
+    if sys.platform != "win32":
+        return 0
+    import ctypes
+
+    try:
+        return int(ctypes.windll.kernel32.GetConsoleOutputCP())
+    except (AttributeError, OSError):
+        return 0
+
+
+def _redirected_encoding() -> Optional[str]:
+    """Codificación para la salida redirigida en Windows, o None para dejar la de Python.
+
+    Con la salida redirigida, Python escribe en la página ANSI (cp1252), pero PowerShell
+    lee la salida de un programa con la página de la consola (cp850 en español) y
+    ``scavengr ... 2> errores.txt`` guardaba "configuraci¾n" (N29). Escribir en la
+    página de la consola es lo que entienden PowerShell, ``type`` y ``more``. Si quien
+    ejecuta pide una codificación (``PYTHONIOENCODING``, ``PYTHONUTF8=1`` o
+    ``-X utf8``), manda la suya.
+    """
+    utf8_option = getattr(sys, "_xoptions", {}).get("utf8")
+    if (
+        os.environ.get("PYTHONIOENCODING")
+        or os.environ.get("PYTHONUTF8") == "1"
+        or utf8_option in (True, "1")
+    ):
+        return None
+    codepage = _console_output_codepage()
+    if not codepage:
+        return None
+    name = "utf-8" if codepage == 65001 else f"cp{codepage}"
+    try:
+        return codecs.lookup(name).name
+    except LookupError:
+        return None
+
+
 def _ensure_encodable_streams() -> None:
-    """En una consola que no es UTF-8 (cp1252 en Windows), reemplaza lo que no se puede
-    escribir en lugar de abortar con UnicodeEncodeError (N2)."""
+    """Prepara stdout y stderr para escribir sin romper.
+
+    En una consola que no es UTF-8 (cp1252 en Windows), lo que no se puede escribir sale
+    como ``?`` en lugar de abortar con UnicodeEncodeError (N2). Con la salida redirigida
+    en Windows, escribe en la página de la consola (N29); solo en los flujos del proceso,
+    no en los que pone quien llama a ``main()`` para capturar la salida.
+    """
+    redirected = _redirected_encoding()
+    own_streams = (sys.__stdout__, sys.__stderr__)
     for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None:
+            continue
         encoding = (getattr(stream, "encoding", None) or "").lower().replace("-", "")
-        if encoding != "utf8" and hasattr(stream, "reconfigure"):
-            try:
-                stream.reconfigure(errors="replace")
-            except (ValueError, OSError):
-                pass
+        own = any(stream is candidate for candidate in own_streams)
+        try:
+            if redirected and own and not stream.isatty():
+                reconfigure(encoding=redirected, errors="replace")
+            elif encoding != "utf8":
+                reconfigure(errors="replace")
+        except (ValueError, OSError):
+            pass
 
 
 # ===================================================================
