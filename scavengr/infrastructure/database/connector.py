@@ -98,6 +98,33 @@ def _odbc_value(value: Any) -> str:
     return text
 
 
+def _require_odbc_driver(driver: str) -> None:
+    """Falla con un mensaje claro si el driver ODBC pedido no está instalado (N32).
+
+    Sin esto, el error es el IM002 del administrador de ODBC ("Data source name not
+    found…"), que no dice qué falta. Si pyodbc no devuelve una lista, se intenta conectar
+    igual y decide el driver.
+    """
+    installed = mssql.drivers()
+    if not isinstance(installed, (list, tuple)):
+        return
+    if driver in installed:
+        return
+    # Los de Access, Excel o texto no sirven para SQL Server: solo ensucian el mensaje
+    sql_server = [name for name in installed if "SQL Server" in name]
+    if not sql_server:
+        raise ConnectionFailed(
+            f"No hay ningún driver ODBC de SQL Server instalado y DB_DRIVER pide "
+            f"«{driver}». Instala el ODBC Driver 18 for SQL Server de Microsoft; "
+            "scavengr info muestra los drivers ODBC del equipo."
+        )
+    raise ConnectionFailed(
+        f"El driver ODBC «{driver}» no está instalado. Los de SQL Server que hay: "
+        f"{', '.join(sql_server)}. Revisa DB_DRIVER; scavengr info muestra los "
+        "drivers ODBC del equipo."
+    )
+
+
 class DatabaseConnector:
     """
     Clase base para conectores de bases de datos.
@@ -233,6 +260,7 @@ class MSSQLConnector(DatabaseConnector):
             driver = _config_value(
                 self.config, "driver", "DB_DRIVER", DatabaseDefaults.MSSQL_DRIVER
             )
+            _require_odbc_driver(str(driver))
             # Sin puerto, el host va solo: así funcionan las instancias con nombre (host\SQLEXPRESS)
             port = _config_value(self.config, "port", "DB_PORT", None)
             server = f"{self.config['host']},{port}" if port else self.config["host"]
