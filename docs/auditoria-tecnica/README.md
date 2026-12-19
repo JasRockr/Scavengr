@@ -177,16 +177,18 @@ Ninguna fase empieza sin pasar la puerta de la anterior. Como el primer caso de 
 
 Caben en una semana y quitan los resultados incorrectos más graves mientras avanza la reescritura. Cada uno lleva un test de integración contra el laboratorio.
 
-- [ ] **C1** `connector.py`: leer `config.get("port") or config.get("DB_PORT")` (igual con `driver`) y añadir el puerto en SQL Server (`SERVER=host,port`).
-- [ ] **A1** `env_config.py`: un `--env-file` explícito es exclusivo (solo ese archivo más las variables del proceso). Sin él, el orden es variables del proceso > `.env.local` > `.env` > `~/.scavengr.env`. Mostrar qué archivo se cargó.
-- [ ] **C2 + C3** `scanners.py`: leer PK y FK de PostgreSQL desde `pg_constraint`, no desde `information_schema`. La consulta de abajo, probada con el rol `lector`, devolvió las 4 FK correctas, la compuesta con sus columnas en orden.
-- [ ] **C4** `dbml_parser.py`: aceptar nombres y tipos entre comillas, o adelantar el cambio a pydbml.
-- [ ] **A2** `extract.py`, `dbml_formatter.py`: asociar índices y FK por `(schema, table)`, nunca solo por el nombre de la tabla.
-- [ ] **A3**: escribir los índices por expresión con backticks (DBML los admite: ``(`lower(estado)`)``). En MySQL, corregir el orden de los campos de los índices (`is_unique` en 3, columnas en 4) y usar `COLUMN_TYPE` en lugar de `DATA_TYPE`.
-- [ ] **C5 (parcial)** `services.py`: separar camelCase y PascalCase; agregar `email`, `correo`, `telefono`, `celular`, `nombre(s)`, `apellido(s)`, `direccion`, `documento`, `identificacion`, `salario` y `sueldo`; subir tarjetas y CVV a CRÍTICO; exigir la palabra completa en patrones de 2–3 letras (`fe`, `ips`).
-- [ ] **A6** `connector.py`: escapar los valores ODBC entre llaves (`PWD={...}`, duplicando `}`) y exponer `encrypt` y `trust_server_certificate`.
-- [ ] **M1** `pyproject.toml`: `python-dotenv>=1.0,<2`, `openpyxl>=3.1,<4`, `requires-python>=3.10`.
-- [ ] **M4**: fusionar `release/v0.0.4` en `main`; CI en GitHub Actions con pytest en Python 3.10–3.13 y PostgreSQL, MySQL y SQL Server; corregir los 5 tests que dependen del entorno; tests dorados que validen cada DBML con `@dbml/core`.
+Estado al cerrar la Fase 0: todos salieron en la 0.0.5. Cada casilla dice el PR que la cerró; el detalle está en el [CHANGELOG](../../CHANGELOG.md).
+
+- [x] **C1** `connector.py`: leer `config.get("port") or config.get("DB_PORT")` (igual con `driver`) y añadir el puerto en SQL Server (`SERVER=host,port`). Hecho en #16.
+- [x] **A1** `env_config.py`: un `--env-file` explícito es exclusivo (solo ese archivo más las variables del proceso). Sin él, el orden es variables del proceso > `.env.local` > `.env` > `~/.scavengr.env`. Mostrar qué archivo se cargó. Hecho en #17.
+- [x] **C2 + C3** `scanners.py`: leer PK y FK de PostgreSQL desde `pg_constraint`, no desde `information_schema`. La consulta de abajo, probada con el rol `lector`, devolvió las 4 FK correctas, la compuesta con sus columnas en orden. Hecho en #19 (C2) y #21 (C3).
+- [x] **C4** `dbml_parser.py`: aceptar nombres y tipos entre comillas, o adelantar el cambio a pydbml. Hecho en #27, sin adelantar pydbml.
+- [x] **A2** `extract.py`, `dbml_formatter.py`: asociar índices y FK por `(schema, table)`, nunca solo por el nombre de la tabla. Hecho en #25.
+- [x] **A3**: escribir los índices por expresión con backticks (DBML los admite: ``(`lower(estado)`)``). En MySQL, corregir el orden de los campos de los índices (`is_unique` en 3, columnas en 4) y usar `COLUMN_TYPE` en lugar de `DATA_TYPE`. Hecho en #26.
+- [x] **C5 (parcial)** `services.py`: separar camelCase y PascalCase; agregar `email`, `correo`, `telefono`, `celular`, `nombre(s)`, `apellido(s)`, `direccion`, `documento`, `identificacion`, `salario` y `sueldo`; subir tarjetas y CVV a CRÍTICO; exigir la palabra completa en patrones de 2–3 letras (`fe`, `ips`). Hecho en #30. El resto de C5 (reglas en YAML y muestreo opcional) queda para las fases siguientes del roadmap.
+- [x] **A6** `connector.py`: escapar los valores ODBC entre llaves (`PWD={...}`, duplicando `}`) y exponer `encrypt` y `trust_server_certificate`. Hecho en #16.
+- [x] **M1** `pyproject.toml`: `python-dotenv>=1.2.2,<2` (el mínimo sube por PYSEC-2026-2270), `openpyxl>=3.1,<4`, `requires-python>=3.11` (la 3.10 dejó de recibir parches de seguridad el 1 oct 2026). Hecho en #4 y #5; la parte de librería (sin `print()`, excepciones que heredan de `ScavengrError`) en #16, #17 y #36.
+- [x] **M4**: fusionar `release/v0.0.4` en `main`; CI en GitHub Actions con pytest en Python 3.11–3.14 y PostgreSQL, MySQL y SQL Server; corregir los 5 tests que dependen del entorno; tests dorados que validen cada DBML con `@dbml/core`. Hecho en #2, #4 y #5.
 
 ```sql
 -- PK/FK visibles para cualquier usuario con CONNECT, con esquema y orden de columnas
