@@ -24,6 +24,8 @@ En una terminal interactiva (con colores), la salida es más visual: los resúme
 
 Sin terminal (al redirigir a un archivo, en un pipe, en CI o con `NO_COLOR`), la salida es la de los ejemplos de esta guía: una línea por mensaje, con `Aviso:` y `Error:`, para que la lean otros programas. `FORCE_COLOR` sin terminal colorea esas mismas líneas. Los datos son los mismos en los dos casos.
 
+En Windows, la salida redirigida va en la página de códigos de la consola (cp850 en una consola en español), que es la que usa PowerShell para leer lo que escribe un programa: los acentos llegan bien con `2> errores.txt`, con un pipe (`scavengr info | Select-String …`) y con cualquier redirección en Windows PowerShell 5.1. Con `>` en PowerShell 7.4 o posterior y en `cmd`, el archivo guarda los bytes sin convertir, en esa misma página: `type` lo muestra bien, pero un editor que espera UTF-8 no. Para que todo salga en UTF-8, pon la consola en UTF-8 antes de ejecutar: `[Console]::OutputEncoding = [Text.Encoding]::UTF8` en PowerShell o `chcp 65001` en `cmd`. Si defines `PYTHONIOENCODING` o `PYTHONUTF8=1`, Scavengr usa esa codificación. Los archivos de texto que escribe con `-o` (DBML, CSV, JSON y reportes) van siempre en UTF-8.
+
 === "Windows (PowerShell)"
 
     ```powershell
