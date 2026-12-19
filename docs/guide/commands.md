@@ -116,10 +116,15 @@ Configuración cargada desde: lector.env
 Base de datos: mssql en localhost:14333
 Aviso: No se ven los valores por defecto de 2 columnas (dbo.clientes.saldo, ventas.pedidos.estado): falta el permiso VIEW DEFINITION. El DBML sale sin esos default.
 Aviso: La base tiene objetos que esta versión no extrae: 1 comentario. Van listados al inicio del DBML.
-DBML generado: esquema.dbml (6 tablas, 21 columnas, 4 relaciones, 1,434 bytes)
+DBML generado: esquema.dbml (6 tablas, 21 columnas, 4 relaciones, 1,662 bytes)
 ```
 
-También avisa si no ve ninguna tabla o si ninguna tabla tiene llave primaria visible.
+También avisa si no ve ninguna tabla o si ninguna tabla tiene llave primaria visible. Estos avisos van también comentados al inicio del DBML, para que quien reciba el archivo sin ver la consola sepa que puede estar incompleto:
+
+```text
+// Avisos de visibilidad: este DBML puede estar incompleto.
+//   No se ven los valores por defecto de 2 columnas (dbo.clientes.saldo, ventas.pedidos.estado): falta el permiso VIEW DEFINITION. El DBML sale sin esos default.
+```
 
 Nada se descarta en silencio. Lo que la base tiene y DBML no puede representar va en el DBML como comentario o como nota, y `extract` lo avisa:
 

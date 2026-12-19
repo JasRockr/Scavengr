@@ -304,6 +304,18 @@ class DBMLFormatter:
         dbml_content.append("}")
         dbml_content.append("")
 
+        # Lo que el usuario no pudo ver: el archivo lo dice aunque nadie vea la consola
+        # (N30). Cada línea de un aviso va comentada.
+        visibility = self.metadata.get("visibility_warnings") or []
+        if visibility:
+            dbml_content.append(
+                "// Avisos de visibilidad: este DBML puede estar incompleto."
+            )
+            for warning in visibility:
+                for line in str(warning).splitlines() or [""]:
+                    dbml_content.append(f"//   {line}")
+            dbml_content.append("")
+
         # Lo que la base tiene y esta versión no extrae: listado, nunca callado (N26)
         unextracted = self.metadata.get("unextracted") or []
         if unextracted:

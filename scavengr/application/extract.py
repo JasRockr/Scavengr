@@ -227,7 +227,10 @@ class ExtractMetadata:
                 f"Esquema normalizado: {len(schema.tables)} tablas, {sum(len(t.columns) for t in schema.tables)} columnas"
             )
 
-            # Paso 4: Generar archivo DBML
+            # Paso 4: Generar archivo DBML, con lo que no se pudo ver comentado (N30)
+            schema.metadata["visibility_warnings"] = self._scan_warnings(
+                raw_metadata, schema
+            )
             self._generate_dbml(schema, output_path)
 
             # Paso 5: Cerrar conexión
@@ -368,6 +371,30 @@ class ExtractMetadata:
         Returns:
             List[str]: Avisos para ``ExtractionResult.warnings``.
         """
+        warnings = self._scan_warnings(raw_metadata, schema)
+        unextracted = _summarize_unextracted(raw_metadata.get("unextracted", []))
+        if unextracted:
+            warnings.append(
+                f"La base tiene objetos que esta versión no extrae: {unextracted}. "
+                "Van listados al inicio del DBML."
+            )
+        warnings.extend(self._dbml_gaps)
+        return warnings
+
+    def _scan_warnings(
+        self, raw_metadata: Dict[str, Any], schema: DatabaseSchema
+    ) -> List[str]:
+        """Lo que el usuario no pudo ver: sin tablas, sin PK o lo que avisa el escáner.
+
+        Va en el resultado y, comentado, al inicio del DBML (N30).
+
+        Args:
+            raw_metadata: Metadatos crudos (con los avisos del escáner).
+            schema: Esquema ya normalizado.
+
+        Returns:
+            List[str]: Avisos de visibilidad.
+        """
         warnings: List[str] = []
         if not schema.tables:
             warnings.append(
@@ -384,13 +411,6 @@ class ExtractMetadata:
                 "permiso para ver las restricciones o que la base no las defina."
             )
         warnings.extend(raw_metadata.get("visibility_warnings", []))
-        unextracted = _summarize_unextracted(raw_metadata.get("unextracted", []))
-        if unextracted:
-            warnings.append(
-                f"La base tiene objetos que esta versión no extrae: {unextracted}. "
-                "Van listados al inicio del DBML."
-            )
-        warnings.extend(self._dbml_gaps)
         return warnings
 
     def _normalize_to_domain_entities(
