@@ -1,11 +1,13 @@
 """Salida de la CLI y efectos de la librería sobre la consola.
 
 - N2: la CLI no rompe con `UnicodeEncodeError` en una consola cp1252.
+- N29: con la salida redirigida en Windows, la CLI escribe en la página de la consola.
 - M1: la librería no imprime ni configura el logging global.
 - Salida de la CLI: cada mensaje una vez, sin fecha ni módulo salvo con `--verbose`,
   y con `NO_COLOR`/`FORCE_COLOR` respetados.
 """
 
+import io
 import logging
 import os
 import re
@@ -113,6 +115,123 @@ class TestConsolaCp1252:
         proceso = _cp1252("validate", "-i", str(path), cwd=tmp_path)
         assert proceso.returncode == 0, proceso.stderr.decode("cp1252", "replace")
         assert b"UnicodeEncodeError" not in proceso.stderr + proceso.stdout
+
+
+class _Terminal(io.BytesIO):
+    def isatty(self):
+        return True
+
+
+def _flujo(crudo):
+    """Un stdout/stderr como el de Python en Windows con la salida redirigida (cp1252)."""
+    return io.TextIOWrapper(crudo, encoding="cp1252", write_through=True)
+
+
+@pytest.fixture
+def windows(monkeypatch):
+    """Windows con una consola en cp850 (la OEM en español), sin pedir una codificación.
+
+    Devuelve una función que pone un stdout y un stderr falsos y da sus bytes. Se llama
+    dentro de la prueba: pytest reemplaza `sys.stdout`/`sys.stderr` entre el fixture y
+    la prueba.
+    """
+    monkeypatch.delenv("PYTHONIOENCODING", raising=False)
+    monkeypatch.delenv("PYTHONUTF8", raising=False)
+    monkeypatch.setattr(sys, "_xoptions", {})
+    pagina(monkeypatch, 850)
+
+    def instalar(err=None):
+        crudo_out, crudo_err = io.BytesIO(), err if err is not None else io.BytesIO()
+        out, err_ = _flujo(crudo_out), _flujo(crudo_err)
+        for nombre, flujo in (("stdout", out), ("stderr", err_)):
+            monkeypatch.setattr(f"sys.{nombre}", flujo)
+            monkeypatch.setattr(f"sys.__{nombre}__", flujo)
+        return crudo_out, crudo_err
+
+    return instalar
+
+
+def pagina(monkeypatch, codepage):
+    monkeypatch.setattr(
+        cli, "_console_output_codepage", lambda: codepage, raising=False
+    )
+
+
+class TestSalidaRedirigidaWindows:
+    """[N29] Al redirigir la salida en Windows, PowerShell la lee con la página de la
+    consola (cp850 en español); Python escribía en cp1252 y los acentos llegaban rotos:
+    `scavengr ... 2> errores.txt` guardaba "configuraci¾n"."""
+
+    def test_escribe_en_la_pagina_de_la_consola(self, windows):
+        crudo_out, crudo_err = windows()
+        cli._ensure_encodable_streams()
+        print("versión", file=sys.stdout)
+        print("configuración", file=sys.stderr)
+        assert crudo_out.getvalue().rstrip() == "versión".encode("cp850")
+        assert crudo_err.getvalue().rstrip() == "configuración".encode("cp850")
+
+    def test_lo_que_la_consola_no_tiene_sale_como_interrogacion(self, windows):
+        _, crudo_err = windows()
+        cli._ensure_encodable_streams()
+        print("esquema_数据 ✓", file=sys.stderr)
+        assert crudo_err.getvalue().rstrip() == b"esquema_?? ?"
+
+    def test_consola_utf8(self, windows, monkeypatch):
+        pagina(monkeypatch, 65001)
+        _, crudo_err = windows()
+        cli._ensure_encodable_streams()
+        print("configuración ✓", file=sys.stderr)
+        assert crudo_err.getvalue().rstrip() == "configuración ✓".encode("utf-8")
+
+    def test_terminal_interactiva_no_cambia(self, windows):
+        windows(err=_Terminal())
+        cli._ensure_encodable_streams()
+        assert sys.stderr.encoding == "cp1252"
+        assert sys.stdout.encoding == "cp850"
+
+    @pytest.mark.parametrize(
+        "pedido",
+        [
+            {"env": ("PYTHONIOENCODING", "cp1252")},
+            {"env": ("PYTHONUTF8", "1")},
+            {"xoptions": {"utf8": True}},
+        ],
+        ids=["PYTHONIOENCODING", "PYTHONUTF8", "-X utf8"],
+    )
+    def test_codificacion_pedida_se_respeta(self, windows, monkeypatch, pedido):
+        if "env" in pedido:
+            monkeypatch.setenv(*pedido["env"])
+        else:
+            monkeypatch.setattr(sys, "_xoptions", pedido["xoptions"])
+        windows()
+        cli._ensure_encodable_streams()
+        assert sys.stdout.encoding == "cp1252"
+        assert sys.stderr.encoding == "cp1252"
+
+    def test_no_toca_la_salida_que_captura_quien_llama(self, windows, monkeypatch):
+        """Quien llama a `main()` con su propio stdout (pytest, un programa que captura la
+        salida) lo lee en su codificación: solo cambian los flujos del proceso."""
+        windows()
+        propio = _flujo(io.BytesIO())
+        monkeypatch.setattr("sys.stderr", propio)
+        cli._ensure_encodable_streams()
+        assert sys.stderr.encoding == "cp1252"
+        assert sys.stdout.encoding == "cp850"
+
+    @pytest.mark.parametrize("codepage", [0, 99999])
+    def test_sin_consola_o_pagina_desconocida_no_cambia(
+        self, windows, monkeypatch, codepage
+    ):
+        """Un proceso sin consola (un servicio, una tarea programada) no tiene página que
+        imitar, y una página que Python no conoce tampoco: se queda la de Python."""
+        pagina(monkeypatch, codepage)
+        windows()
+        cli._ensure_encodable_streams()
+        assert sys.stderr.encoding == "cp1252"
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="fuera de Windows")
+    def test_fuera_de_windows_no_hay_pagina_de_consola(self):
+        assert cli._console_output_codepage() == 0
 
 
 class TestLibreriaSinEfectos:
