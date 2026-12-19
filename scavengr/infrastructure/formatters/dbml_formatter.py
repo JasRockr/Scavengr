@@ -293,8 +293,8 @@ class DBMLFormatter:
         dbml_content.append(
             f'    # "{db_info.get("database", "Unknown")}" Base de Datos'
         )
-        dbml_content.append(f"\t\t* {tables_count} Tablas")
-        dbml_content.append(f"\t\t* {columns_count} Campos")
+        dbml_content.append(f"    * {tables_count} Tablas")
+        dbml_content.append(f"    * {columns_count} Campos")
         dbml_content.append(f"    * Relaciones: {relationships_count}")
         dbml_content.append(f"    * Índices: {indexes_count}")
         dbml_content.append(
