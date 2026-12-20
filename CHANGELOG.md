@@ -6,7 +6,7 @@ Los cambios notables de cada versión. El formato sigue [Keep a Changelog](https
 
 ### Changed
 
-- La página de inicio muestra el instalador propio, con el comando para Linux y macOS y el de Windows, en lugar de `pip install`, y enlaza las otras formas de instalar. La captura del instalador se toma contra PyPI, sin `--from`: muestra la versión publicada que obtiene quien lo ejecuta. La bienvenida capturada lleva la versión del último corte del CHANGELOG; con la de setuptools-scm, después de publicar la 0.0.5 decía 0.0.6.
+- La página de inicio muestra el instalador propio en lugar de `pip install`: el comando para Linux y macOS y el de Windows van en un bloque centrado bajo la portada, cada uno con un botón para copiarlo ("Copiar" al pasar el mouse, "Copiado" al hacer clic, anunciado a lectores de pantalla), y un enlace a las otras formas de instalar. Sin JavaScript los botones no aparecen; si el portapapeles falla, la página lo dice y deja el comando seleccionado. La captura del instalador se toma contra PyPI, sin `--from`: muestra la versión publicada que obtiene quien lo ejecuta. La bienvenida capturada lleva la versión del último corte del CHANGELOG; con la de setuptools-scm, después de publicar la 0.0.5 decía 0.0.6.
 
 ## [0.0.5] - 2026-12-20
 
