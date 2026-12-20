@@ -4,6 +4,10 @@ Los cambios notables de cada versión. El formato sigue [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Changed
+
+- La página de inicio muestra el instalador propio, con el comando para Linux y macOS y el de Windows, en lugar de `pip install`, y enlaza las otras formas de instalar. La captura del instalador se toma contra PyPI, sin `--from`: muestra la versión publicada que obtiene quien lo ejecuta. La bienvenida capturada lleva la versión del último corte del CHANGELOG; con la de setuptools-scm, después de publicar la 0.0.5 decía 0.0.6.
+
 ## [0.0.5] - 2026-12-20
 
 Esta versión (0.0.5) es la Fase 0 de la [auditoría técnica](https://github.com/JasRockr/Scavengr/blob/main/docs/auditoria-tecnica/README.md): estabilizar antes de agregar funciones.

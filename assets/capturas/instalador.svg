@@ -1,141 +1,133 @@
-<svg class="rich-terminal" viewBox="0 30 994 679" xmlns="http://www.w3.org/2000/svg">
+<svg class="rich-terminal" viewBox="0 30 994 630" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
 
-    .terminal-609263197-matrix {
+    .terminal-1440504914-matrix {
         font-family: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-609263197-title {
+    .terminal-1440504914-title {
         font-size: 18px;
         font-weight: bold;
         font-family: system-ui, sans-serif;
     }
 
-    .terminal-609263197-r1 { fill: #f2a33a;font-weight: bold }
-.terminal-609263197-r2 { fill: #c9d1d9;font-weight: bold }
-.terminal-609263197-r3 { fill: #c9d1d9 }
-.terminal-609263197-r4 { fill: #7f868d }
+    .terminal-1440504914-r1 { fill: #f2a33a;font-weight: bold }
+.terminal-1440504914-r2 { fill: #c9d1d9;font-weight: bold }
+.terminal-1440504914-r3 { fill: #c9d1d9 }
+.terminal-1440504914-r4 { fill: #7f868d }
     </style>
 
     <defs>
-    <clipPath id="terminal-609263197-clip-terminal">
-      <rect x="0" y="0" width="975.0" height="657.8" />
+    <clipPath id="terminal-1440504914-clip-terminal">
+      <rect x="0" y="0" width="975.0" height="609.0" />
     </clipPath>
-    <clipPath id="terminal-609263197-line-0">
+    <clipPath id="terminal-1440504914-line-0">
     <rect x="0" y="1.5" width="976" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-609263197-line-1">
+<clipPath id="terminal-1440504914-line-1">
     <rect x="0" y="25.9" width="976" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-609263197-line-2">
+<clipPath id="terminal-1440504914-line-2">
     <rect x="0" y="50.3" width="976" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-609263197-line-3">
+<clipPath id="terminal-1440504914-line-3">
     <rect x="0" y="74.7" width="976" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-609263197-line-4">
+<clipPath id="terminal-1440504914-line-4">
     <rect x="0" y="99.1" width="976" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-609263197-line-5">
+<clipPath id="terminal-1440504914-line-5">
     <rect x="0" y="123.5" width="976" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-609263197-line-6">
+<clipPath id="terminal-1440504914-line-6">
     <rect x="0" y="147.9" width="976" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-609263197-line-7">
+<clipPath id="terminal-1440504914-line-7">
     <rect x="0" y="172.3" width="976" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-609263197-line-8">
+<clipPath id="terminal-1440504914-line-8">
     <rect x="0" y="196.7" width="976" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-609263197-line-9">
+<clipPath id="terminal-1440504914-line-9">
     <rect x="0" y="221.1" width="976" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-609263197-line-10">
+<clipPath id="terminal-1440504914-line-10">
     <rect x="0" y="245.5" width="976" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-609263197-line-11">
+<clipPath id="terminal-1440504914-line-11">
     <rect x="0" y="269.9" width="976" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-609263197-line-12">
+<clipPath id="terminal-1440504914-line-12">
     <rect x="0" y="294.3" width="976" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-609263197-line-13">
+<clipPath id="terminal-1440504914-line-13">
     <rect x="0" y="318.7" width="976" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-609263197-line-14">
+<clipPath id="terminal-1440504914-line-14">
     <rect x="0" y="343.1" width="976" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-609263197-line-15">
+<clipPath id="terminal-1440504914-line-15">
     <rect x="0" y="367.5" width="976" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-609263197-line-16">
+<clipPath id="terminal-1440504914-line-16">
     <rect x="0" y="391.9" width="976" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-609263197-line-17">
+<clipPath id="terminal-1440504914-line-17">
     <rect x="0" y="416.3" width="976" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-609263197-line-18">
+<clipPath id="terminal-1440504914-line-18">
     <rect x="0" y="440.7" width="976" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-609263197-line-19">
+<clipPath id="terminal-1440504914-line-19">
     <rect x="0" y="465.1" width="976" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-609263197-line-20">
+<clipPath id="terminal-1440504914-line-20">
     <rect x="0" y="489.5" width="976" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-609263197-line-21">
+<clipPath id="terminal-1440504914-line-21">
     <rect x="0" y="513.9" width="976" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-609263197-line-22">
+<clipPath id="terminal-1440504914-line-22">
     <rect x="0" y="538.3" width="976" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-609263197-line-23">
+<clipPath id="terminal-1440504914-line-23">
     <rect x="0" y="562.7" width="976" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-609263197-line-24">
-    <rect x="0" y="587.1" width="976" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-609263197-line-25">
-    <rect x="0" y="611.5" width="976" height="24.65"/>
             </clipPath>
     </defs>
 
-    <rect fill="#12161B" x="0" y="0" width="994" height="708.8" rx="8"/>
-    <g transform="translate(9, 41)" clip-path="url(#terminal-609263197-clip-terminal)">
+    <rect fill="#12161B" x="0" y="0" width="994" height="660.0" rx="8"/>
+    <g transform="translate(9, 41)" clip-path="url(#terminal-1440504914-clip-terminal)">
     
-    <g class="terminal-609263197-matrix">
-    <text class="terminal-609263197-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-609263197-line-0)">$&#160;</text><text class="terminal-609263197-r2" x="24.4" y="20" textLength="683.2" clip-path="url(#terminal-609263197-line-0)">sh&#160;install.sh&#160;--dry-run&#160;--engines&#160;postgres,mssql&#160;--from&#160;</text><text class="terminal-609263197-r3" x="976" y="20" textLength="12.2" clip-path="url(#terminal-609263197-line-0)">
-</text><text class="terminal-609263197-r2" x="0" y="44.4" textLength="488" clip-path="url(#terminal-609263197-line-1)">git+https://github.com/JasRockr/Scavengr</text><text class="terminal-609263197-r3" x="976" y="44.4" textLength="12.2" clip-path="url(#terminal-609263197-line-1)">
-</text><text class="terminal-609263197-r1" x="0" y="68.8" textLength="97.6" clip-path="url(#terminal-609263197-line-2)">&#160;&#160;&#160;_____</text><text class="terminal-609263197-r3" x="976" y="68.8" textLength="12.2" clip-path="url(#terminal-609263197-line-2)">
-</text><text class="terminal-609263197-r1" x="0" y="93.2" textLength="573.4" clip-path="url(#terminal-609263197-line-3)">&#160;&#160;/&#160;___/_________&#160;__&#160;&#160;&#160;_____&#160;&#160;____&#160;&#160;____&#160;______</text><text class="terminal-609263197-r3" x="976" y="93.2" textLength="12.2" clip-path="url(#terminal-609263197-line-3)">
-</text><text class="terminal-609263197-r1" x="0" y="117.6" textLength="573.4" clip-path="url(#terminal-609263197-line-4)">&#160;&#160;\__&#160;\/&#160;___/&#160;__&#160;`/&#160;|&#160;/&#160;/&#160;_&#160;\/&#160;__&#160;\/&#160;__&#160;`/&#160;___/</text><text class="terminal-609263197-r3" x="976" y="117.6" textLength="12.2" clip-path="url(#terminal-609263197-line-4)">
-</text><text class="terminal-609263197-r1" x="0" y="142" textLength="524.6" clip-path="url(#terminal-609263197-line-5)">&#160;___/&#160;/&#160;/__/&#160;/_/&#160;/|&#160;|/&#160;/&#160;&#160;__/&#160;/&#160;/&#160;/&#160;/_/&#160;/&#160;/</text><text class="terminal-609263197-r3" x="976" y="142" textLength="12.2" clip-path="url(#terminal-609263197-line-5)">
-</text><text class="terminal-609263197-r1" x="0" y="166.4" textLength="512.4" clip-path="url(#terminal-609263197-line-6)">/____/\___/\__,_/&#160;|___/\___/_/&#160;/_/\__,&#160;/_/</text><text class="terminal-609263197-r3" x="976" y="166.4" textLength="12.2" clip-path="url(#terminal-609263197-line-6)">
-</text><text class="terminal-609263197-r1" x="0" y="190.8" textLength="475.8" clip-path="url(#terminal-609263197-line-7)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;/____/</text><text class="terminal-609263197-r3" x="976" y="190.8" textLength="12.2" clip-path="url(#terminal-609263197-line-7)">
-</text><text class="terminal-609263197-r3" x="0" y="215.2" textLength="707.6" clip-path="url(#terminal-609263197-line-8)">Instalador&#160;de&#160;Scavengr:&#160;descubre&#160;lo&#160;que&#160;tus&#160;bases&#160;esconden</text><text class="terminal-609263197-r3" x="976" y="215.2" textLength="12.2" clip-path="url(#terminal-609263197-line-8)">
-</text><text class="terminal-609263197-r4" x="0" y="239.6" textLength="951.6" clip-path="url(#terminal-609263197-line-9)">Sin&#160;permisos&#160;de&#160;administrador&#160;ni&#160;telemetría.&#160;Nada&#160;cambia&#160;hasta&#160;que&#160;aceptes&#160;el&#160;</text><text class="terminal-609263197-r3" x="976" y="239.6" textLength="12.2" clip-path="url(#terminal-609263197-line-9)">
-</text><text class="terminal-609263197-r4" x="0" y="264" textLength="61" clip-path="url(#terminal-609263197-line-10)">plan.</text><text class="terminal-609263197-r3" x="976" y="264" textLength="12.2" clip-path="url(#terminal-609263197-line-10)">
-</text><text class="terminal-609263197-r3" x="976" y="288.4" textLength="12.2" clip-path="url(#terminal-609263197-line-11)">
-</text><text class="terminal-609263197-r1" x="0" y="312.8" textLength="231.8" clip-path="url(#terminal-609263197-line-12)">Revisión&#160;del&#160;equipo</text><text class="terminal-609263197-r3" x="976" y="312.8" textLength="12.2" clip-path="url(#terminal-609263197-line-12)">
-</text><text class="terminal-609263197-r3" x="0" y="337.2" textLength="524.6" clip-path="url(#terminal-609263197-line-13)">&#160;&#160;Python:&#160;&#160;3.14.11&#160;(/usr/local/bin/python3)</text><text class="terminal-609263197-r3" x="976" y="337.2" textLength="12.2" clip-path="url(#terminal-609263197-line-13)">
-</text><text class="terminal-609263197-r3" x="0" y="361.6" textLength="207.4" clip-path="url(#terminal-609263197-line-14)">&#160;&#160;pipx:&#160;&#160;&#160;&#160;1.21.3</text><text class="terminal-609263197-r3" x="976" y="361.6" textLength="12.2" clip-path="url(#terminal-609263197-line-14)">
-</text><text class="terminal-609263197-r3" x="0" y="386" textLength="622.2" clip-path="url(#terminal-609263197-line-15)">&#160;&#160;Origen:&#160;&#160;git+https://github.com/JasRockr/Scavengr</text><text class="terminal-609263197-r3" x="976" y="386" textLength="12.2" clip-path="url(#terminal-609263197-line-15)">
-</text><text class="terminal-609263197-r3" x="0" y="410.4" textLength="561.2" clip-path="url(#terminal-609263197-line-16)">&#160;&#160;Instalaciones&#160;anteriores:&#160;ninguna&#160;en&#160;el&#160;PATH</text><text class="terminal-609263197-r3" x="976" y="410.4" textLength="12.2" clip-path="url(#terminal-609263197-line-16)">
-</text><text class="terminal-609263197-r3" x="976" y="434.8" textLength="12.2" clip-path="url(#terminal-609263197-line-17)">
-</text><text class="terminal-609263197-r1" x="0" y="459.2" textLength="48.8" clip-path="url(#terminal-609263197-line-18)">Plan</text><text class="terminal-609263197-r3" x="976" y="459.2" textLength="12.2" clip-path="url(#terminal-609263197-line-18)">
-</text><text class="terminal-609263197-r3" x="0" y="483.6" textLength="768.6" clip-path="url(#terminal-609263197-line-19)">&#160;&#160;1.&#160;Instalar&#160;Scavengr&#160;con&#160;pipx:&#160;pipx&#160;install&#160;--force&#160;--python&#160;</text><text class="terminal-609263197-r3" x="976" y="483.6" textLength="12.2" clip-path="url(#terminal-609263197-line-19)">
-</text><text class="terminal-609263197-r3" x="0" y="508" textLength="622.2" clip-path="url(#terminal-609263197-line-20)">/usr/local/bin/python3&#160;&quot;scavengr[postgres,mssql]&#160;@&#160;</text><text class="terminal-609263197-r3" x="976" y="508" textLength="12.2" clip-path="url(#terminal-609263197-line-20)">
-</text><text class="terminal-609263197-r3" x="0" y="532.4" textLength="500.2" clip-path="url(#terminal-609263197-line-21)">git+https://github.com/JasRockr/Scavengr&quot;</text><text class="terminal-609263197-r3" x="976" y="532.4" textLength="12.2" clip-path="url(#terminal-609263197-line-21)">
-</text><text class="terminal-609263197-r3" x="0" y="556.8" textLength="439.2" clip-path="url(#terminal-609263197-line-22)">&#160;&#160;&#160;&#160;&#160;Drivers:&#160;PostgreSQL,&#160;SQL&#160;Server</text><text class="terminal-609263197-r3" x="976" y="556.8" textLength="12.2" clip-path="url(#terminal-609263197-line-22)">
-</text><text class="terminal-609263197-r3" x="0" y="581.2" textLength="976" clip-path="url(#terminal-609263197-line-23)">&#160;&#160;2.&#160;Agregar&#160;/home/ana/.local/bin&#160;al&#160;PATH&#160;de&#160;tu&#160;perfil&#160;de&#160;shell:&#160;pipx&#160;ensurepath</text><text class="terminal-609263197-r3" x="976" y="581.2" textLength="12.2" clip-path="url(#terminal-609263197-line-23)">
-</text><text class="terminal-609263197-r3" x="0" y="605.6" textLength="512.4" clip-path="url(#terminal-609263197-line-24)">&#160;&#160;3.&#160;Mostrar&#160;el&#160;diagnóstico:&#160;scavengr&#160;info</text><text class="terminal-609263197-r3" x="976" y="605.6" textLength="12.2" clip-path="url(#terminal-609263197-line-24)">
-</text><text class="terminal-609263197-r3" x="976" y="630" textLength="12.2" clip-path="url(#terminal-609263197-line-25)">
-</text><text class="terminal-609263197-r3" x="0" y="654.4" textLength="561.2" clip-path="url(#terminal-609263197-line-26)">Modo&#160;de&#160;prueba&#160;(--dry-run):&#160;no&#160;se&#160;cambió&#160;nada.</text><text class="terminal-609263197-r3" x="976" y="654.4" textLength="12.2" clip-path="url(#terminal-609263197-line-26)">
+    <g class="terminal-1440504914-matrix">
+    <text class="terminal-1440504914-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-1440504914-line-0)">$&#160;</text><text class="terminal-1440504914-r2" x="24.4" y="20" textLength="585.6" clip-path="url(#terminal-1440504914-line-0)">sh&#160;install.sh&#160;--dry-run&#160;--engines&#160;postgres,mssql</text><text class="terminal-1440504914-r3" x="976" y="20" textLength="12.2" clip-path="url(#terminal-1440504914-line-0)">
+</text><text class="terminal-1440504914-r1" x="0" y="44.4" textLength="97.6" clip-path="url(#terminal-1440504914-line-1)">&#160;&#160;&#160;_____</text><text class="terminal-1440504914-r3" x="976" y="44.4" textLength="12.2" clip-path="url(#terminal-1440504914-line-1)">
+</text><text class="terminal-1440504914-r1" x="0" y="68.8" textLength="573.4" clip-path="url(#terminal-1440504914-line-2)">&#160;&#160;/&#160;___/_________&#160;__&#160;&#160;&#160;_____&#160;&#160;____&#160;&#160;____&#160;______</text><text class="terminal-1440504914-r3" x="976" y="68.8" textLength="12.2" clip-path="url(#terminal-1440504914-line-2)">
+</text><text class="terminal-1440504914-r1" x="0" y="93.2" textLength="573.4" clip-path="url(#terminal-1440504914-line-3)">&#160;&#160;\__&#160;\/&#160;___/&#160;__&#160;`/&#160;|&#160;/&#160;/&#160;_&#160;\/&#160;__&#160;\/&#160;__&#160;`/&#160;___/</text><text class="terminal-1440504914-r3" x="976" y="93.2" textLength="12.2" clip-path="url(#terminal-1440504914-line-3)">
+</text><text class="terminal-1440504914-r1" x="0" y="117.6" textLength="524.6" clip-path="url(#terminal-1440504914-line-4)">&#160;___/&#160;/&#160;/__/&#160;/_/&#160;/|&#160;|/&#160;/&#160;&#160;__/&#160;/&#160;/&#160;/&#160;/_/&#160;/&#160;/</text><text class="terminal-1440504914-r3" x="976" y="117.6" textLength="12.2" clip-path="url(#terminal-1440504914-line-4)">
+</text><text class="terminal-1440504914-r1" x="0" y="142" textLength="512.4" clip-path="url(#terminal-1440504914-line-5)">/____/\___/\__,_/&#160;|___/\___/_/&#160;/_/\__,&#160;/_/</text><text class="terminal-1440504914-r3" x="976" y="142" textLength="12.2" clip-path="url(#terminal-1440504914-line-5)">
+</text><text class="terminal-1440504914-r1" x="0" y="166.4" textLength="475.8" clip-path="url(#terminal-1440504914-line-6)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;/____/</text><text class="terminal-1440504914-r3" x="976" y="166.4" textLength="12.2" clip-path="url(#terminal-1440504914-line-6)">
+</text><text class="terminal-1440504914-r3" x="0" y="190.8" textLength="707.6" clip-path="url(#terminal-1440504914-line-7)">Instalador&#160;de&#160;Scavengr:&#160;descubre&#160;lo&#160;que&#160;tus&#160;bases&#160;esconden</text><text class="terminal-1440504914-r3" x="976" y="190.8" textLength="12.2" clip-path="url(#terminal-1440504914-line-7)">
+</text><text class="terminal-1440504914-r4" x="0" y="215.2" textLength="951.6" clip-path="url(#terminal-1440504914-line-8)">Sin&#160;permisos&#160;de&#160;administrador&#160;ni&#160;telemetría.&#160;Nada&#160;cambia&#160;hasta&#160;que&#160;aceptes&#160;el&#160;</text><text class="terminal-1440504914-r3" x="976" y="215.2" textLength="12.2" clip-path="url(#terminal-1440504914-line-8)">
+</text><text class="terminal-1440504914-r4" x="0" y="239.6" textLength="61" clip-path="url(#terminal-1440504914-line-9)">plan.</text><text class="terminal-1440504914-r3" x="976" y="239.6" textLength="12.2" clip-path="url(#terminal-1440504914-line-9)">
+</text><text class="terminal-1440504914-r3" x="976" y="264" textLength="12.2" clip-path="url(#terminal-1440504914-line-10)">
+</text><text class="terminal-1440504914-r1" x="0" y="288.4" textLength="231.8" clip-path="url(#terminal-1440504914-line-11)">Revisión&#160;del&#160;equipo</text><text class="terminal-1440504914-r3" x="976" y="288.4" textLength="12.2" clip-path="url(#terminal-1440504914-line-11)">
+</text><text class="terminal-1440504914-r3" x="0" y="312.8" textLength="524.6" clip-path="url(#terminal-1440504914-line-12)">&#160;&#160;Python:&#160;&#160;3.14.11&#160;(/usr/local/bin/python3)</text><text class="terminal-1440504914-r3" x="976" y="312.8" textLength="12.2" clip-path="url(#terminal-1440504914-line-12)">
+</text><text class="terminal-1440504914-r3" x="0" y="337.2" textLength="207.4" clip-path="url(#terminal-1440504914-line-13)">&#160;&#160;pipx:&#160;&#160;&#160;&#160;1.21.3</text><text class="terminal-1440504914-r3" x="976" y="337.2" textLength="12.2" clip-path="url(#terminal-1440504914-line-13)">
+</text><text class="terminal-1440504914-r3" x="0" y="361.6" textLength="280.6" clip-path="url(#terminal-1440504914-line-14)">&#160;&#160;Versión:&#160;0.0.5&#160;(PyPI)</text><text class="terminal-1440504914-r3" x="976" y="361.6" textLength="12.2" clip-path="url(#terminal-1440504914-line-14)">
+</text><text class="terminal-1440504914-r3" x="0" y="386" textLength="561.2" clip-path="url(#terminal-1440504914-line-15)">&#160;&#160;Instalaciones&#160;anteriores:&#160;ninguna&#160;en&#160;el&#160;PATH</text><text class="terminal-1440504914-r3" x="976" y="386" textLength="12.2" clip-path="url(#terminal-1440504914-line-15)">
+</text><text class="terminal-1440504914-r3" x="976" y="410.4" textLength="12.2" clip-path="url(#terminal-1440504914-line-16)">
+</text><text class="terminal-1440504914-r1" x="0" y="434.8" textLength="48.8" clip-path="url(#terminal-1440504914-line-17)">Plan</text><text class="terminal-1440504914-r3" x="976" y="434.8" textLength="12.2" clip-path="url(#terminal-1440504914-line-17)">
+</text><text class="terminal-1440504914-r3" x="0" y="459.2" textLength="768.6" clip-path="url(#terminal-1440504914-line-18)">&#160;&#160;1.&#160;Instalar&#160;Scavengr&#160;con&#160;pipx:&#160;pipx&#160;install&#160;--force&#160;--python&#160;</text><text class="terminal-1440504914-r3" x="976" y="459.2" textLength="12.2" clip-path="url(#terminal-1440504914-line-18)">
+</text><text class="terminal-1440504914-r3" x="0" y="483.6" textLength="683.2" clip-path="url(#terminal-1440504914-line-19)">/usr/local/bin/python3&#160;&quot;scavengr[postgres,mssql]&gt;=0.0.5&quot;</text><text class="terminal-1440504914-r3" x="976" y="483.6" textLength="12.2" clip-path="url(#terminal-1440504914-line-19)">
+</text><text class="terminal-1440504914-r3" x="0" y="508" textLength="439.2" clip-path="url(#terminal-1440504914-line-20)">&#160;&#160;&#160;&#160;&#160;Drivers:&#160;PostgreSQL,&#160;SQL&#160;Server</text><text class="terminal-1440504914-r3" x="976" y="508" textLength="12.2" clip-path="url(#terminal-1440504914-line-20)">
+</text><text class="terminal-1440504914-r3" x="0" y="532.4" textLength="976" clip-path="url(#terminal-1440504914-line-21)">&#160;&#160;2.&#160;Agregar&#160;/home/ana/.local/bin&#160;al&#160;PATH&#160;de&#160;tu&#160;perfil&#160;de&#160;shell:&#160;pipx&#160;ensurepath</text><text class="terminal-1440504914-r3" x="976" y="532.4" textLength="12.2" clip-path="url(#terminal-1440504914-line-21)">
+</text><text class="terminal-1440504914-r3" x="0" y="556.8" textLength="512.4" clip-path="url(#terminal-1440504914-line-22)">&#160;&#160;3.&#160;Mostrar&#160;el&#160;diagnóstico:&#160;scavengr&#160;info</text><text class="terminal-1440504914-r3" x="976" y="556.8" textLength="12.2" clip-path="url(#terminal-1440504914-line-22)">
+</text><text class="terminal-1440504914-r3" x="976" y="581.2" textLength="12.2" clip-path="url(#terminal-1440504914-line-23)">
+</text><text class="terminal-1440504914-r3" x="0" y="605.6" textLength="561.2" clip-path="url(#terminal-1440504914-line-24)">Modo&#160;de&#160;prueba&#160;(--dry-run):&#160;no&#160;se&#160;cambió&#160;nada.</text><text class="terminal-1440504914-r3" x="976" y="605.6" textLength="12.2" clip-path="url(#terminal-1440504914-line-24)">
 </text>
     </g>
     </g>

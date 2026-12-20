@@ -9,7 +9,8 @@ Las capturas son la salida real de la CLI, nunca inventada:
 - La tabla del diccionario de index.html: filas reales de ``scavengr dictionary``.
 - assets/capturas/bienvenida.svg: la bienvenida del primer uso, seguida de ``scavengr
   validate`` (para el README y la documentación, a 80 columnas). El título lleva la
-  versión de la release que se prepara (``0.0.5``), no la de desarrollo de cada commit.
+  versión del último corte del CHANGELOG (la publicada o la que se prepara), no la de
+  desarrollo de cada commit.
 
 Con ``--instalador`` (necesita Docker) escribe además assets/capturas/instalador.svg: el
 modo de prueba de ``install/install.sh`` en un contenedor fijado por digest, con un
@@ -50,10 +51,8 @@ IMAGEN_INSTALADOR = (
     "python@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e"
 )
 PIPX_INSTALADOR = "1.21.3"
-ORDEN_INSTALADOR = (
-    "sh install.sh --dry-run --engines postgres,mssql "
-    "--from git+https://github.com/JasRockr/Scavengr"
-)
+# Contra PyPI, como lo ejecuta cualquiera: la captura muestra la versión publicada
+ORDEN_INSTALADOR = "sh install.sh --dry-run --engines postgres,mssql"
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 # Credenciales públicas del laboratorio (las de tests/lab/docker-compose.yml)
@@ -199,8 +198,7 @@ def _ejecutar(
     def sin_progreso(self, message):  # noqa: ARG001 - misma firma que Console.status
         yield lambda _paso: None
 
-    # La versión de la release que se prepara: 0.0.5.dev104+g… cambiaría en cada commit
-    release = re.match(r"\d+(?:\.\d+)*", cli.__version__).group(0)
+    release = _version_publicada()
 
     salida, errores = sys.stdout, sys.stderr
     sys.stdout = sys.stderr = terminal
@@ -303,27 +301,45 @@ def _instalador() -> str:
         f"su ana -c 'cd ~ && stty cols {ANCHO_README} 2>/dev/null; "
         f'script -qec "{ORDEN_INSTALADOR}" /dev/null\''
     )
-    r = subprocess.run(  # nosec B603 B607
-        [
-            "docker",
-            "run",
-            "--rm",
-            "-v",
-            f"{REPO / 'install'}:/instalador:ro",
-            IMAGEN_INSTALADOR,
-            "sh",
-            "-c",
-            guion,
-        ],
-        capture_output=True,
-        timeout=600,
-    )
-    salida = r.stdout.decode("utf-8").replace("\r\n", "\n")
+    # El instalador consulta PyPI: un fallo de red pasajero se reintenta una vez
+    for intento in range(2):
+        r = subprocess.run(  # nosec B603 B607
+            [
+                "docker",
+                "run",
+                "--rm",
+                "-v",
+                f"{REPO / 'install'}:/instalador:ro",
+                IMAGEN_INSTALADOR,
+                "sh",
+                "-c",
+                guion,
+            ],
+            capture_output=True,
+            timeout=600,
+        )
+        salida = r.stdout.decode("utf-8").replace("\r\n", "\n")
+        sin_pypi = "No pude consultar la versión publicada en PyPI" in salida
+        if r.returncode == 0 or not sin_pypi or intento == 1:
+            break
     if r.returncode != 0:
         raise SystemExit(
             f"El instalador terminó con código {r.returncode}:\n{salida}{r.stderr.decode()}"
         )
     return salida
+
+
+def _version_publicada() -> str:
+    """La versión del último corte del CHANGELOG: la publicada o la que se prepara.
+
+    La de setuptools-scm cambia en cada commit (0.0.5.dev104+g…) y, después de publicar,
+    adivina la siguiente (0.0.6.dev0), que todavía no existe.
+    """
+    changelog = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    corte = re.search(r"^## \[(\d+(?:\.\d+)+)\]", changelog, re.M)
+    if not corte:
+        raise SystemExit("El CHANGELOG no tiene ninguna versión cortada")
+    return corte.group(1)
 
 
 def _reemplazar(texto: str, nombre: str, contenido: str) -> str:
