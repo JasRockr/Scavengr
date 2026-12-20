@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from scavengr.utils.exceptions import InvalidFormatError
+from scavengr.utils.validators import expand_path
 
 logger = logging.getLogger(__name__)
 
@@ -63,10 +64,13 @@ def default_cache_dir() -> Path:
 
     Returns:
         Path: La carpeta (no se crea aquí).
+
+    Raises:
+        ConfigError: Si ``SCAVENGR_CACHE_DIR`` usa una variable que no está definida.
     """
     configured = os.environ.get("SCAVENGR_CACHE_DIR")
     if configured:
-        return Path(configured)
+        return Path(expand_path(configured, "SCAVENGR_CACHE_DIR"))
     if sys.platform == "win32":
         base = os.environ.get("LOCALAPPDATA")
         return (

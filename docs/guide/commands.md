@@ -8,6 +8,20 @@ Opciones globales, antes del comando:
 | `--verbose` | Muestra el detalle de cada paso, con fecha, nivel y módulo |
 | `-h`, `--help` | Muestra la ayuda; `scavengr <comando> --help` la de cada comando |
 
+## Rutas
+
+Las rutas de `-i`, `-o` y `--env-file` aceptan variables de entorno y `~`, aunque la terminal no las expanda: PowerShell, por ejemplo, no expande `%USERPROFILE%` ni `~` en los argumentos de un programa. En Windows valen `%VAR%`, `$VAR` y `${VAR}`; en Linux y macOS, `$VAR` y `${VAR}`.
+
+```text
+scavengr extract -o "%USERPROFILE%\Desktop\esquema.dbml"
+```
+
+Si la ruta usa una variable que no está definida, el comando falla y no crea nada:
+
+```text
+Error: Archivo de salida (-o): la ruta usa %NO_EXISTE_SCV%, que no está definida: %NO_EXISTE_SCV%\x.dbml. Defínela o escribe la ruta completa.
+```
+
 ## Salida y colores
 
 Cada comando muestra lo que hace y un resumen al terminar. Los resultados van a la salida estándar; los avisos (`Aviso: …`) y los errores (`Error: …`) van a la salida de errores. El código de salida es 0 si el comando terminó bien y 1 si no.
