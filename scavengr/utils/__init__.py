@@ -37,6 +37,7 @@ from .ui_helpers import provide_user_feedback
 
 # Validadores
 from .validators import (
+    expand_path,
     validate_file_exists,
     validate_input_file_format,
     validate_output_format,
@@ -70,6 +71,7 @@ __all__ = [
     "validate_file_exists",
     "validate_output_format",
     "validate_write_permissions",
+    "expand_path",
     "validate_input_file_format",
     # UI Helpers
     "provide_user_feedback",

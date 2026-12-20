@@ -97,6 +97,8 @@ Estas las lee la consola del proceso, no la configuración de la conexión: escr
 | `FORCE_COLOR` | Cualquier valor fuerza los colores aunque la salida no sea una terminal |
 | `SCAVENGR_FORCE_COLOR` | `1` fuerza los colores y `0` los apaga, solo en Scavengr |
 
+`SCAVENGR_CACHE_DIR` y `SCAVENGR_CONFIG_DIR` aceptan variables de entorno y `~`, como las [rutas de los comandos](commands.md#rutas); una variable sin definir es un error, no una carpeta con ese nombre.
+
 === "Windows (PowerShell)"
 
     ```powershell

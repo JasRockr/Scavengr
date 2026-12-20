@@ -8,18 +8,62 @@ Author: Json Rivera
 """
 
 import os
+import re
+import sys
 from pathlib import Path
 from typing import Optional
 
 from .constants import Formats
-from .exceptions import FileNotFoundError, InvalidFormatError, ValidationError
+from .exceptions import (
+    ConfigError,
+    FileNotFoundError,
+    InvalidFormatError,
+    ValidationError,
+)
 
 __all__ = [
+    "expand_path",
     "validate_file_exists",
     "validate_output_format",
     "validate_write_permissions",
     "validate_input_file_format",
 ]
+
+# Variables que quedan en la ruta después de expandirla: no están definidas
+_POSIX_VAR = re.compile(r"\$\{([A-Za-z_]\w*)\}|\$([A-Za-z_]\w*)")
+_WINDOWS_VAR = re.compile(r"%([^%\\/:*?\"<>|]+)%")
+
+
+def expand_path(value: str, what: str) -> str:
+    """Expande las variables de entorno y ``~`` de una ruta que escribió el usuario.
+
+    En Windows acepta ``%VAR%``, ``$VAR`` y ``${VAR}``; en el resto, ``$VAR`` y
+    ``${VAR}``. PowerShell no expande ``%VAR%`` ni ``~`` en los argumentos de un
+    programa, así que ``-o "%USERPROFILE%\\Desktop\\x.dbml"`` llegaba tal cual y se
+    creaba una carpeta con ese nombre en el directorio actual (N31).
+
+    Args:
+        value: La ruta, como la escribió el usuario.
+        what: Qué ruta es, para el mensaje de error (``"Archivo de salida (-o)"``).
+
+    Returns:
+        str: La ruta expandida; igual que ``value`` si no tiene variables.
+
+    Raises:
+        ConfigError: Si la ruta usa una variable que no está definida. Nunca se deja
+            el nombre de la variable como parte de la ruta.
+    """
+    expanded = os.path.expanduser(os.path.expandvars(value))
+    pending = [m.group(0) for m in _POSIX_VAR.finditer(expanded)]
+    if sys.platform == "win32":
+        pending += [m.group(0) for m in _WINDOWS_VAR.finditer(expanded)]
+    undefined = [token for token in pending if token.strip("%${}") not in os.environ]
+    if undefined:
+        raise ConfigError(
+            f"{what}: la ruta usa {undefined[0]}, que no está definida: {value}. "
+            "Defínela o escribe la ruta completa."
+        )
+    return expanded
 
 
 def validate_file_exists(filepath: str, file_type: str = "archivo") -> Path:

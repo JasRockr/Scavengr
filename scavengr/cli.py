@@ -43,6 +43,7 @@ from scavengr.utils import (
     ConfigError,
     Formats,
     ProcessingError,
+    expand_path,
     supports_color,
     validate_file_exists,
     validate_input_file_format,
@@ -920,10 +921,13 @@ def default_config_dir() -> Path:
 
     Returns:
         Path: La carpeta (no se crea aquí).
+
+    Raises:
+        ConfigError: Si ``SCAVENGR_CONFIG_DIR`` usa una variable que no está definida.
     """
     configured = os.environ.get("SCAVENGR_CONFIG_DIR")
     if configured:
-        return Path(configured)
+        return Path(expand_path(configured, "SCAVENGR_CONFIG_DIR"))
     if sys.platform == "win32":
         base = os.environ.get("APPDATA")
         return (
@@ -990,7 +994,12 @@ def _welcome(console: Console) -> None:
     """
     if _welcome_disabled() or not (console.rich_out and console.rich_err):
         return
-    marker = default_config_dir() / "welcome"
+    try:
+        marker = default_config_dir() / "welcome"
+    except ConfigError as e:
+        # Antes del comando y fuera de su manejo de errores: se avisa y el comando sigue
+        console.warning(f"No se muestra la bienvenida: {e}")
+        return
     if marker.exists():
         return
     from datetime import date
@@ -1857,6 +1866,26 @@ def execute_command(
     return result
 
 
+# Argumentos que son rutas, con el nombre que ve el usuario en los mensajes
+_PATH_ARGS = (
+    ("input", "Archivo de entrada (-i)"),
+    ("output", "Archivo de salida (-o)"),
+    ("env_file", "Archivo de configuración (--env-file)"),
+)
+
+
+def _expand_path_args(args: argparse.Namespace) -> None:
+    """Expande las variables de entorno y ``~`` de las rutas de los argumentos (N31).
+
+    Raises:
+        ConfigError: Si una ruta usa una variable que no está definida.
+    """
+    for name, what in _PATH_ARGS:
+        value = getattr(args, name, None)
+        if value:
+            setattr(args, name, expand_path(value, what))
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     """Punto de entrada de la CLI.
 
@@ -1885,6 +1914,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 1
 
     try:
+        _expand_path_args(args)
         success: bool = execute_command(args.command, args, console)
         return 0 if success else 1
     except KeyboardInterrupt:
