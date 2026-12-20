@@ -4,7 +4,7 @@ Scavengr se conecta a tus bases de datos con tus credenciales para leer su estru
 
 ## Versiones con soporte
 
-Solo la última versión publicada en [PyPI](https://pypi.org/project/scavengr/) recibe correcciones de seguridad. Mientras se publica la 0.0.5, las correcciones van a la rama `main`.
+Solo la última versión publicada en [PyPI](https://pypi.org/project/scavengr/) recibe correcciones de seguridad.
 
 | Versión | Correcciones de seguridad |
 | --- | --- |

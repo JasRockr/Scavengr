@@ -64,4 +64,4 @@ graph TD
 
 ## Licencia
 
-MIT. Ver [LICENSE](https://github.com/JasRockr/Scavengr/blob/main/LICENSE).
+Apache-2.0 desde la 0.0.5. Ver [LICENSE](https://github.com/JasRockr/Scavengr/blob/main/LICENSE) y [NOTICE](https://github.com/JasRockr/Scavengr/blob/main/NOTICE). Las versiones publicadas hasta la 0.0.4.post1 se distribuyeron bajo la licencia MIT y la conservan.

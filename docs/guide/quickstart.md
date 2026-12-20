@@ -18,7 +18,7 @@ Con el instalador, que te pregunta qué motores vas a usar y te muestra un plan 
     curl -fsSL https://scavengr.jsonrivera.dev/install.sh | sh
     ```
 
-Hasta que se publique la 0.0.5 en PyPI, el instalador se detiene sin cambiar nada y te da la alternativa: instalar desde el código con `--from git+https://github.com/JasRockr/Scavengr` (`-From` en Windows). Si prefieres pipx, uv o pip en un entorno virtual, están en [Instalación](installation.md), con el driver de cada motor.
+Si prefieres pipx, uv o pip en un entorno virtual, están en [Instalación](installation.md), con el driver de cada motor.
 
 
 ```text

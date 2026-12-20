@@ -26,7 +26,7 @@ Son salidas reales de la CLI, que `scripts/capturas_pagina.py` regenera contra e
 
 ## Estado del proyecto
 
-Scavengr está en alfa. En octubre de 2026 hice una [auditoría técnica](https://github.com/JasRockr/Scavengr/blob/main/docs/auditoria-tecnica/README.md) con un laboratorio de bases reales y encontré fallos que dan resultados incorrectos sin avisar. Los estoy corrigiendo en la versión 0.0.5. Hasta entonces, ten en cuenta estas limitaciones:
+Scavengr está en alfa. En octubre de 2026 hice una [auditoría técnica](https://github.com/JasRockr/Scavengr/blob/main/docs/auditoria-tecnica/README.md) con un laboratorio de bases reales y encontré fallos que daban resultados incorrectos sin avisar. La 0.0.5 los corrige, cada uno con una prueba contra bases reales; el detalle está en el [CHANGELOG](https://github.com/JasRockr/Scavengr/blob/main/CHANGELOG.md). Sigue abierto:
 
 - **Clasificación de sensibilidad:** se basa solo en el nombre de la columna y en un catálogo fijo en el código: un nombre que no está en el catálogo queda en BAJO. Las reglas configurables y el muestreo opcional de valores llegan en la Fase 1 (C5). Las citas legales de cada categoría y sus fuentes están en [Fuentes legales](https://scavengr.jsonrivera.dev/docs/legal/fuentes/).
 
@@ -46,7 +46,7 @@ irm https://scavengr.jsonrivera.dev/install.ps1 | iex
 
 ![El instalador en modo de prueba: revisa el equipo (Python 3.14 y pipx), muestra el plan (instalar Scavengr con pipx con los drivers de PostgreSQL y SQL Server, agregar la carpeta del comando al PATH y mostrar scavengr info) y termina sin cambiar nada](https://scavengr.jsonrivera.dev/assets/capturas/instalador.svg)
 
-El instalador solo instala la 0.0.5 o una posterior: mientras PyPI tenga la 0.0.4.post1, se detiene sin cambiar nada y explica cómo instalar desde el código (`--from git+https://github.com/JasRockr/Scavengr`). Sus opciones (`--dry-run`, `--engines`, `--yes`…), cómo revisarlo antes de ejecutarlo y su huella SHA-256 están en [Instalación](https://scavengr.jsonrivera.dev/docs/guide/installation/). También desinstala, sin dejar restos y sin tocar tus `.env`: `--uninstall` (`-Uninstall` en Windows); ver [Desinstalar](https://scavengr.jsonrivera.dev/docs/guide/installation/#desinstalar).
+El instalador solo instala la 0.0.5 o una posterior, la primera con las correcciones de la auditoría; con `--from git+https://github.com/JasRockr/Scavengr` instala desde el código. Sus opciones (`--dry-run`, `--engines`, `--yes`…), cómo revisarlo antes de ejecutarlo y su huella SHA-256 están en [Instalación](https://scavengr.jsonrivera.dev/docs/guide/installation/). También desinstala, sin dejar restos y sin tocar tus `.env`: `--uninstall` (`-Uninstall` en Windows); ver [Desinstalar](https://scavengr.jsonrivera.dev/docs/guide/installation/#desinstalar).
 
 Las alternativas, de más a menos cercana al instalador:
 
@@ -62,7 +62,7 @@ git clone https://github.com/JasRockr/Scavengr.git && cd Scavengr
 pip install -e ".[dev,postgres,mysql,mssql]"
 ```
 
-Sin extra, Scavengr no trae drivers: `postgres` (psycopg2-binary), `mysql` (mysql-connector-python), `mssql` (pyodbc) o `all-db`. PyPI tiene todavía la 0.0.4.post1, anterior a las correcciones de la auditoría y que declara Python 3.8+; hasta que se publique la 0.0.5, con pipx o uv usa `"scavengr[postgres] @ git+https://github.com/JasRockr/Scavengr"`.
+Sin extra, Scavengr no trae drivers: `postgres` (psycopg2-binary), `mysql` (mysql-connector-python), `mssql` (pyodbc) o `all-db`. Las versiones anteriores a la 0.0.5 no tienen las correcciones de la auditoría y fijan una versión vulnerable de `python-dotenv`: si tienes una, actualízala.
 
 Para SQL Server también necesitas un [driver ODBC de Microsoft](https://learn.microsoft.com/es-es/sql/connect/odbc/download-odbc-driver-for-sql-server) instalado en el sistema; el instalador lo revisa.
 
@@ -221,7 +221,7 @@ La [auditoría técnica](https://github.com/JasRockr/Scavengr/blob/main/docs/aud
 
 ## Licencia y contacto
 
-MIT. Ver [LICENSE](https://github.com/JasRockr/Scavengr/blob/main/LICENSE).
+Apache-2.0 desde la 0.0.5. Ver [LICENSE](https://github.com/JasRockr/Scavengr/blob/main/LICENSE) y [NOTICE](https://github.com/JasRockr/Scavengr/blob/main/NOTICE). Las versiones publicadas hasta la 0.0.4.post1 se distribuyeron bajo la licencia MIT y la conservan.
 
 Json Rivera ([@JasRockr](https://github.com/JasRockr)) · [jsonrivera@proton.me](mailto:jsonrivera@proton.me) · [Issues](https://github.com/JasRockr/Scavengr/issues)
 
