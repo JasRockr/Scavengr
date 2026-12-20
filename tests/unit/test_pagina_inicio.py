@@ -93,20 +93,60 @@ def _comandos_del_readme():
     return re.findall(r"^(curl -fsSL \S+ \| sh|irm \S+ \| iex)$", readme, re.M)
 
 
-def test_la_portada_instala_con_el_instalador():
-    """Con la 0.0.5 en PyPI, la portada muestra el instalador propio, la vía principal
-    de instalación, con los mismos comandos que el README; pip queda en la guía."""
-    portada = re.search(
-        r'<section class="contenedor portada">(.*?)</section>',
-        INDICE.read_text(encoding="utf-8"),
-        re.S,
-    ).group(1)
+def _seccion(clase):
+    html = INDICE.read_text(encoding="utf-8")
+    encontrada = re.search(
+        rf'<section class="contenedor {clase}"[^>]*>(.*?)</section>', html, re.S
+    )
+    assert encontrada, f"falta la sección {clase}"
+    return encontrada.group(1)
+
+
+def test_la_pagina_instala_con_el_instalador():
+    """Con la 0.0.5 en PyPI, la página muestra el instalador propio, la vía principal de
+    instalación, con los mismos comandos que el README; pip queda en la guía. Va en un
+    bloque propio bajo la portada, no en la columna del título."""
+    instalar = _seccion("instalar")
     comandos = _comandos_del_readme()
     assert len(comandos) == 2, comandos
     for comando in comandos:
-        assert comando in portada, comando
-    assert "pip install" not in portada
-    assert 'href="docs/guide/installation/"' in portada
+        assert comando in instalar, comando
+    assert "pip install" not in instalar
+    assert 'href="docs/guide/installation/"' in instalar
+    assert "curl -fsSL" not in _seccion("portada")
+
+
+class _Botones(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.botones = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "button" and "data-copiar" in attrs:
+            self.botones.append(attrs)
+
+
+def test_botones_de_copiar_sin_javascript_y_accesibles():
+    """Cada comando tiene un botón que copia exactamente ese comando. Sin JavaScript no
+    aparecen (no harían nada), tienen nombre accesible y el resultado se anuncia."""
+    parser = _Botones()
+    parser.feed(_seccion("instalar"))
+    copian = sorted(boton["data-copiar"] for boton in parser.botones)
+    assert copian == sorted(_comandos_del_readme())
+    for boton in parser.botones:
+        assert boton.get("type") == "button"
+        assert "hidden" in boton
+        assert boton.get("aria-label", "").startswith("Copiar")
+    assert 'role="status"' in _seccion("instalar")
+
+
+def test_copiar_no_falla_en_silencio():
+    """Si el portapapeles no está disponible, el script intenta otra vía y, si tampoco
+    puede, lo dice y deja el comando seleccionado."""
+    html = INDICE.read_text(encoding="utf-8")
+    assert "navigator.clipboard" in html and 'execCommand("copy")' in html
+    assert "No se pudo copiar" in html
 
 
 def test_captura_del_instalador_contra_pypi():
