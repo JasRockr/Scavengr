@@ -15,7 +15,7 @@ scavengr info      # versión, drivers instalados y entorno
 ```
 
 !!! warning "Proyecto en alfa"
-    En octubre de 2026 una auditoría técnica encontró fallos que daban resultados incorrectos sin avisar. La 0.0.5 los corrige, cada uno con una prueba contra bases reales. Sigue abierto: la clasificación de sensibilidad se basa solo en el nombre de la columna y en un catálogo fijo (C5); las reglas configurables llegan en la Fase 1. El estado está en el [README](https://github.com/JasRockr/Scavengr#estado-del-proyecto) y el detalle en la [auditoría](https://github.com/JasRockr/Scavengr/blob/main/docs/auditoria-tecnica/README.md). El sitio del proyecto es [scavengr.jsonrivera.dev](https://scavengr.jsonrivera.dev/).
+    En octubre de 2026 una auditoría técnica encontró fallos que daban resultados incorrectos sin avisar. La 0.0.5 los corrige, cada uno con una prueba contra bases reales. Sigue abierto: la clasificación de sensibilidad se basa solo en el nombre de la columna y en un catálogo fijo (C5); las reglas configurables llegan en la Fase 2. El estado está en el [README](https://github.com/JasRockr/Scavengr#estado-del-proyecto) y el detalle en la [auditoría](https://github.com/JasRockr/Scavengr/blob/main/docs/auditoria-tecnica/README.md). El sitio del proyecto es [scavengr.jsonrivera.dev](https://scavengr.jsonrivera.dev/).
 
 ## Guías
 

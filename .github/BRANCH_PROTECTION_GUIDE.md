@@ -16,9 +16,9 @@ El ruleset no exige PR ni aprobaciones, pero un push directo también tiene que 
 
 | Check | Qué revisa |
 | --- | --- |
-| `lint` | `ruff check` (errores reales y orden de los imports) y `ruff format --check` sobre `scavengr`, `tests` y `scripts`. El informe de estilo y mypy se muestra, pero no bloquea |
+| `lint` | `ruff check` (E, F, W, B, UP e I, con líneas de 88 columnas) y `ruff format --check` sobre `scavengr`, `tests` y `scripts`, y `mypy scavengr` en modo estricto |
 | `security` | `bandit -r scavengr -ll` y `pip-audit` sobre las dependencias instaladas |
-| `test` | Pasa solo si pasaron todas las combinaciones de `unit` (Python 3.11–3.14 en Ubuntu y 3.14 en Windows y macOS), de `lab` (Python 3.11 y 3.14 contra el laboratorio de `tests/lab`) y de `installer` (instalar y desinstalar con `install/` en Linux, macOS y Windows, con pipx y con uv) |
+| `test` | Pasa solo si pasaron todas las combinaciones de `unit` (Python 3.11–3.15 en Ubuntu y 3.15 en Windows y macOS), de `lab` (Python 3.11 y 3.15 contra el laboratorio de `tests/lab`) y de `installer` (instalar y desinstalar con `install/` en Linux, macOS y Windows, con pipx y con uv) |
 | `docs` | `mkdocs build --strict`: la documentación se arma sin avisos (enlaces rotos, docstrings que no coinciden con la firma) |
 
 Si se agrega, quita o renombra un job de `ci.yml` o de `docs.yml`, hay que revisar que estos nombres sigan coincidiendo con los del ruleset; si no, ningún PR se podrá fusionar.

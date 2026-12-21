@@ -6,7 +6,13 @@ Los cambios notables de cada versión. El formato sigue [Keep a Changelog](https
 
 ### Changed
 
+- Python 3.15 en el CI (pruebas rápidas en 3.11–3.15 sobre Ubuntu y 3.15 sobre Windows y macOS; laboratorio en 3.11 y 3.15) y en los clasificadores del paquete.
+- ruff bloquea con pycodestyle, pyflakes, bugbear, pyupgrade y el orden de los imports, con líneas de 88 columnas, y mypy en modo estricto pasa de informativo a bloqueante. Las anotaciones usan la sintaxis moderna (`list[str]`, `X | None`); el cambio mecánico está en `.git-blame-ignore-revs`. Una prueba fija que la librería no imprime, no termina el proceso ni configura el logging global fuera de la CLI.
 - La página de inicio muestra el instalador propio en lugar de `pip install`: el comando para Linux y macOS y el de Windows van en un bloque centrado bajo la portada, cada uno con un botón para copiarlo ("Copiar" al pasar el mouse, "Copiado" al hacer clic, anunciado a lectores de pantalla), y un enlace a las otras formas de instalar. Sin JavaScript los botones no aparecen; si el portapapeles falla, la página lo dice y deja el comando seleccionado. La captura del instalador se toma contra PyPI, sin `--from`: muestra la versión publicada que obtiene quien lo ejecuta. La bienvenida capturada lleva la versión del último corte del CHANGELOG; con la de setuptools-scm, después de publicar la 0.0.5 decía 0.0.6.
+
+### Fixed
+
+- README, la documentación y la página de inicio decían que las reglas configurables y el muestreo de valores llegaban en la Fase 1. Según la auditoría son de la Fase 2 (Clasificación); la Fase 1 es el núcleo de librería.
 
 ## [0.0.5] - 2026-12-20
 
