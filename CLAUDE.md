@@ -7,21 +7,27 @@ Fuente de verdad: `docs/auditoria-tecnica/README.md`. Si este archivo la contrad
 ## Decisiones tomadas (no reabrir sin preguntar)
 
 - Ramas `feat/*`, `fix/*` y `chore/*` desde `main`.
-- Licencia: Apache-2.0 desde la próxima versión (las versiones ya publicadas siguen MIT).
+- Licencia: Apache-2.0 desde la 0.0.5 (las versiones hasta la 0.0.4.post1 siguen MIT).
 - SQL Server: pyodbc vía SQLAlchemy por defecto; pymssql como extra opcional.
 - Reflexión de esquemas: SQLAlchemy 2.x Inspector. SQL nativo solo para extras (procedimientos, triggers, estadísticas).
 - DBML: pydbml para leer y escribir; `@dbml/core` como validador en CI.
 - Modelo canónico: Pydantic v2, contrato versionado `scavengr.catalog/v1`. El DBML deja de ser formato intermedio.
 - Python `>=3.11`: solo versiones con soporte de seguridad (la 3.10 dejó de tenerlo el 1 oct 2026; esto reemplaza el `>=3.10` de la auditoría). Dependencias con rangos (`>=x,<y`), nunca pines exactos.
+- PostgreSQL: `psycopg2-binary` durante la Fase 1; psycopg 3 se evalúa aparte.
+- Lo marcado obsoleto en la 0.0.5 se mantiene en la 0.5 y la 0.6 y se retira en la 0.7.
+- Reglas configurables, muestreo de valores (resto de C5) y M5 son de la Fase 2, no de la Fase 1.
 
-## Fase actual: 0 — Estabilización (v0.0.5)
+## Fase actual: 1 — Núcleo de librería (v0.5.0)
 
-Trabaja solo en tareas de esta fase salvo que se pida otra cosa. Puerta de salida:
+Trabaja solo en tareas de esta fase salvo que se pida otra cosa. Alcance: el modelo `scavengr.catalog/v1`, la fuente con SQLAlchemy Inspector, DBML con pydbml, el catálogo entre pasos (A5), comentarios, vistas y tablas particionadas (M2) y la fachada `sg.*` con `py.typed`. Puerta de salida:
 
-- Laboratorio PostgreSQL: 4/4 FK y 5/5 PK correctas, también con el rol de solo lectura `lector`.
-- DBML válido según `@dbml/core` en PostgreSQL, MariaDB y SQL Server.
-- `DB_PORT` no estándar respetado (el laboratorio usa 5433, 3307 y 14333 a propósito).
-- CI en verde con Python 3.11–3.14.
+- API estable: mypy estricto bloqueante, `py.typed` publicado y un consumidor de prueba que pasa `mypy --strict` usando solo la API pública.
+- Demo de 10 líneas en CI: escanea el PostgreSQL del laboratorio con `lector` y exporta un DBML válido según `@dbml/core` y un JSON que valida contra `scavengr.catalog/v1`.
+- Sin regresión de la Fase 0 con la fuente nueva: 4/4 FK y 5/5 PK también con `lector`, DBML válido en PostgreSQL, MariaDB y SQL Server, `DB_PORT` no estándar respetado (5433, 3307 y 14333) y los mismos avisos de visibilidad.
+- A5 y M2 cerrados: ninguna columna, valor por defecto, comentario ni índice se pierde entre `extract`, `dictionary` y `report`.
+- La contraseña del laboratorio no aparece en URL, logs, caché ni catálogo.
+- CI en verde con Python 3.11–3.15.
+- `gate-reviewer`: "Puerta superada".
 
 ## Comandos
 
@@ -49,6 +55,9 @@ Comandos y rutas deben funcionar en Windows (PowerShell) y en Linux.
 - Librería sin `print()`, sin `sys.exit()` y sin configurar logging global (logger por módulo + `NullHandler`). La salida a consola vive solo en `cli.py`.
 - Excepciones tipadas que heredan de `ScavengrError`; nada de `raise Exception(...)`.
 - Conexiones de solo lectura (`SET TRANSACTION READ ONLY` o equivalente); contraseñas nunca en logs ni en caché.
+- URL de SQLAlchemy armadas por partes (`URL.create`), nunca con `odbc_connect` que lleve la contraseña: `str(url)` la mostraría. Ninguna URL ni `Engine` se registra sin `hide_password`.
+- En una FK de Inspector, `referred_schema=None` es el esquema por defecto de la conexión (`default_schema_name`), nunca el esquema de la tabla de origen.
+- El catálogo no guarda host, puerto ni usuario: solo motor, versión del servidor, nombre de la base y fecha.
 - Los valores de las columnas (muestreo) nunca se persisten ni se registran; solo conteos y patrones.
 - Salidas controladas: ningún error silencioso ni traceback al usuario; lo que no se pudo procesar se avisa en el resultado y, si aplica, comentado en el archivo.
 - Seguridad de quien usa la herramienta y de sus datos: sin vulnerabilidades explotables (inyección, rutas, permisos, secretos en logs o caché); los instaladores que se ejecutan con `| sh` o `| iex` muestran un plan antes de cambiar nada y nunca piden administrador.
@@ -56,7 +65,7 @@ Comandos y rutas deben funcionar en Windows (PowerShell) y en Linux.
 
 ## Cómo trabajar
 
-- Cada fix de un hallazgo (C1–C5, A1–A6, M1–M5) lleva primero un test que falla contra el laboratorio y luego el arreglo. Conventional Commits pequeños con el ID: `fix(scanner): ... [C2]`.
+- Cada fix de un hallazgo (C, A y M de la auditoría; N y F encontrados después) lleva primero un test que falla y luego el arreglo; contra el laboratorio cuando toca la base. Conventional Commits pequeños con el ID: `fix(scanner): ... [C2]`.
 - Documentación en sincronía con lo implementado en el mismo PR: README (es también la página de PyPI), `docs/`, `index.html`, `.env.example` (la plantilla de `init`) y CHANGELOG, con ejemplos de ejecuciones reales. La vía de instalación principal es el instalador propio (`install/`); las alternativas, PyPI (pip, pipx, uv) y el repositorio.
 - No cambies comandos ni flags de la CLI sin preguntar; las rutas de import viejas se mantienen con `DeprecationWarning` durante dos versiones menores.
 - No publiques en PyPI, no hagas push a `main` ni cambies la licencia sin confirmación explícita.
