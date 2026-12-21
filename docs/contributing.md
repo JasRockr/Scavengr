@@ -57,6 +57,8 @@ docker compose -f tests/lab/docker-compose.yml exec -T mssql /opt/mssql-tools18/
 
 Las pruebas nuevas van en `tests/unit/` o `tests/integration/`. Las que necesitan el laboratorio llevan el marcador `lab`.
 
+El catálogo (`scavengr/catalog.py`) es un contrato público. Si cambias el modelo, corre `python scripts/esquema_catalogo.py` para regenerar `schemas/catalog/v1.json` y revisa el diff: en v1 solo caben campos opcionales o códigos nuevos. Los catálogos dorados de `tests/fixtures/catalog/` son la salida real del laboratorio; si una extracción cambia a propósito, se regeneran con `SCAVENGR_REGENERAR_DORADOS=1 pytest tests/integration/lab/test_catalogo_lab.py`.
+
 ### Probar la CLI
 
 `scavengr.cli.main` recibe los argumentos como lista y devuelve el código de salida, así que una prueba de la CLI no necesita abrir otro proceso. Con `capsys` se revisa lo que ve la persona: los resultados en `out` y los avisos y errores en `err`.

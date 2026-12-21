@@ -107,8 +107,10 @@ nav:
       - Primeros pasos: guide/quickstart.md
       - Configuración: guide/configuration.md
       - Comandos CLI: guide/commands.md
+      - Catálogo (JSON): guide/catalog.md
   - Fuentes legales: legal/fuentes.md
   - API Reference:
+      - Catálogo: api/catalog.md
       - Config:
           - EnvConfigManager: api/config/env_config.md
       - Core:

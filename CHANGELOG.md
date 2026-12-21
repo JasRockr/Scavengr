@@ -4,8 +4,14 @@ Los cambios notables de cada versión. El formato sigue [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- Catálogo `scavengr.catalog/v1` (`scavengr.catalog`): los metadatos en JSON con un contrato versionado, para otros programas. Cada tabla, identificada por esquema y nombre, lleva sus columnas, llave primaria, llaves foráneas, restricciones UNIQUE e índices, con las columnas en el orden de cada restricción; los avisos (`warnings`) y los objetos no extraídos (`unextracted`) llevan códigos estables y los objetos afectados. Nunca lleva host, puerto, usuario, contraseña ni valores de las filas. `extract` lo deja en `ExtractionResult.catalog`; `parse_catalog` lo lee y lanza `InvalidCatalog` si no cumple el contrato. El JSON Schema se publica en https://scavengr.jsonrivera.dev/schemas/catalog/v1.json. Dependencia nueva: `pydantic>=2.10,<3`.
+- Los escáneres dan sus avisos de visibilidad con código y objetos (`get_visibility_issues`); `get_visibility_warnings` sigue devolviendo los mensajes.
+
 ### Changed
 
+- La caché de metadatos pasa al formato 7 (avisos con código y fecha de extracción): las entradas anteriores no se usan y se vuelven a leer de la base.
 - Python 3.15 en el CI (pruebas rápidas en 3.11–3.15 sobre Ubuntu y 3.15 sobre Windows y macOS; laboratorio en 3.11 y 3.15) y en los clasificadores del paquete.
 - ruff bloquea con pycodestyle, pyflakes, bugbear, pyupgrade y el orden de los imports, con líneas de 88 columnas, y mypy en modo estricto pasa de informativo a bloqueante, acotado a la 2.5 (`mypy>=2.5,<2.6`, como ruff): una versión menor nueva puede sumar errores y llega en su propio PR de Dependabot. Las anotaciones usan la sintaxis moderna (`list[str]`, `X | None`); el cambio mecánico está en `.git-blame-ignore-revs`. Una prueba fija que la librería no imprime, no termina el proceso ni configura el logging global fuera de la CLI.
 - La página de inicio muestra el instalador propio en lugar de `pip install`: el comando para Linux y macOS y el de Windows van en un bloque centrado bajo la portada, cada uno con un botón para copiarlo ("Copiar" al pasar el mouse, "Copiado" al hacer clic, anunciado a lectores de pantalla), y un enlace a las otras formas de instalar. Sin JavaScript los botones no aparecen; si el portapapeles falla, la página lo dice y deja el comando seleccionado. La captura del instalador se toma contra PyPI, sin `--from`: muestra la versión publicada que obtiene quien lo ejecuta. La bienvenida capturada lleva la versión del último corte del CHANGELOG; con la de setuptools-scm, después de publicar la 0.0.5 decía 0.0.6.

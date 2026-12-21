@@ -141,6 +141,8 @@ Lee tablas, columnas, tipos, PK, FK e índices, y escribe un archivo DBML que se
 | `--cache` | Guarda los metadatos en la caché del usuario y los reutiliza durante 24 horas |
 | `--force-refresh` | Con `--cache`, descarta lo guardado y vuelve a leer la base |
 
+Desde Python, el resultado de `extract` trae además el catálogo: los mismos metadatos en JSON con un contrato versionado (`scavengr.catalog/v1`), para que los lea otro programa. Ver [Catálogo](https://scavengr.jsonrivera.dev/docs/guide/catalog/).
+
 La caché vive en la carpeta de caché del usuario (`%LOCALAPPDATA%\Scavengr\Cache` en Windows, `~/.cache/scavengr` en Linux, `~/Library/Caches/Scavengr` en macOS; `SCAVENGR_CACHE_DIR` la cambia). Guarda en JSON solo la estructura de la base, nunca valores de las filas ni contraseñas, con una entrada por tipo, host, puerto, base y usuario. Lo vencido se borra solo; `scavengr cache info` muestra qué hay y `scavengr cache clear` lo borra.
 
 ### `validate`
