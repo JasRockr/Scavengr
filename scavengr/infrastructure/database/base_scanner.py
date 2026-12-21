@@ -11,6 +11,7 @@ Author: Json Rivera
 from abc import ABC, abstractmethod
 from typing import Any
 
+from scavengr.catalog import CatalogWarning
 from scavengr.infrastructure.database.connector import DatabaseConnector
 
 
@@ -156,17 +157,27 @@ class MetadataScanner(ABC):
             self.cursor.close()
             self.cursor = None
 
-    def get_visibility_warnings(self) -> list[str]:
+    def get_visibility_issues(self) -> list[CatalogWarning]:
         """
-        Avisos sobre información que el usuario no puede ver en la base.
+        Lo que el usuario no puede ver en la base, con código y objetos afectados.
 
         Cada motor puede detectar sus propios casos (por ejemplo, permisos que ocultan
-        definiciones). La extracción los incluye en ``ExtractionResult.warnings``.
+        definiciones). La extracción los incluye en ``ExtractionResult.warnings`` (el
+        mensaje) y en ``catalog.warnings`` (completos).
+
+        Returns:
+            list[CatalogWarning]: Avisos; vacía si no se detecta nada oculto.
+        """
+        return []
+
+    def get_visibility_warnings(self) -> list[str]:
+        """
+        Los mensajes de :meth:`get_visibility_issues`.
 
         Returns:
             List[str]: Avisos; vacía si no se detecta nada oculto.
         """
-        return []
+        return [issue.message for issue in self.get_visibility_issues()]
 
     def get_unextracted_objects(self) -> list[tuple[str, str]]:
         """

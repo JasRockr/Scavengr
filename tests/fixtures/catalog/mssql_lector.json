@@ -1,0 +1,390 @@
+{
+  "schema_version": "scavengr.catalog/v1",
+  "generator": {
+    "name": "scavengr",
+    "version": "0.0.0"
+  },
+  "source": {
+    "engine": "mssql",
+    "database": "scv",
+    "server_version": null
+  },
+  "extracted_at": "2026-01-01T00:00:00Z",
+  "tables": [
+    {
+      "schema": "dbo",
+      "name": "clientes",
+      "kind": "table",
+      "partition_of": null,
+      "comment": null,
+      "columns": [
+        {
+          "name": "id",
+          "position": 1,
+          "type": "int",
+          "nullable": false,
+          "default": null,
+          "comment": null
+        },
+        {
+          "name": "nombre",
+          "position": 2,
+          "type": "varchar(100)",
+          "nullable": false,
+          "default": null,
+          "comment": null
+        },
+        {
+          "name": "email",
+          "position": 3,
+          "type": "varchar(255)",
+          "nullable": false,
+          "default": null,
+          "comment": null
+        },
+        {
+          "name": "NumeroDocumento",
+          "position": 4,
+          "type": "varchar(20)",
+          "nullable": true,
+          "default": null,
+          "comment": null
+        },
+        {
+          "name": "FechaNacimiento",
+          "position": 5,
+          "type": "date",
+          "nullable": true,
+          "default": null,
+          "comment": null
+        },
+        {
+          "name": "saldo",
+          "position": 6,
+          "type": "decimal(12,2)",
+          "nullable": true,
+          "default": null,
+          "comment": null
+        }
+      ],
+      "primary_key": {
+        "name": null,
+        "columns": [
+          "id"
+        ]
+      },
+      "foreign_keys": [],
+      "unique_constraints": [],
+      "indexes": [
+        {
+          "name": "<generado por SQL Server>",
+          "unique": true,
+          "method": "nonclustered",
+          "elements": [
+            {
+              "column": "email",
+              "expression": null
+            }
+          ],
+          "include": []
+        }
+      ]
+    },
+    {
+      "schema": "rrhh",
+      "name": "clientes",
+      "kind": "table",
+      "partition_of": null,
+      "comment": null,
+      "columns": [
+        {
+          "name": "codigo",
+          "position": 1,
+          "type": "int",
+          "nullable": false,
+          "default": null,
+          "comment": null
+        },
+        {
+          "name": "salario",
+          "position": 2,
+          "type": "decimal(12,2)",
+          "nullable": true,
+          "default": null,
+          "comment": null
+        },
+        {
+          "name": "Religion",
+          "position": 3,
+          "type": "varchar(30)",
+          "nullable": true,
+          "default": null,
+          "comment": null
+        }
+      ],
+      "primary_key": {
+        "name": null,
+        "columns": [
+          "codigo"
+        ]
+      },
+      "foreign_keys": [],
+      "unique_constraints": [],
+      "indexes": []
+    },
+    {
+      "schema": "rrhh",
+      "name": "empleados",
+      "kind": "table",
+      "partition_of": null,
+      "comment": null,
+      "columns": [
+        {
+          "name": "id",
+          "position": 1,
+          "type": "int",
+          "nullable": false,
+          "default": null,
+          "comment": null
+        },
+        {
+          "name": "CorreoElectronico",
+          "position": 2,
+          "type": "varchar(120)",
+          "nullable": true,
+          "default": null,
+          "comment": null
+        },
+        {
+          "name": "cliente_codigo",
+          "position": 3,
+          "type": "int",
+          "nullable": true,
+          "default": null,
+          "comment": null
+        }
+      ],
+      "primary_key": {
+        "name": null,
+        "columns": [
+          "id"
+        ]
+      },
+      "foreign_keys": [
+        {
+          "name": "<generado por SQL Server>",
+          "columns": [
+            "cliente_codigo"
+          ],
+          "referred_schema": "rrhh",
+          "referred_table": "clientes",
+          "referred_columns": [
+            "codigo"
+          ]
+        }
+      ],
+      "unique_constraints": [],
+      "indexes": []
+    },
+    {
+      "schema": "ventas",
+      "name": "items",
+      "kind": "table",
+      "partition_of": null,
+      "comment": null,
+      "columns": [
+        {
+          "name": "pedido_id",
+          "position": 1,
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "comment": null
+        },
+        {
+          "name": "linea",
+          "position": 2,
+          "type": "int",
+          "nullable": false,
+          "default": null,
+          "comment": null
+        },
+        {
+          "name": "producto",
+          "position": 3,
+          "type": "varchar(50)",
+          "nullable": true,
+          "default": null,
+          "comment": null
+        }
+      ],
+      "primary_key": {
+        "name": null,
+        "columns": [
+          "pedido_id",
+          "linea"
+        ]
+      },
+      "foreign_keys": [
+        {
+          "name": "<generado por SQL Server>",
+          "columns": [
+            "pedido_id"
+          ],
+          "referred_schema": "ventas",
+          "referred_table": "pedidos",
+          "referred_columns": [
+            "id"
+          ]
+        }
+      ],
+      "unique_constraints": [],
+      "indexes": []
+    },
+    {
+      "schema": "ventas",
+      "name": "items_hist",
+      "kind": "table",
+      "partition_of": null,
+      "comment": null,
+      "columns": [
+        {
+          "name": "pedido_id",
+          "position": 1,
+          "type": "bigint",
+          "nullable": true,
+          "default": null,
+          "comment": null
+        },
+        {
+          "name": "linea",
+          "position": 2,
+          "type": "int",
+          "nullable": true,
+          "default": null,
+          "comment": null
+        },
+        {
+          "name": "nota",
+          "position": 3,
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "default": null,
+          "comment": null
+        }
+      ],
+      "primary_key": null,
+      "foreign_keys": [
+        {
+          "name": "<generado por SQL Server>",
+          "columns": [
+            "pedido_id",
+            "linea"
+          ],
+          "referred_schema": "ventas",
+          "referred_table": "items",
+          "referred_columns": [
+            "pedido_id",
+            "linea"
+          ]
+        }
+      ],
+      "unique_constraints": [],
+      "indexes": []
+    },
+    {
+      "schema": "ventas",
+      "name": "pedidos",
+      "kind": "table",
+      "partition_of": null,
+      "comment": null,
+      "columns": [
+        {
+          "name": "id",
+          "position": 1,
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "comment": null
+        },
+        {
+          "name": "cliente_id",
+          "position": 2,
+          "type": "int",
+          "nullable": false,
+          "default": null,
+          "comment": null
+        },
+        {
+          "name": "estado",
+          "position": 3,
+          "type": "varchar(20)",
+          "nullable": true,
+          "default": null,
+          "comment": null
+        }
+      ],
+      "primary_key": {
+        "name": null,
+        "columns": [
+          "id"
+        ]
+      },
+      "foreign_keys": [
+        {
+          "name": "<generado por SQL Server>",
+          "columns": [
+            "cliente_id"
+          ],
+          "referred_schema": "dbo",
+          "referred_table": "clientes",
+          "referred_columns": [
+            "id"
+          ]
+        }
+      ],
+      "unique_constraints": [],
+      "indexes": [
+        {
+          "name": "idx_ped_estado",
+          "unique": false,
+          "method": "nonclustered",
+          "elements": [
+            {
+              "column": "cliente_id",
+              "expression": null
+            },
+            {
+              "column": "estado",
+              "expression": null
+            }
+          ],
+          "include": []
+        }
+      ]
+    }
+  ],
+  "unextracted": [
+    {
+      "kind": "comment",
+      "name": "dbo.clientes"
+    }
+  ],
+  "warnings": [
+    {
+      "code": "hidden_defaults",
+      "message": "No se ven los valores por defecto de 2 columnas (dbo.clientes.saldo, ventas.pedidos.estado): falta el permiso VIEW DEFINITION. El DBML sale sin esos default.",
+      "objects": [
+        "dbo.clientes.saldo",
+        "ventas.pedidos.estado"
+      ]
+    },
+    {
+      "code": "unextracted",
+      "message": "La base tiene objetos que esta versión no extrae: 1 comentario.",
+      "objects": [
+        "dbo.clientes"
+      ]
+    }
+  ]
+}

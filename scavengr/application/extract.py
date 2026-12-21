@@ -16,11 +16,27 @@ Author: Json Rivera
 
 import logging
 import os
+from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
+import scavengr
+from scavengr.catalog import (
+    UNEXTRACTED_KINDS,
+    Catalog,
+    CatalogWarning,
+    ForeignKey,
+    Generator,
+    IndexElement,
+    PrimaryKey,
+    Source,
+    Unextracted,
+)
+from scavengr.catalog import Column as CatalogColumn
+from scavengr.catalog import Index as CatalogIndex
+from scavengr.catalog import Table as CatalogTable
 from scavengr.core.entities import Column, DatabaseSchema, Index, Relationship, Table
 from scavengr.infrastructure.cache import MetadataCache
 from scavengr.infrastructure.database import create_connector, create_scanner
@@ -82,6 +98,9 @@ class ExtractionResult:
         read_only_session (Optional[bool]): True si la sesión se abrió en modo de
             solo lectura; False si el motor no lo permite o falló; None si no hubo
             conexión (metadatos de la caché).
+        catalog (Optional[Catalog]): Los metadatos en el contrato
+            ``scavengr.catalog/v1``, con los mismos avisos (con código y objetos).
+            None si la extracción falló.
     """
 
     success: bool
@@ -96,6 +115,7 @@ class ExtractionResult:
     warnings: list[str] = field(default_factory=list)
     security_warnings: list[str] = field(default_factory=list)
     read_only_session: bool | None = None
+    catalog: Catalog | None = None
 
 
 class ExtractMetadata:
@@ -261,6 +281,7 @@ class ExtractMetadata:
                     if from_cache
                     else bool(getattr(self.connector, "read_only", False) is True)
                 ),
+                catalog=self._build_catalog(raw_metadata, schema),
             )
             for warning in result.warnings:
                 logger.debug(f"Aviso de visibilidad: {warning}")
@@ -345,6 +366,9 @@ class ExtractMetadata:
         # Lo que el usuario no puede ver; se guarda con los metadatos para que también
         # se avise cuando salen de la caché
         visibility_warnings: list[str] = list(self.scanner.get_visibility_warnings())
+        visibility_issues = [
+            issue.model_dump() for issue in self.scanner.get_visibility_issues()
+        ]
 
         # Avisos de seguridad de esta conexión: no se guardan en la caché, porque al
         # leer de la caché no hay conexión
@@ -362,7 +386,11 @@ class ExtractMetadata:
             "primary_keys": primary_keys_data,
             "indexes": indexes_data,
             "visibility_warnings": visibility_warnings,
+            "visibility_issues": visibility_issues,
             "unextracted": unextracted_data,
+            # Viaja con los metadatos a la caché: el catálogo dice cuándo se leyó la
+            # base, también si sale de la caché
+            "extracted_at": datetime.now(UTC).isoformat(),
         }
 
     def _visibility_warnings(
@@ -391,6 +419,20 @@ class ExtractMetadata:
     def _scan_warnings(
         self, raw_metadata: dict[str, Any], schema: DatabaseSchema
     ) -> list[str]:
+        """Los mensajes de :meth:`_scan_issues`.
+
+        Args:
+            raw_metadata: Metadatos crudos (con los avisos del escáner).
+            schema: Esquema ya normalizado.
+
+        Returns:
+            List[str]: Avisos de visibilidad.
+        """
+        return [issue.message for issue in self._scan_issues(raw_metadata, schema)]
+
+    def _scan_issues(
+        self, raw_metadata: dict[str, Any], schema: DatabaseSchema
+    ) -> list[CatalogWarning]:
         """Lo que el usuario no pudo ver: sin tablas, sin PK o lo que avisa el escáner.
 
         Va en el resultado y, comentado, al inicio del DBML (N30).
@@ -400,25 +442,172 @@ class ExtractMetadata:
             schema: Esquema ya normalizado.
 
         Returns:
-            List[str]: Avisos de visibilidad.
+            list[CatalogWarning]: Avisos de visibilidad, con código y objetos. Un
+            aviso del escáner que solo llega como texto (un escáner propio, por
+            ejemplo) va con el código ``limited_visibility``.
         """
-        warnings: list[str] = []
+        issues: list[CatalogWarning] = []
         if not schema.tables:
-            warnings.append(
-                "No se encontró ninguna tabla: la base está vacía o el usuario no "
-                "tiene permiso para ver sus tablas."
+            issues.append(
+                CatalogWarning(
+                    code="no_tables",
+                    message=(
+                        "No se encontró ninguna tabla: la base está vacía o el usuario "
+                        "no tiene permiso para ver sus tablas."
+                    ),
+                )
             )
         elif not raw_metadata.get("primary_keys"):
             n = len(schema.tables)
             sujeto = (
                 "La tabla no tiene" if n == 1 else f"Ninguna de las {n} tablas tiene"
             )
-            warnings.append(
-                f"{sujeto} llave primaria visible: puede que el usuario no tenga "
-                "permiso para ver las restricciones o que la base no las defina."
+            issues.append(
+                CatalogWarning(
+                    code="no_primary_keys",
+                    message=(
+                        f"{sujeto} llave primaria visible: puede que el usuario no "
+                        "tenga permiso para ver las restricciones o que la base no "
+                        "las defina."
+                    ),
+                    objects=[f"{t.schema}.{t.name}" for t in schema.tables],
+                )
             )
-        warnings.extend(raw_metadata.get("visibility_warnings", []))
-        return warnings
+        structured = {
+            issue["message"]: CatalogWarning(**issue)
+            for issue in raw_metadata.get("visibility_issues", [])
+        }
+        for message in raw_metadata.get("visibility_warnings", []):
+            issues.append(
+                structured.get(message)
+                or CatalogWarning(code="limited_visibility", message=message)
+            )
+        return issues
+
+    def _build_catalog(
+        self, raw_metadata: dict[str, Any], schema: DatabaseSchema
+    ) -> Catalog:
+        """Arma el catálogo ``scavengr.catalog/v1`` desde los metadatos crudos.
+
+        Las PK, FK e índices salen de las filas crudas, agrupadas por
+        ``(schema, table)`` y en el orden de cada restricción; las columnas, del esquema
+        normalizado (con el tipo completo). Nunca lleva host, puerto ni usuario.
+
+        Args:
+            raw_metadata: Metadatos crudos de la base o de la caché.
+            schema: Esquema ya normalizado.
+
+        Returns:
+            Catalog: El catálogo, con los mismos avisos que el resultado.
+        """
+        database = str(self.db_config.get("name", ""))
+        keys = {(t.schema or database, t.name) for t in schema.tables}
+
+        pks: dict[tuple[str, str], list[str]] = defaultdict(list)
+        for row in sorted(raw_metadata.get("primary_keys", []), key=lambda r: r[3]):
+            pks[(row[0], row[1])].append(row[2])
+
+        grouped: dict[tuple[str, str, str], list[tuple[Any, ...]]] = defaultdict(list)
+        for row in raw_metadata.get("foreign_keys", []):
+            grouped[(row[1], row[2], row[0])].append(tuple(row))
+        fks: dict[tuple[str, str], list[ForeignKey]] = defaultdict(list)
+        outside: list[str] = []
+        for (fk_schema, fk_table, constraint), rows in grouped.items():
+            rows.sort(key=lambda r: r[7])
+            ref_schema, ref_table = rows[0][4], rows[0][5]
+            fks[(fk_schema, fk_table)].append(
+                ForeignKey(
+                    name=constraint,
+                    columns=[r[3] for r in rows],
+                    referred_schema=ref_schema,
+                    referred_table=ref_table,
+                    referred_columns=[r[6] for r in rows],
+                )
+            )
+            if (fk_schema, fk_table) not in keys or (ref_schema, ref_table) not in keys:
+                outside.append(f"{fk_schema}.{fk_table} -> {ref_schema}.{ref_table}")
+
+        indexes: dict[tuple[str, str], list[CatalogIndex]] = defaultdict(list)
+        for row in raw_metadata.get("indexes", []):
+            idx_schema, idx_table, name, method, unique, columns, is_expression = row
+            elements = [
+                IndexElement(expression=item) if expr else IndexElement(column=item)
+                for item, expr in zip(columns, is_expression, strict=True)
+            ]
+            if elements:
+                indexes[(idx_schema, idx_table)].append(
+                    CatalogIndex(
+                        name=name, unique=bool(unique), method=method, elements=elements
+                    )
+                )
+
+        tables = []
+        for table in schema.tables:
+            key = (table.schema or database, table.name)
+            tables.append(
+                CatalogTable(
+                    schema_name=key[0],
+                    name=table.name,
+                    comment=table.note,
+                    columns=[
+                        CatalogColumn(
+                            name=column.name,
+                            position=position,
+                            type=column.type,
+                            nullable=column.is_nullable,
+                            default=column.default,
+                            comment=column.note,
+                        )
+                        for position, column in enumerate(table.columns, start=1)
+                    ],
+                    primary_key=PrimaryKey(columns=pks[key]) if pks.get(key) else None,
+                    foreign_keys=fks.get(key, []),
+                    indexes=indexes.get(key, []),
+                )
+            )
+
+        unextracted = [
+            Unextracted(kind=UNEXTRACTED_KINDS.get(label, "other"), name=name)
+            for label, name in raw_metadata.get("unextracted", [])
+        ]
+        warnings = self._scan_issues(raw_metadata, schema)
+        summary = _summarize_unextracted(raw_metadata.get("unextracted", []))
+        if summary:
+            warnings.append(
+                CatalogWarning(
+                    code="unextracted",
+                    message=(
+                        f"La base tiene objetos que esta versión no extrae: {summary}."
+                    ),
+                    objects=[item.name for item in unextracted],
+                )
+            )
+        if outside:
+            warnings.append(
+                CatalogWarning(
+                    code="fk_outside_catalog",
+                    message=(
+                        f"{len(outside)} FK desde o hacia tablas que no "
+                        "están en la extracción (sin permiso para verlas o fuera del "
+                        f"alcance): {', '.join(outside)}."
+                    ),
+                    objects=outside,
+                )
+            )
+
+        extracted_at = raw_metadata.get("extracted_at")
+        return Catalog(
+            generator=Generator(version=scavengr.__version__),
+            source=Source(engine=self.db_config["type"], database=database),
+            extracted_at=(
+                datetime.fromisoformat(extracted_at)
+                if extracted_at
+                else datetime.now(UTC)
+            ),
+            tables=tables,
+            unextracted=unextracted,
+            warnings=warnings,
+        )
 
     def _normalize_to_domain_entities(
         self, raw_metadata: dict[str, Any]

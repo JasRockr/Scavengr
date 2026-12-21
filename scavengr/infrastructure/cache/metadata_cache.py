@@ -51,7 +51,9 @@ logger = logging.getLogger(__name__)
 # 5: índices como (schema, table, index, type, is_unique, columns, is_expression) y
 #    tipos de columna completos en MySQL y SQL Server.
 # 6: objetos que la base tiene y no se extraen ("unextracted"), para avisarlos.
-CACHE_FORMAT_VERSION = 6
+# 7: avisos con código y objetos ("visibility_issues") y la fecha de extracción
+#    ("extracted_at"), para armar el catálogo scavengr.catalog/v1 desde la caché.
+CACHE_FORMAT_VERSION = 7
 
 # Nombre de un archivo de la caché: 32 hexadecimales y la extensión del formato
 _CACHE_FILE = re.compile(r"^[0-9a-f]{32}\.(json|pkl)$")
