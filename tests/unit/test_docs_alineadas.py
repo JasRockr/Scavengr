@@ -97,3 +97,28 @@ def test_readme_sin_enlaces_relativos():
         if not re.match(r"(https?://|mailto:|#)", destino)
     ]
     assert relativos == []
+
+
+# La auditoría pone las reglas configurables y el muestreo en la Fase 2 (Clasificación,
+# v0.6); la Fase 1 es el núcleo de librería. Decisión D1 del plan de la Fase 1.
+FASE_EQUIVOCADA = re.compile(
+    r"(reglas configurables|muestreo)[^.]*?\bFase 1\b", re.IGNORECASE | re.DOTALL
+)
+
+DOCUMENTACION_PUBLICA = [
+    "README.md",
+    "index.html",
+    *sorted(
+        p.relative_to(RAIZ).as_posix()
+        for p in (RAIZ / "docs").rglob("*.md")
+        if "_privado" not in p.parts and "auditoria-tecnica" not in p.parts
+    ),
+]
+
+
+@pytest.mark.parametrize("ruta", DOCUMENTACION_PUBLICA)
+def test_reglas_y_muestreo_en_la_fase_2(ruta):
+    match = FASE_EQUIVOCADA.search(_leer(ruta))
+    assert not match, (
+        f"{ruta}: {match.group(0)!r} (son de la Fase 2, según la auditoría)"
+    )
