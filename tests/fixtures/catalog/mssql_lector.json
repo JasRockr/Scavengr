@@ -77,7 +77,7 @@
       "unique_constraints": [],
       "indexes": [
         {
-          "name": "UQ__clientes__AB6E6164B9DD6CAA",
+          "name": "<generado por SQL Server>",
           "unique": true,
           "method": "nonclustered",
           "elements": [
@@ -172,7 +172,7 @@
       },
       "foreign_keys": [
         {
-          "name": "FK__empleados__clien__45F365D3",
+          "name": "<generado por SQL Server>",
           "columns": [
             "cliente_codigo"
           ],
@@ -227,7 +227,7 @@
       },
       "foreign_keys": [
         {
-          "name": "FK__items__pedido_id__3F466844",
+          "name": "<generado por SQL Server>",
           "columns": [
             "pedido_id"
           ],
@@ -276,7 +276,7 @@
       "primary_key": null,
       "foreign_keys": [
         {
-          "name": "FK__items_hist__412EB0B6",
+          "name": "<generado por SQL Server>",
           "columns": [
             "pedido_id",
             "linea"
@@ -332,7 +332,7 @@
       },
       "foreign_keys": [
         {
-          "name": "FK__pedidos__cliente__3B75D760",
+          "name": "<generado por SQL Server>",
           "columns": [
             "cliente_id"
           ],

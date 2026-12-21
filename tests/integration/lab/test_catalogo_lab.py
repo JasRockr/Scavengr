@@ -7,6 +7,7 @@ cambio es correcto, se regeneran con ``SCAVENGR_REGENERAR_DORADOS=1``.
 
 import json
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -23,6 +24,10 @@ DORADOS = RAIZ / "tests" / "fixtures" / "catalog"
 ESQUEMA = RAIZ / "schemas" / "catalog" / "v1.json"
 MOTOR = {"postgres": "postgresql", "mariadb": "mysql", "mssql": "mssql"}
 CASOS = [(m, u) for m in ("postgres", "mariadb", "mssql") for u in ("lector", "admin")]
+# SQL Server nombra las restricciones sin nombre explícito con un sufijo aleatorio
+# (PK__clientes__3213E83F...): cambia en cada instancia, no es parte del esquema
+NOMBRE_GENERADO = re.compile(r"^(PK|FK|UQ|DF|CK)__.+__[0-9A-F]{8,16}$")
+GENERADO = "<generado por SQL Server>"
 
 
 def _textos(valor):
@@ -38,11 +43,31 @@ def _textos(valor):
         yield valor
 
 
-def _estable(datos: dict) -> dict:
-    """Sin lo que cambia en cada ejecución: la fecha y la versión de desarrollo."""
+def _sin_nombres_generados(valor):
+    """Cambia los nombres que genera SQL Server por un marcador; el resto, igual."""
+    if isinstance(valor, dict):
+        return {
+            clave: (
+                GENERADO
+                if clave == "name"
+                and isinstance(item, str)
+                and NOMBRE_GENERADO.match(item)
+                else _sin_nombres_generados(item)
+            )
+            for clave, item in valor.items()
+        }
+    if isinstance(valor, list):
+        return [_sin_nombres_generados(item) for item in valor]
+    return valor
+
+
+def _estable(datos: dict, motor: str) -> dict:
+    """Sin lo que cambia en cada ejecución: fecha, versión y nombres generados."""
     datos = dict(datos)
     datos["extracted_at"] = "2026-01-01T00:00:00Z"
     datos["generator"] = {"name": "scavengr", "version": "0.0.0"}
+    if motor == "mssql":
+        datos = _sin_nombres_generados(datos)
     return datos
 
 
@@ -70,8 +95,8 @@ def test_catalogo_del_laboratorio(lab_env_file, tmp_path, motor, usuario):
     if os.environ.get("SCAVENGR_REGENERAR_DORADOS") == "1":
         dorado.parent.mkdir(parents=True, exist_ok=True)
         dorado.write_text(
-            json.dumps(_estable(datos), indent=2, ensure_ascii=False) + "\n",
+            json.dumps(_estable(datos, motor), indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
             newline="\n",
         )
-    assert _estable(datos) == json.loads(dorado.read_text(encoding="utf-8"))
+    assert _estable(datos, motor) == json.loads(dorado.read_text(encoding="utf-8"))
