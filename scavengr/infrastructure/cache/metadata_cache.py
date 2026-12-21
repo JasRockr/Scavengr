@@ -209,8 +209,8 @@ class MetadataCache:
                 data: dict[str, Any] = pickle.load(f)  # nosec B301
             return data
         with open(path, encoding="utf-8") as f:
-            data = json.load(f)
-        return data
+            loaded: dict[str, Any] = json.load(f)
+        return loaded
 
     def _age(self, data: dict[str, Any]) -> timedelta:
         return datetime.now() - datetime.fromisoformat(data["timestamp"])
