@@ -3,7 +3,8 @@
 
 Interfaces (puertos) previstas para los adaptadores de infraestructura.
 
-Hoy ningún adaptador las implementa y sus firmas no coinciden: ``DBMLFormatter.format()``
+Hoy ningún adaptador las implementa y sus firmas no coinciden:
+``DBMLFormatter.format()``
 no recibe el esquema, ``DBMLParser.parse()`` devuelve un diccionario y ``OutputWriter``
 escribe con ``write()``. Se exportan como contrato para el modelo canónico de la Fase 1.
 
@@ -14,7 +15,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any, List, Tuple, Union
+from typing import Any
 
 from scavengr.core.entities import DatabaseSchema
 
@@ -39,7 +40,7 @@ class IMetadataScanner(ABC):
         pass
 
     @abstractmethod
-    def get_columns(self) -> List[Tuple[Any, ...]]:
+    def get_columns(self) -> list[tuple[Any, ...]]:
         """Obtiene información de columnas de las tablas.
 
         Returns:
@@ -49,7 +50,7 @@ class IMetadataScanner(ABC):
         pass
 
     @abstractmethod
-    def get_primary_keys(self) -> List[Tuple[Any, ...]]:
+    def get_primary_keys(self) -> list[tuple[Any, ...]]:
         """Obtiene información de claves primarias.
 
         Returns:
@@ -59,7 +60,7 @@ class IMetadataScanner(ABC):
         pass
 
     @abstractmethod
-    def get_foreign_keys(self) -> List[Tuple[Any, ...]]:
+    def get_foreign_keys(self) -> list[tuple[Any, ...]]:
         """Obtiene información de claves foráneas.
 
         Returns:
@@ -94,7 +95,7 @@ class IParser(ABC):
         pass
 
     @abstractmethod
-    def parse_file(self, file_path: Union[str, Path]) -> DatabaseSchema:
+    def parse_file(self, file_path: str | Path) -> DatabaseSchema:
         """Parsea un archivo y retorna esquema normalizado.
 
         Args:
@@ -141,7 +142,7 @@ class IExporter(ABC):
     """
 
     @abstractmethod
-    def export(self, data: Any, output_path: Union[str, Path], format: str) -> None:
+    def export(self, data: Any, output_path: str | Path, format: str) -> None:
         """Exporta datos al formato y ubicación especificados.
 
         Args:

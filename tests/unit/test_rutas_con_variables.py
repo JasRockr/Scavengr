@@ -1,7 +1,10 @@
-"""[N31] Las rutas con variables de entorno se expanden; una variable sin definir es un error.
+"""[N31] Las rutas con variables de entorno se expanden; una variable sin definir es un
+error.
 
-En Windows, `scavengr extract -o "%USERPROFILE%\\Desktop\\x.dbml"` desde PowerShell (que no
-expande `%VAR%`) creaba una carpeta llamada `%USERPROFILE%` en el directorio actual y dejaba
+En Windows, `scavengr extract -o "%USERPROFILE%\\Desktop\\x.dbml"` desde PowerShell (que
+no
+expande `%VAR%`) creaba una carpeta llamada `%USERPROFILE%` en el directorio actual y
+dejaba
 ahí la salida.
 """
 

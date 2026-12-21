@@ -7,7 +7,7 @@ Author: Json Rivera
 import csv
 import json
 import os
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from scavengr.utils.exceptions import (
     InvalidFormatError,
@@ -33,7 +33,7 @@ class OutputWriter:
         self,
         output_path: str,
         output_format: str,
-        encoding: Optional[str] = None,
+        encoding: str | None = None,
     ):
         """
         Inicializar el escritor de salida.
@@ -59,7 +59,7 @@ class OutputWriter:
         if not os.access(output_dir, os.W_OK):
             raise NotWritable(f"No se puede escribir en el directorio: {output_dir}")
 
-    def write(self, data: List[Dict[str, Any]]) -> None:
+    def write(self, data: list[dict[str, Any]]) -> None:
         """
         Escribir los datos en el formato especificado.
 
@@ -87,7 +87,7 @@ class OutputWriter:
         else:
             raise InvalidFormatError(self.output_format, ["csv", "excel", "json"])
 
-    def _write_csv(self, data: List[Dict[str, Any]]) -> None:
+    def _write_csv(self, data: list[dict[str, Any]]) -> None:
         """
         Escribir los datos en formato CSV.
 
@@ -117,7 +117,7 @@ class OutputWriter:
         except Exception as e:
             raise ProcessingError("la escritura del CSV", str(e)) from e
 
-    def _write_json(self, data: List[Dict[str, Any]]) -> None:
+    def _write_json(self, data: list[dict[str, Any]]) -> None:
         """
         Escribir los datos en formato JSON.
 
@@ -133,7 +133,7 @@ class OutputWriter:
         except Exception as e:
             raise ProcessingError("la escritura del JSON", str(e)) from e
 
-    def _write_excel(self, data: List[Dict[str, Any]]) -> None:
+    def _write_excel(self, data: list[dict[str, Any]]) -> None:
         """
         Escribir los datos en formato Excel usando solo openpyxl.
 

@@ -5,7 +5,8 @@ versión en curso lo cita entre paréntesis, así: `(C2)`. Un arreglo parcial se
 `(C5 parcial)` y no cuenta como cerrado.
 
 - Ningún hallazgo corregido aparece en el README, en `index.html` ni en `docs/guide/`.
-- La sección "Estado del proyecto" del README y la tarjeta de limitaciones de `index.html`
+- La sección "Estado del proyecto" del README y la tarjeta de limitaciones de
+  `index.html`
   (atributo `data-hallazgos`) listan los mismos hallazgos abiertos.
 """
 
@@ -67,14 +68,16 @@ def test_no_anuncia_hallazgos_corregidos(ruta):
         hallazgo: linea for hallazgo, linea in vistos.items() if hallazgo in _cerrados()
     }
     assert not corregidos, (
-        f"{ruta} menciona hallazgos que el CHANGELOG da por corregidos (hallazgo: línea): {corregidos}"
+        f"{ruta} menciona hallazgos que el CHANGELOG da por corregidos (hallazgo: "
+        f"línea): {corregidos}"
     )
 
 
 def test_readme_e_index_listan_los_mismos_abiertos():
     readme, index = _estado_readme(), _tarjeta_index()
     assert readme == index, (
-        f"Solo en el README: {sorted(readme - index)}; solo en index.html: {sorted(index - readme)}"
+        f"Solo en el README: {sorted(readme - index)}; solo en index.html: "
+        f"{sorted(index - readme)}"
     )
 
 
@@ -97,3 +100,28 @@ def test_readme_sin_enlaces_relativos():
         if not re.match(r"(https?://|mailto:|#)", destino)
     ]
     assert relativos == []
+
+
+# La auditoría pone las reglas configurables y el muestreo en la Fase 2 (Clasificación,
+# v0.6); la Fase 1 es el núcleo de librería. Decisión D1 del plan de la Fase 1.
+FASE_EQUIVOCADA = re.compile(
+    r"(reglas configurables|muestreo)[^.]*?\bFase 1\b", re.IGNORECASE | re.DOTALL
+)
+
+DOCUMENTACION_PUBLICA = [
+    "README.md",
+    "index.html",
+    *sorted(
+        p.relative_to(RAIZ).as_posix()
+        for p in (RAIZ / "docs").rglob("*.md")
+        if "_privado" not in p.parts and "auditoria-tecnica" not in p.parts
+    ),
+]
+
+
+@pytest.mark.parametrize("ruta", DOCUMENTACION_PUBLICA)
+def test_reglas_y_muestreo_en_la_fase_2(ruta):
+    match = FASE_EQUIVOCADA.search(_leer(ruta))
+    assert not match, (
+        f"{ruta}: {match.group(0)!r} (son de la Fase 2, según la auditoría)"
+    )

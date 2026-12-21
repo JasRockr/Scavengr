@@ -5,7 +5,8 @@ confirma la transacción (PR 10f), y PostgreSQL y MySQL/MariaDB abren la sesión
 de solo lectura, así que una escritura falla aunque la haga el administrador. SQL Server
 no tiene sesión de solo lectura; ahí la extracción avisa si el usuario puede escribir.
 
-Las escrituras de prueba son `UPDATE … WHERE 1 = 0`: aunque pasaran, no cambian ningún dato.
+Las escrituras de prueba son `UPDATE … WHERE 1 = 0`: aunque pasaran, no cambian ningún
+dato.
 """
 
 import pytest

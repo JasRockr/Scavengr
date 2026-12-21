@@ -1,4 +1,5 @@
-"""CLI con `rich` en una terminal interactiva; texto plano idéntico al de antes sin ella.
+"""CLI con `rich` en una terminal interactiva; texto plano idéntico al de antes sin
+ella.
 
 Decisiones del autor (13 dic 2026): sin terminal (archivo, pipe, CI o `NO_COLOR`) la
 salida no cambia, para no romper scripts ni los ejemplos de la documentación; en una
@@ -69,7 +70,8 @@ class TestSinTerminal:
         assert codigo == 0
         assert (
             out
-            == f"DBML válido: {dbml} (2 tablas, 1 relación)\n1 advertencia encontrada (1 tabla sin PK)\n"
+            == f"DBML válido: {dbml} (2 tablas, 1 relación)\n1 advertencia encontrada "
+            "(1 tabla sin PK)\n"
         )
         assert err == "Aviso: Tabla 'ventas.items_hist' no tiene primary key definida\n"
 

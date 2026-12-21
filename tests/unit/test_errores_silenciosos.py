@@ -1,8 +1,10 @@
 """[N16][N17] Ningún error se convierte en un resultado vacío sin aviso.
 
-- N16: si un servicio falla al calcular un campo del diccionario, el campo queda vacío pero
+- N16: si un servicio falla al calcular un campo del diccionario, el campo queda vacío
+  pero
   el resultado lo avisa, con las columnas afectadas y el error.
-- N17: `ConfigManager` y `ConnectionManager` están obsoletos y no se tragan los errores de
+- N17: `ConfigManager` y `ConnectionManager` están obsoletos y no se tragan los errores
+  de
   configuración.
 """
 

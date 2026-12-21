@@ -1,7 +1,9 @@
 """[C4] Ninguna columna se pierde entre la base, `extract`, el parser y `dictionary`.
 
-Lo esperado sale del catálogo de cada base: las columnas de las tablas (no de vistas ni de
-la tabla padre particionada, que es M2 y queda fuera de la Fase 0). Se compara el conjunto
+Lo esperado sale del catálogo de cada base: las columnas de las tablas (no de vistas ni
+de
+la tabla padre particionada, que es M2 y queda fuera de la Fase 0). Se compara el
+conjunto
 de (tabla, columna), no solo cuántas son.
 """
 
@@ -82,7 +84,8 @@ def test_columnas_extract_igual_dictionary(lab_env_file, lab_connect, tmp_path, 
 
 
 def test_lector_pg_tampoco_pierde_columnas(lab_env_file, lab_connect, tmp_path):
-    """Con el usuario de solo lectura, las columnas camelCase también llegan al diccionario."""
+    """Con el usuario de solo lectura, las columnas camelCase también llegan al
+    diccionario."""
     dbml = _extraer(lab_env_file, tmp_path, "postgres", "lector")
     diccionario = {
         (fila["TABLA"], fila["NOMBRE_DATO"]) for fila in _diccionario(dbml, tmp_path)
@@ -91,7 +94,8 @@ def test_lector_pg_tampoco_pierde_columnas(lab_env_file, lab_connect, tmp_path):
 
 
 def test_nombres_con_comillas_dbml_valido(dbml_check):
-    """Tablas con espacios, columnas camelCase y tipos con espacios: DBML válido (C4)."""
+    """Tablas con espacios, columnas camelCase y tipos con espacios: DBML válido
+    (C4)."""
     from scavengr.core.entities import Column, DatabaseSchema, Relationship, Table
     from scavengr.infrastructure.formatters import DBMLFormatter
 

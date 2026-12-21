@@ -1,4 +1,5 @@
-"""``SOURCE_SYSTEM_VERSION`` y ``SOURCE_ENVIRONMENT`` se retiran (PR 10e, decisión del autor).
+"""``SOURCE_SYSTEM_VERSION`` y ``SOURCE_ENVIRONMENT`` se retiran (PR 10e, decisión del
+autor).
 
 Se leían, pero ninguna salida las usó nunca: quien las definía esperaba un efecto que no
 ocurría. Salen de la plantilla y de la documentación; si aparecen en la configuración,

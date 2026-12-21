@@ -1,6 +1,7 @@
 """[M3] La caché da el mismo DBML que la base y no mezcla usuarios.
 
-- El DBML que sale de la caché (JSON) es idéntico al que sale de la base, en los tres motores.
+- El DBML que sale de la caché (JSON) es idéntico al que sale de la base, en los tres
+  motores.
 - El admin y el usuario de solo lectura de la misma base tienen entradas distintas.
 """
 

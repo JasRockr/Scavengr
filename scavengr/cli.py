@@ -29,9 +29,10 @@ import os
 import platform
 import sys
 import textwrap
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple
+from typing import Any
 
 # La versión del paquete (setuptools-scm), o "unknown" en una copia sin instalar
 from scavengr import __version__
@@ -126,7 +127,7 @@ _REQUIRED = [
 ]
 
 
-def _missing_dependencies(modules: Optional[List[str]] = None) -> List[str]:
+def _missing_dependencies(modules: list[str] | None = None) -> list[str]:
     """Paquetes obligatorios que no se pueden importar en este intérprete."""
     import importlib.util
 
@@ -143,7 +144,8 @@ def _missing_dependencies(modules: Optional[List[str]] = None) -> List[str]:
 
 
 def _help_formatter() -> Any:
-    """La ayuda con ``rich-argparse`` en una terminal interactiva; si no, la de siempre."""
+    """La ayuda con ``rich-argparse`` en una terminal interactiva; si no, la de
+    siempre."""
     if not _interactive(sys.stdout):
         return ScavengrHelpFormatter
     from rich_argparse import RawDescriptionRichHelpFormatter
@@ -219,7 +221,7 @@ class Console:
         self.color_err = color_err
         self.rich_out = rich_out
         self.rich_err = rich_err
-        self._rich_consoles: Dict[Tuple[bool, int], Any] = {}
+        self._rich_consoles: dict[tuple[bool, int], Any] = {}
 
     def _write(self, stream: Any, text: str, style: str, color: bool) -> None:
         stream.write(f"{style}{text}{self.RESET}\n" if color and style else f"{text}\n")
@@ -246,7 +248,8 @@ class Console:
 
     @staticmethod
     def _unicode(err: bool) -> bool:
-        """True si el stream escribe UTF-8; si no (cp1252), marcos y progreso en ASCII."""
+        """True si el stream escribe UTF-8; si no (cp1252), marcos y progreso en
+        ASCII."""
         stream = sys.stderr if err else sys.stdout
         encoding = (getattr(stream, "encoding", None) or "").lower().replace("-", "")
         return encoding.startswith("utf")
@@ -297,7 +300,8 @@ class Console:
         self.warnings([message])
 
     def warnings(self, messages: Sequence[str]) -> None:
-        """Avisos: un panel en la terminal; sin ella, una línea ``Aviso:`` por cada uno."""
+        """Avisos: un panel en la terminal; sin ella, una línea ``Aviso:`` por cada
+        uno."""
         if not messages:
             return
         if self.rich_err:
@@ -307,7 +311,8 @@ class Console:
             self._write(sys.stderr, f"Aviso: {message}", self.YELLOW, self.color_err)
 
     def errors(self, messages: Sequence[str]) -> None:
-        """Errores: un panel en la terminal; sin ella, una línea ``Error:`` por cada uno."""
+        """Errores: un panel en la terminal; sin ella, una línea ``Error:`` por cada
+        uno."""
         if not messages:
             return
         if self.rich_err:
@@ -335,7 +340,7 @@ class Console:
             self.color_err,
         )
 
-    def summary(self, plain: str, title: str, rows: Sequence[Tuple[str, str]]) -> None:
+    def summary(self, plain: str, title: str, rows: Sequence[tuple[str, str]]) -> None:
         """Resumen de un comando que terminó bien.
 
         En la terminal, ``title`` y una tabla con ``rows``; sin ella, la línea ``plain``
@@ -395,7 +400,7 @@ class Console:
             yield lambda new: current.update(Text(new))
 
     def details(
-        self, title: str, rows: Sequence[Tuple[str, str]], banner: str = ""
+        self, title: str, rows: Sequence[tuple[str, str]], banner: str = ""
     ) -> None:
         """Una ficha de datos.
 
@@ -421,7 +426,7 @@ class Console:
             table.add_row(Text(label), Text(value))
         console.print(table)
 
-    def dbml_excerpt(self, path: str, line: int, column: Optional[int]) -> None:
+    def dbml_excerpt(self, path: str, line: int, column: int | None) -> None:
         """En la terminal, las líneas del DBML alrededor de un error, con la del error
         marcada y un ``^`` bajo la columna. Sin terminal, nada (la línea y la columna
         ya van en el mensaje)."""
@@ -447,7 +452,7 @@ class Console:
                 text.append(" " * (width + 5 + column - 1) + "^\n", style="error")
         self._rich(True).print(text, end="")
 
-    def security(self, messages: List[str]) -> None:
+    def security(self, messages: list[str]) -> None:
         """Avisos de seguridad en un recuadro (stderr), para que no se pierdan.
 
         Sin terminal, el marco usa solo caracteres ASCII, así se ve igual en cualquier
@@ -547,7 +552,8 @@ def _configure_logging(verbose: bool, console: Console) -> None:
     else:
         handler = _ConsoleLogHandler(console)
         package.setLevel(logging.WARNING)
-    setattr(handler, "_scavengr_cli", True)  # marca para reemplazarlo en otra ejecución
+    # Marca para reemplazarlo en otra ejecución; Handler no declara el atributo
+    setattr(handler, "_scavengr_cli", True)  # noqa: B010
     package.addHandler(handler)
 
 
@@ -564,8 +570,9 @@ def _console_output_codepage() -> int:
         return 0
 
 
-def _redirected_encoding() -> Optional[str]:
-    """Codificación para la salida redirigida en Windows, o None para dejar la de Python.
+def _redirected_encoding() -> str | None:
+    """Codificación para la salida redirigida en Windows, o None para dejar la de
+    Python.
 
     Con la salida redirigida, Python escribe en la página ANSI (cp1252), pero PowerShell
     lee la salida de un programa con la página de la consola (cp850 en español) y
@@ -596,7 +603,8 @@ def _ensure_encodable_streams() -> None:
 
     En una consola que no es UTF-8 (cp1252 en Windows), lo que no se puede escribir sale
     como ``?`` en lugar de abortar con UnicodeEncodeError (N2). Con la salida redirigida
-    en Windows, escribe en la página de la consola (N29); solo en los flujos del proceso,
+    en Windows, escribe en la página de la consola (N29); solo en los flujos del
+    proceso,
     no en los que pone quien llama a ``main()`` para capturar la salida.
     """
     redirected = _redirected_encoding()
@@ -635,12 +643,12 @@ def _size(size_bytes: int) -> str:
     return f"{size_bytes / (1024 * 1024):.1f} MB"
 
 
-def _describe_entry(entry: Dict[str, Any]) -> str:
+def _describe_entry(entry: dict[str, Any]) -> str:
     """Una línea por entrada de la caché: base, antigüedad y estado."""
     return "  ".join(_entry_parts(entry))
 
 
-def _entry_parts(entry: Dict[str, Any]) -> Tuple[str, str, str, str]:
+def _entry_parts(entry: dict[str, Any]) -> tuple[str, str, str, str]:
     """Base, antigüedad, estado y tamaño de una entrada de la caché."""
     db = entry.get("db")
     if db:
@@ -672,7 +680,8 @@ def _driver(module: str, package: str, extra: str) -> str:
         return f"instalado, pero no carga: falta el módulo {e.name}"
     except ImportError as e:
         # El paquete está, pero no carga: le falta una biblioteca del sistema. Python
-        # da aquí name=<el módulo> igual que si faltara, así que solo el tipo lo distingue
+        # da aquí name=<el módulo> igual que si faltara, así que solo el tipo lo
+        # distingue
         # En una línea: en macOS el error de dlopen trae varias, e info da una por dato
         detail = f"instalado, pero no carga: {' '.join(str(e).split())}"
         if "odbc" in str(e).lower():
@@ -685,13 +694,13 @@ def _driver(module: str, package: str, extra: str) -> str:
     return f"{package} {str(version).split()[0]}".strip()
 
 
-def _site_dirs(prefix: Path) -> List[Path]:
+def _site_dirs(prefix: Path) -> list[Path]:
     """Las carpetas site-packages típicas de una instalación con raíz ``prefix``."""
     patterns = ["Lib/site-packages", "lib/python*/site-packages", "site-packages"]
     return [d for pattern in patterns for d in prefix.glob(pattern) if d.is_dir()]
 
 
-def _installation(launcher: Path) -> Tuple[Optional[Path], Optional[str], Path]:
+def _installation(launcher: Path) -> tuple[Path | None, str | None, Path]:
     """De un lanzador ``scavengr`` del PATH: (site-packages, versión, raíz).
 
     Lee la versión del ``dist-info`` que pip deja junto a la instalación, sin
@@ -718,7 +727,7 @@ def _installation(launcher: Path) -> Tuple[Optional[Path], Optional[str], Path]:
     return None, None, prefix
 
 
-def _editable_source(info: Path) -> Optional[str]:
+def _editable_source(info: Path) -> str | None:
     """La carpeta de origen si la instalación es editable (``pip install -e``)."""
     import json
     from urllib.parse import unquote, urlparse
@@ -747,9 +756,9 @@ def _uninstall_hint(prefix: Path, launcher: Path) -> str:
     return f"pip uninstall scavengr (con el Python de {prefix})"
 
 
-def _launchers() -> List[Path]:
+def _launchers() -> list[Path]:
     """Los ``scavengr`` del PATH, en orden y sin repetir."""
-    found: List[Path] = []
+    found: list[Path] = []
     seen = set()
     for folder in os.environ.get("PATH", "").split(os.pathsep):
         if not folder:
@@ -776,12 +785,12 @@ def _is_this_installation(launcher: Path) -> bool:
     )
 
 
-def _installation_report() -> Tuple[List[Tuple[str, str]], List[str]]:
+def _installation_report() -> tuple[list[tuple[str, str]], list[str]]:
     """Filas y avisos de ``info`` sobre esta instalación y las demás del PATH."""
     import scavengr
 
-    rows: List[Tuple[str, str]] = []
-    warnings: List[str] = []
+    rows: list[tuple[str, str]] = []
+    warnings: list[str] = []
 
     in_venv = sys.prefix != sys.base_prefix
     rows.append(
@@ -827,7 +836,8 @@ def _installation_report() -> Tuple[List[Tuple[str, str]], List[str]]:
             command += f" (otra instalación{f', versión {version}' if version else ''})"
             warnings.append(
                 f"El comando 'scavengr' de tu PATH ejecuta otra instalación ({first}), "
-                f"no esta. Para usar esta: {sys.executable} -m scavengr, o quita la otra."
+                f"no esta. Para usar esta: {sys.executable} -m scavengr, "
+                "o quita la otra."
             )
     for launcher in launchers:
         if _is_this_installation(launcher):
@@ -848,7 +858,7 @@ def _installation_report() -> Tuple[List[Tuple[str, str]], List[str]]:
     return [*rows, ("Comando scavengr", command)], warnings
 
 
-def _environment_info() -> Tuple[List[Tuple[str, str]], List[str]]:
+def _environment_info() -> tuple[list[tuple[str, str]], list[str]]:
     """Los datos de ``scavengr info`` y sus avisos.
 
     De la configuración solo se dice qué archivos se cargarían, nunca su contenido.
@@ -914,7 +924,8 @@ def _environment_info() -> Tuple[List[Tuple[str, str]], List[str]]:
 def default_config_dir() -> Path:
     """Carpeta de configuración del usuario para la CLI.
 
-    ``SCAVENGR_CONFIG_DIR`` si está definida; si no, la del sistema: ``%APPDATA%\\Scavengr``
+    ``SCAVENGR_CONFIG_DIR`` si está definida; si no, la del sistema:
+    ``%APPDATA%\\Scavengr``
     en Windows, ``~/Library/Application Support/Scavengr`` en macOS y
     ``$XDG_CONFIG_HOME/scavengr`` (o ``~/.config/scavengr``) en Linux. Hoy solo guarda
     la marca de la bienvenida.
@@ -947,7 +958,7 @@ _ENGINES = [
 ]
 
 
-def _installed_engines() -> List[str]:
+def _installed_engines() -> list[str]:
     """Los motores con su driver instalado (sin importarlos)."""
     import importlib.util
 
@@ -1019,12 +1030,14 @@ def _welcome(console: Console) -> None:
         "  2. scavengr extract -o esquema.dbml   lee la base y escribe el DBML",
         "  3. scavengr info                      revisa la instalación y los drivers",
         "",
-        "Solo lee la estructura de la base (tablas, columnas, llaves e índices), nunca el "
+        "Solo lee la estructura de la base (tablas, columnas, llaves e índices), "
+        "nunca el "
         "contenido de las tablas, y abre la sesión en solo lectura cuando el motor lo "
         "permite.",
         f"Drivers instalados: {', '.join(engines)}"
         if engines
-        else "No hay ningún driver de base de datos instalado: 'scavengr info' dice cómo "
+        else "No hay ningún driver de base de datos instalado: "
+        "'scavengr info' dice cómo "
         "instalar el de tu motor.",
         f"Documentación: {_DOCS_URL}",
         "",
@@ -1034,19 +1047,20 @@ def _welcome(console: Console) -> None:
     console.welcome(_BANNER, f"Scavengr {__version__} - {_TAGLINE}", lines)
 
 
-def _generation_config(env_manager: Any) -> Dict[str, Any]:
+def _generation_config(env_manager: Any) -> dict[str, Any]:
     """``get_generation_config()`` sin su DeprecationWarning: la CLI ya lo avisa en la
     consola con ``retired_warnings()``."""
     import warnings
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", DeprecationWarning)
-        config: Dict[str, Any] = env_manager.get_generation_config()
+        config: dict[str, Any] = env_manager.get_generation_config()
     return config
 
 
-def _legacy_cache() -> Optional[Any]:
-    """La caché de versiones anteriores (``.scavengr_cache/`` en el directorio actual)."""
+def _legacy_cache() -> Any | None:
+    """La caché de versiones anteriores (``.scavengr_cache/`` en el directorio
+    actual)."""
     from scavengr.infrastructure.cache import MetadataCache
 
     path = Path.cwd() / ".scavengr_cache"
@@ -1065,7 +1079,7 @@ def _remove_if_empty(path: Path) -> None:
 class ScavengrCLI:
     """Clase principal del CLI de Scavengr"""
 
-    def __init__(self, console: Optional[Console] = None) -> None:
+    def __init__(self, console: Console | None = None) -> None:
         self.version: str = __version__
         self.console: Console = console or Console()
 
@@ -1096,7 +1110,7 @@ class ScavengrCLI:
             )
 
         try:
-            validation: Dict[str, Any] = env_manager.validate_config()
+            validation: dict[str, Any] = env_manager.validate_config()
             if not validation["valid"]:
                 for issue in validation["issues"]:
                     self.console.error(issue)
@@ -1111,8 +1125,8 @@ class ScavengrCLI:
                 validation["warnings"] + env_manager.retired_warnings()
             )
 
-            db_config: Dict[str, Any] = env_manager.get_db_config()
-            generation_config: Dict[str, Any] = _generation_config(env_manager)
+            db_config: dict[str, Any] = env_manager.get_db_config()
+            generation_config: dict[str, Any] = _generation_config(env_manager)
         except ConfigError as e:
             return self._fail(str(e))
 
@@ -1300,7 +1314,7 @@ class ScavengrCLI:
                 getattr(args, "env_file", None)
             )
             self.console.warnings(env_manager.retired_warnings())
-            generation_config: Dict[str, Any] = _generation_config(env_manager)
+            generation_config: dict[str, Any] = _generation_config(env_manager)
 
             from scavengr.application import DictionaryResult, GenerateDictionary
 
@@ -1318,7 +1332,8 @@ class ScavengrCLI:
                 f"No se pudo generar el diccionario: {result.error_message}"
             )
 
-        # Campos que no se pudieron calcular: el diccionario sale, pero no en silencio (N16)
+        # Campos que no se pudieron calcular: el diccionario sale, pero no en silencio
+        # (N16)
         self.console.warnings(result.warnings)
 
         counts = result.sensitivity_counts
@@ -1359,7 +1374,8 @@ class ScavengrCLI:
 
         self.console.summary(
             f"Informe generado: {result.output_path} "
-            f"({result.format.upper()}, {_plural(result.tables_analyzed, 'tabla', 'tablas')}, "
+            f"({result.format.upper()}, "
+            f"{_plural(result.tables_analyzed, 'tabla', 'tablas')}, "
             f"{_plural(result.columns_analyzed, 'columna', 'columnas')}, "
             f"calidad {result.quality_score}%)",
             f"Informe generado: {result.output_path}",
@@ -1411,7 +1427,8 @@ class ScavengrCLI:
         if args.expired:
             deleted = cache.clear(expired_only=True)
             self.console.success(
-                f"Se borraron {_plural(deleted, 'entrada vencida', 'entradas vencidas')} "
+                "Se borraron "
+                f"{_plural(deleted, 'entrada vencida', 'entradas vencidas')} "
                 "de la caché."
             )
             return True
@@ -1441,7 +1458,8 @@ class ScavengrCLI:
         return True
 
     def info_command(self, args: argparse.Namespace) -> bool:
-        """Comando que muestra la versión, los drivers y dónde busca la configuración."""
+        """Comando que muestra la versión, los drivers y dónde busca la
+        configuración."""
         try:
             rows, warnings = _environment_info()
         except Exception as e:
@@ -1467,7 +1485,8 @@ class ScavengrCLI:
             # Verificar si ya existe
             if os.path.exists(env_path):
                 response: str = input(
-                    f"Ya existe una configuración {config_type} en {env_path}. ¿Sobrescribir? (y/N): "
+                    f"Ya existe una configuración {config_type} en {env_path}. "
+                    "¿Sobrescribir? (y/N): "
                 )
                 if response.lower() not in ["y", "yes", "sí", "s"]:
                     self.console.info("Inicialización cancelada; el archivo no cambió.")
@@ -1495,7 +1514,8 @@ class ScavengrCLI:
         else:
             self.console.info("   1. Edita el archivo .env de esta carpeta")
         self.console.info(
-            "   2. Completa la conexión: DB_TYPE, DB_HOST, DB_NAME, DB_USER y DB_PASSWORD"
+            "   2. Completa la conexión: DB_TYPE, DB_HOST, DB_NAME, DB_USER "
+            "y DB_PASSWORD"
         )
         self.console.info("   3. Ejecuta: scavengr extract -o esquema.dbml")
         return True
@@ -1517,7 +1537,7 @@ def setup_argument_parser() -> argparse.ArgumentParser:
 EJEMPLOS DE USO:
 
   Flujo completo (orden recomendado):
-    scavengr init                                  # Configuración inicial (una sola vez)
+    scavengr init                                  # Configuración inicial (una vez)
     scavengr extract -o mi-esquema.dbml            # Extraer metadatos de la BD
     scavengr validate -i mi-esquema.dbml           # Validar estructura DBML
     scavengr dictionary -i mi-esquema.dbml -o dict.xlsx  # Generar diccionario
@@ -1580,7 +1600,7 @@ PARA MÁS INFORMACIÓN:
         epilog="""
 EJEMPLOS:
   scavengr extract -o mi-bd.dbml                  # Salida en archivo especificado
-  scavengr extract                                # Usa nombre por defecto (prefijo_extracted.dbml)
+  scavengr extract                                # Usa <prefijo>_extracted.dbml
   scavengr --verbose extract -o schema.dbml       # Con información de debugging
   scavengr extract --env-file .env.production     # Usar archivo .env alternativo
 
@@ -1619,17 +1639,27 @@ SALIDA:
     )
     extract_parser.add_argument(
         "--env-file",
-        help="Archivo .env a usar. Con esta opción no se leen .env.local, .env ni ~/.scavengr.env; las variables del proceso completan lo que el archivo no defina",
+        help=(
+            "Archivo .env a usar. Con esta opción no se leen .env.local, .env ni "
+            "~/.scavengr.env; las variables del proceso completan lo que el "
+            "archivo no defina"
+        ),
     )
     extract_parser.add_argument(
         "--cache",
         action="store_true",
-        help="Guarda los metadatos en la caché del usuario y los reutiliza durante 24 horas (ver 'scavengr cache')",
+        help=(
+            "Guarda los metadatos en la caché del usuario y los reutiliza durante "
+            "24 horas (ver 'scavengr cache')"
+        ),
     )
     extract_parser.add_argument(
         "--force-refresh",
         action="store_true",
-        help="Invalida caché existente y reextrae desde BD (requiere --cache, útil cuando el esquema ha cambiado)",
+        help=(
+            "Invalida caché existente y reextrae desde BD (requiere --cache, útil "
+            "cuando el esquema ha cambiado)"
+        ),
     )
 
     # Comando validate
@@ -1665,7 +1695,9 @@ SALIDA:
     dict_parser: argparse.ArgumentParser = subparsers.add_parser(
         Commands.DICTIONARY,
         help="Generar diccionario de datos desde DBML",
-        description="Genera el diccionario de datos: una fila por columna con 19 campos",
+        description=(
+            "Genera el diccionario de datos: una fila por columna con 19 campos"
+        ),
         epilog="""
 EJEMPLOS:
   scavengr dictionary -i esquema.dbml -o diccionario.xlsx   # Excel
@@ -1810,9 +1842,12 @@ SEGURIDAD:
 
     subparsers.add_parser(
         "info",
-        help="Mostrar la versión, los drivers instalados y dónde busca la configuración",
+        help=(
+            "Mostrar la versión, los drivers instalados y dónde busca la configuración"
+        ),
         description=(
-            "Muestra la versión de Scavengr y de Python, los drivers de cada motor, qué "
+            "Muestra la versión de Scavengr y de Python, los drivers de cada motor, "
+            "qué "
             "archivos .env se cargarían (nunca su contenido), la carpeta de la caché y "
             "los enlaces a la documentación"
         ),
@@ -1828,7 +1863,7 @@ EJEMPLOS:
 
 
 def execute_command(
-    command: str, args: argparse.Namespace, console: Optional[Console] = None
+    command: str, args: argparse.Namespace, console: Console | None = None
 ) -> bool:
     """
     Dispatcher de comandos - ejecuta el comando correspondiente.
@@ -1846,7 +1881,7 @@ def execute_command(
     """
     cli: ScavengrCLI = ScavengrCLI(console)
 
-    command_map: Dict[str, Any] = {
+    command_map: dict[str, Any] = {
         Commands.EXTRACT: cli.extract_command,
         Commands.VALIDATE: cli.validate_command,
         Commands.DICTIONARY: cli.dictionary_command,
@@ -1856,9 +1891,7 @@ def execute_command(
         "info": cli.info_command,
     }
 
-    command_func: Optional[Callable[[argparse.Namespace], bool]] = command_map.get(
-        command
-    )
+    command_func: Callable[[argparse.Namespace], bool] | None = command_map.get(command)
     if not command_func:
         raise ProcessingError("comando", f"Comando desconocido: {command}")
 
@@ -1886,7 +1919,7 @@ def _expand_path_args(args: argparse.Namespace) -> None:
             setattr(args, name, expand_path(value, what))
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """Punto de entrada de la CLI.
 
     Args:

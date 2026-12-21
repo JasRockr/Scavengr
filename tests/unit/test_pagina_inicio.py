@@ -1,6 +1,7 @@
 """La página de inicio (index.html): sin terceros, accesible y con capturas reales.
 
-La página se publica en la raíz del sitio. No carga fuentes, scripts ni imágenes de otros
+La página se publica en la raíz del sitio. No carga fuentes, scripts ni imágenes de
+otros
 dominios: para una herramienta de protección de datos, cargar fuentes de un tercero le
 pasaría la IP de cada visitante. Las capturas las genera scripts/capturas_pagina.py
 contra el laboratorio (tests/integration/lab/test_capturas_pagina.py comprueba que están
@@ -160,7 +161,8 @@ def test_captura_del_instalador_contra_pypi():
 
 
 def test_bienvenida_con_la_version_del_ultimo_corte_del_changelog():
-    """La bienvenida capturada muestra la versión que obtiene quien instala: la del último
+    """La bienvenida capturada muestra la versión que obtiene quien instala: la del
+    último
     corte del CHANGELOG. Con la versión de setuptools-scm, después de publicar la 0.0.5
     decía 0.0.6, que todavía no existe."""
     import importlib.util
@@ -193,7 +195,8 @@ class _Proceso:
 
 def test_captura_del_instalador_reintenta_si_pypi_no_responde(monkeypatch):
     """Ahora la captura consulta PyPI: un fallo de red pasajero se reintenta una vez en
-    lugar de romper la prueba del CI. Cualquier otro error del instalador sigue fallando."""
+    lugar de romper la prueba del CI. Cualquier otro error del instalador sigue
+    fallando."""
     import subprocess
 
     respuestas = [

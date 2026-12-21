@@ -11,7 +11,6 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Optional
 
 from .constants import Formats
 from .exceptions import (
@@ -90,7 +89,7 @@ def validate_file_exists(filepath: str, file_type: str = "archivo") -> Path:
     return path_obj
 
 
-def validate_output_format(filepath: str, format_override: Optional[str] = None) -> str:
+def validate_output_format(filepath: str, format_override: str | None = None) -> str:
     """Valida y determina el formato de salida basado en extensión o parámetro.
 
     Args:
@@ -121,7 +120,8 @@ def validate_output_format(filepath: str, format_override: Optional[str] = None)
     extension = Path(filepath).suffix.lower()
     format_map = {
         ".csv": Formats.CSV,
-        # .xls no: openpyxl escribe .xlsx, y un .xlsx con extensión .xls no coincide (N13)
+        # .xls no: openpyxl escribe .xlsx, y un .xlsx con extensión .xls no coincide
+        # (N13)
         ".xlsx": Formats.EXCEL,
         ".json": Formats.JSON,
     }
@@ -160,7 +160,9 @@ def validate_write_permissions(filepath: str) -> Path:
         try:
             parent_dir.mkdir(parents=True, exist_ok=True)
         except (PermissionError, OSError) as e:
-            raise ValidationError(f"No se puede crear el directorio {parent_dir}: {e}")
+            raise ValidationError(
+                f"No se puede crear el directorio {parent_dir}: {e}"
+            ) from e
 
     if not os.access(parent_dir, os.W_OK):
         raise ValidationError(f"Sin permisos de escritura en {parent_dir}")

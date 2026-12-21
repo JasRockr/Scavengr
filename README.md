@@ -28,7 +28,7 @@ Son salidas reales de la CLI, que `scripts/capturas_pagina.py` regenera contra e
 
 Scavengr está en alfa. En octubre de 2026 hice una [auditoría técnica](https://github.com/JasRockr/Scavengr/blob/main/docs/auditoria-tecnica/README.md) con un laboratorio de bases reales y encontré fallos que daban resultados incorrectos sin avisar. La 0.0.5 los corrige, cada uno con una prueba contra bases reales; el detalle está en el [CHANGELOG](https://github.com/JasRockr/Scavengr/blob/main/CHANGELOG.md). Sigue abierto:
 
-- **Clasificación de sensibilidad:** se basa solo en el nombre de la columna y en un catálogo fijo en el código: un nombre que no está en el catálogo queda en BAJO. Las reglas configurables y el muestreo opcional de valores llegan en la Fase 1 (C5). Las citas legales de cada categoría y sus fuentes están en [Fuentes legales](https://scavengr.jsonrivera.dev/docs/legal/fuentes/).
+- **Clasificación de sensibilidad:** se basa solo en el nombre de la columna y en un catálogo fijo en el código: un nombre que no está en el catálogo queda en BAJO. Las reglas configurables y el muestreo opcional de valores llegan en la Fase 2 (C5). Las citas legales de cada categoría y sus fuentes están en [Fuentes legales](https://scavengr.jsonrivera.dev/docs/legal/fuentes/).
 
 ## Instalación
 
@@ -192,14 +192,14 @@ pre-commit install
 | `docker compose -f tests/lab/docker-compose.yml up -d --wait` | Levanta el laboratorio: PostgreSQL 16, MariaDB 10.11 y SQL Server 2022 |
 | `npm ci --prefix tests/lab` | Instala `@dbml/core`, el parser oficial de DBML (una vez) |
 | `pytest tests/integration -m lab -q` | Pruebas contra el laboratorio |
-| `ruff check scavengr tests scripts` | Errores reales de código y orden de los imports. Bloquea en CI |
+| `ruff check scavengr tests scripts` | pycodestyle, pyflakes, bugbear, pyupgrade y el orden de los imports, con líneas de 88 columnas. Bloquea en CI |
 | `ruff format scavengr tests scripts` | Da formato al código (88 columnas); en CI, `--check` bloquea |
 | `bandit -r scavengr -ll` | Problemas de seguridad de severidad media o alta. Bloquea en CI |
-| `mypy scavengr` | Tipos. Informativo hasta la Fase 1 |
+| `mypy scavengr` | Tipos, en modo estricto. Bloquea en CI |
 | `mkdocs build --strict` | Arma la documentación y falla ante cualquier aviso. Requiere el extra `docs` |
 | `python scripts/capturas_pagina.py --instalador` | Regenera las capturas (`index.html`, `assets/capturas/`) contra el laboratorio; `--instalador` necesita Docker |
 
-El CI (`.github/workflows/ci.yml`) corre las pruebas rápidas en Python 3.11 a 3.14 sobre Ubuntu y en 3.14 sobre Windows y macOS, y las del laboratorio en 3.11 y 3.14. Otro workflow (`docs.yml`) arma la documentación en cada PR y publica el sitio al fusionar en `main`: la página de inicio (`index.html` con sus capturas en `assets/`) en la raíz y la documentación en `/docs/`. Cómo verlo en local está en [DEPLOYMENT.md](https://github.com/JasRockr/Scavengr/blob/main/DEPLOYMENT.md). Los checks `test`, `lint`, `security` y `docs` son obligatorios para fusionar en `main`.
+El CI (`.github/workflows/ci.yml`) corre las pruebas rápidas en Python 3.11 a 3.15 sobre Ubuntu y en 3.15 sobre Windows y macOS, y las del laboratorio en 3.11 y 3.15. Otro workflow (`docs.yml`) arma la documentación en cada PR y publica el sitio al fusionar en `main`: la página de inicio (`index.html` con sus capturas en `assets/`) en la raíz y la documentación en `/docs/`. Cómo verlo en local está en [DEPLOYMENT.md](https://github.com/JasRockr/Scavengr/blob/main/DEPLOYMENT.md). Los checks `test`, `lint`, `security` y `docs` son obligatorios para fusionar en `main`.
 
 La estructura sigue capas:
 

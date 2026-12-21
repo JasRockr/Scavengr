@@ -17,7 +17,7 @@ Author: Json Rivera
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from scavengr.utils.exceptions import InvalidSchema, ValidationError
 
@@ -42,11 +42,11 @@ class Column:
     type: str
     is_pk: bool = False
     is_nullable: bool = True
-    default: Optional[str] = None
-    note: Optional[str] = None
-    ref_table: Optional[str] = None
-    ref_column: Optional[str] = None
-    attributes: List[str] = field(default_factory=list)
+    default: str | None = None
+    note: str | None = None
+    ref_table: str | None = None
+    ref_column: str | None = None
+    attributes: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -63,11 +63,11 @@ class Table:
     """
 
     name: str
-    columns: List[Column] = field(default_factory=list)
-    schema: Optional[str] = None
-    note: Optional[str] = None
+    columns: list[Column] = field(default_factory=list)
+    schema: str | None = None
+    note: str | None = None
     is_master: bool = False
-    indexes: List[Index] = field(default_factory=list)
+    indexes: list[Index] = field(default_factory=list)
 
 
 @dataclass
@@ -95,9 +95,9 @@ class Relationship:
     to_table: str
     to_column: str
     relationship_type: str = ">"
-    columns: List[str] = field(default_factory=list)
-    ref_columns: List[str] = field(default_factory=list)
-    constraint_name: Optional[str] = None
+    columns: list[str] = field(default_factory=list)
+    ref_columns: list[str] = field(default_factory=list)
+    constraint_name: str | None = None
 
     def __post_init__(self) -> None:
         if not self.columns:
@@ -115,9 +115,9 @@ class Relationship:
         """True si la FK tiene más de una columna."""
         return len(self.columns) > 1
 
-    def column_pairs(self) -> List[Tuple[str, str]]:
+    def column_pairs(self) -> list[tuple[str, str]]:
         """Pares (columna origen, columna destino) en el orden de la restricción."""
-        return list(zip(self.columns, self.ref_columns))
+        return list(zip(self.columns, self.ref_columns, strict=True))
 
 
 @dataclass
@@ -140,12 +140,12 @@ class Index:
     """
 
     table: str
-    columns: List[str]
-    name: Optional[str] = None
+    columns: list[str]
+    name: str | None = None
     unique: bool = False
-    index_type: Optional[str] = None
-    schema: Optional[str] = None
-    expressions: List[bool] = field(default_factory=list)
+    index_type: str | None = None
+    schema: str | None = None
+    expressions: list[bool] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if not self.expressions:
@@ -174,8 +174,8 @@ class DatabaseSchema:
         metadata: Metadata adicional del esquema (opcional).
     """
 
-    tables: List[Table] = field(default_factory=list)
-    relationships: List[Relationship] = field(default_factory=list)
-    indexes: List[Index] = field(default_factory=list)
-    name: Optional[str] = None
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    tables: list[Table] = field(default_factory=list)
+    relationships: list[Relationship] = field(default_factory=list)
+    indexes: list[Index] = field(default_factory=list)
+    name: str | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)

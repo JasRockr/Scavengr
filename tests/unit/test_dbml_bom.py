@@ -1,4 +1,5 @@
-"""[N27] Un DBML con BOM (Windows PowerShell 5.1, algunos editores) se lee igual que sin él.
+"""[N27] Un DBML con BOM (Windows PowerShell 5.1, algunos editores) se lee igual que sin
+él.
 
 Antes, el BOM delante de `Table` hacía que no se reconociera ninguna tabla: `validate`
 lo daba por válido con 0 tablas y `dictionary` salía vacío, sin error.

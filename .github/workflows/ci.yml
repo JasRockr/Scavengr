@@ -19,21 +19,19 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          fetch-depth: 0  # setuptools-scm calcula la versión con el historial
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.12"
-      - run: pip install "ruff>=0.17,<0.18" "mypy>=2.0,<3"
-      # Bloquea: errores reales y orden de imports (reglas en [tool.ruff.lint] de pyproject.toml)
+      # El paquete con sus extras: mypy revisa los tipos contra las dependencias reales
+      - run: pip install -e ".[dev,postgres,mysql,mssql]"
+      # Bloquea: las reglas de [tool.ruff.lint] en pyproject.toml (E, F, W, B, UP, I)
       - run: ruff check scavengr tests scripts
       # Bloquea: el formato de ruff (88 columnas)
       - run: ruff format --check scavengr tests scripts
-      # Informativo hasta la Fase 1
-      - name: Informe de estilo y tipos (no bloquea)
-        continue-on-error: true
-        run: |
-          ruff check scavengr --select E,F,W,B,UP --exit-zero --statistics
-          mypy scavengr --ignore-missing-imports
+      # Bloquea: tipos en modo estricto ([tool.mypy] en pyproject.toml)
+      - run: mypy scavengr
 
   security:
     runs-on: ubuntu-latest
@@ -59,12 +57,12 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        python: ["3.11", "3.12", "3.13", "3.14"]
+        python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
         include:
           - os: windows-latest
-            python: "3.14"
+            python: "3.15"
           - os: macos-latest
-            python: "3.14"
+            python: "3.15"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -82,7 +80,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.11", "3.14"]
+        python: ["3.11", "3.15"]
     env:
       SCAVENGR_LAB_REQUIRED: "1"
       PYTHONUTF8: "1"

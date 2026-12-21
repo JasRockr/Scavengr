@@ -1,4 +1,5 @@
-"""[C4] El parser de DBML lee lo que el formatter escribe: nombres y tipos entre comillas.
+"""[C4] El parser de DBML lee lo que el formatter escribe: nombres y tipos entre
+comillas.
 
 Antes, una columna como `"FechaNacimiento" date` no casaba con el patrón de columnas y
 desaparecía sin aviso, y con ella sus datos en `dictionary` y `report`.
@@ -62,7 +63,8 @@ class TestColumnas:
         assert col.is_nullable is ("not null" not in linea)
 
     def test_atributos_con_comas_y_corchetes_en_cadenas(self, tmp_path):
-        """`pk` y `not null` como atributo, no como texto dentro de una nota o un default."""
+        """`pk` y `not null` como atributo, no como texto dentro de una nota o un
+        default."""
         tablas, _ = _parse(
             tmp_path,
             """
@@ -81,7 +83,8 @@ class TestColumnas:
         ]
 
     def test_nota_multilinea_y_llaves_en_cadenas(self, tmp_path):
-        """El texto de una nota no son columnas, y una `}` dentro de una cadena no cierra la tabla."""
+        """El texto de una nota no son columnas, y una `}` dentro de una cadena no
+        cierra la tabla."""
         tablas, _ = _parse(
             tmp_path,
             """

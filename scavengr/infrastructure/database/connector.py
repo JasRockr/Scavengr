@@ -2,7 +2,8 @@
 =============================================
 
 Conectores de bases de datos para Scavengr.
-Proporciona una interfaz unificada para conectar con diferentes motores de bases de datos.
+Proporciona una interfaz unificada para conectar con diferentes motores de bases de
+datos.
 
 Author: Json Rivera
 """
@@ -10,11 +11,14 @@ Author: Json Rivera
 import logging
 import re
 import warnings
-from typing import Any, Dict, List, Optional
+from typing import Any
 
-# Importar conectores de bases de datos. Si falta un driver, el módulo queda en None y la
-# tupla de errores vacía, para que los nombres existan siempre (connect() lo valida antes).
-# `unused-ignore`: según el driver instalado traiga tipos o no, el ignore hace falta o sobra.
+# Importar conectores de bases de datos. Si falta un driver, el módulo queda en None y
+# la
+# tupla de errores vacía, para que los nombres existan siempre (connect() lo valida
+# antes).
+# `unused-ignore`: según el driver instalado traiga tipos o no, el ignore hace falta o
+# sobra.
 try:
     import mysql.connector as mysql
     from mysql.connector import Error as mysql_errors
@@ -58,7 +62,7 @@ logger = logging.getLogger(__name__)
 
 
 def _config_value(
-    config: Dict[str, Any], key: str, legacy_key: str, default: Any
+    config: dict[str, Any], key: str, legacy_key: str, default: Any
 ) -> Any:
     """Lee una opción de la configuración normalizada (la que arma EnvConfigManager).
 
@@ -68,7 +72,8 @@ def _config_value(
     value = config.get(key)
     if value is None and config.get(legacy_key) is not None:
         warnings.warn(
-            f"La clave '{legacy_key}' en la configuración del conector está obsoleta; usa '{key}'.",
+            f"La clave '{legacy_key}' en la configuración del conector está obsoleta; "
+            f"usa '{key}'.",
             DeprecationWarning,
             stacklevel=3,
         )
@@ -81,7 +86,8 @@ _LEADING = re.compile(r"\A(?:\s+|--[^\n]*(?:\n|\Z)|/\*.*?\*/)*", re.S)
 
 
 def _is_read_query(query: str) -> bool:
-    """True si la consulta empieza por ``SELECT``, sin contar espacios ni comentarios."""
+    """True si la consulta empieza por ``SELECT``, sin contar espacios ni
+    comentarios."""
     return re.match(r"SELECT\b", _LEADING.sub("", query, count=1), re.I) is not None
 
 
@@ -102,7 +108,8 @@ def _require_odbc_driver(driver: str) -> None:
     """Falla con un mensaje claro si el driver ODBC pedido no está instalado (N32).
 
     Sin esto, el error es el IM002 del administrador de ODBC ("Data source name not
-    found…"), que no dice qué falta. Si pyodbc no devuelve una lista, se intenta conectar
+    found…"), que no dice qué falta. Si pyodbc no devuelve una lista, se intenta
+    conectar
     igual y decide el driver.
     """
     installed = mssql.drivers()
@@ -131,7 +138,7 @@ class DatabaseConnector:
     Proporciona una interfaz común para diferentes tipos de bases de datos.
     """
 
-    def __init__(self, config: Dict[str, Any]) -> None:
+    def __init__(self, config: dict[str, Any]) -> None:
         """
         Inicializa el conector base con la configuración.
 
@@ -139,21 +146,24 @@ class DatabaseConnector:
             config: Diccionario con la configuración de conexión
         """
         self.config = config
-        self.connection: Optional[Any] = None
-        self.cursor: Optional[Any] = None
+        self.connection: Any | None = None
+        self.cursor: Any | None = None
         # True si la sesión quedó en modo de solo lectura (lo impone el motor)
         self.read_only: bool = False
-        # Avisos de seguridad de la sesión (por ejemplo, si no se pudo abrir en solo lectura)
-        self.session_warnings: List[str] = []
+        # Avisos de seguridad de la sesión (por ejemplo, si no se pudo abrir en solo
+        # lectura)
+        self.session_warnings: list[str] = []
 
     def _read_only_failed(self, error: Exception) -> None:
         """Registra que la sesión no quedó en solo lectura, para avisarlo."""
         self.read_only = False
         self.session_warnings.append(
-            f"No se pudo abrir la sesión en modo de solo lectura ({error}). Scavengr solo ejecuta consultas de lectura sobre el catálogo y no modifica datos; aun así, usa un usuario sin permisos de escritura."
+            f"No se pudo abrir la sesión en modo de solo lectura ({error}). Scavengr "
+            "solo ejecuta consultas de lectura sobre el catálogo y no modifica datos; "
+            "aun así, usa un usuario sin permisos de escritura."
         )
 
-    def connect(self) -> Optional[Any]:
+    def connect(self) -> Any | None:
         """
         Método abstracto para establecer la conexión.
         Debe ser implementado por las clases hijas.
@@ -189,7 +199,7 @@ class DatabaseConnector:
         """
         return self.connection is not None
 
-    def execute_query(self, query: str, params: Optional[List[Any]] = None) -> Any:
+    def execute_query(self, query: str, params: list[Any] | None = None) -> Any:
         """
         Ejecuta una consulta de lectura y devuelve sus filas.
 
@@ -238,7 +248,7 @@ class DatabaseConnector:
 class MSSQLConnector(DatabaseConnector):
     """Conector específico para SQL Server."""
 
-    def connect(self) -> Optional[Any]:
+    def connect(self) -> Any | None:
         """
         Establece una conexión a SQL Server.
 
@@ -261,7 +271,8 @@ class MSSQLConnector(DatabaseConnector):
                 self.config, "driver", "DB_DRIVER", DatabaseDefaults.MSSQL_DRIVER
             )
             _require_odbc_driver(str(driver))
-            # Sin puerto, el host va solo: así funcionan las instancias con nombre (host\SQLEXPRESS)
+            # Sin puerto, el host va solo: así funcionan las instancias con nombre
+            # (host\SQLEXPRESS)
             port = _config_value(self.config, "port", "DB_PORT", None)
             server = f"{self.config['host']},{port}" if port else self.config["host"]
 
@@ -297,7 +308,7 @@ class MSSQLConnector(DatabaseConnector):
 class MySQLConnector(DatabaseConnector):
     """Conector específico para MySQL."""
 
-    def connect(self) -> Optional[Any]:
+    def connect(self) -> Any | None:
         """
         Establece una conexión a MySQL.
 
@@ -310,7 +321,8 @@ class MySQLConnector(DatabaseConnector):
         """
         if not MYSQL_AVAILABLE:
             raise MissingDependency(
-                "Falta el driver de MySQL/MariaDB (mysql-connector-python). Instálalo con: "
+                "Falta el driver de MySQL/MariaDB (mysql-connector-python). Instálalo "
+                "con: "
                 'pip install "scavengr[mysql]"; scavengr info da la orden según cómo '
                 "instalaste Scavengr"
             )
@@ -330,7 +342,8 @@ class MySQLConnector(DatabaseConnector):
         except mysql_errors as e:
             raise ConnectionFailed(f"No se pudo conectar a MySQL: {e}") from e
 
-        # Sesión de solo lectura: cualquier escritura falla, aunque el usuario pueda (N15)
+        # Sesión de solo lectura: cualquier escritura falla, aunque el usuario pueda
+        # (N15)
         try:
             cursor = self.connection.cursor()
             cursor.execute("SET SESSION TRANSACTION READ ONLY")
@@ -344,7 +357,7 @@ class MySQLConnector(DatabaseConnector):
 class PostgreSQLConnector(DatabaseConnector):
     """Conector específico para PostgreSQL."""
 
-    def connect(self) -> Optional[Any]:
+    def connect(self) -> Any | None:
         """
         Establece una conexión a PostgreSQL.
 
@@ -358,7 +371,8 @@ class PostgreSQLConnector(DatabaseConnector):
         if not PGSQL_AVAILABLE:
             raise MissingDependency(
                 "Falta el driver de PostgreSQL (psycopg2). Instálalo con: "
-                'pip install "scavengr[postgres]"; scavengr info da la orden según cómo '
+                'pip install "scavengr[postgres]"; scavengr info da la orden según '
+                "cómo "
                 "instalaste Scavengr"
             )
 
@@ -377,7 +391,8 @@ class PostgreSQLConnector(DatabaseConnector):
         except pgsql_errors as e:
             raise ConnectionFailed(f"No se pudo conectar a PostgreSQL: {e}") from e
 
-        # Sesión de solo lectura: cualquier escritura falla, aunque el usuario pueda (N15)
+        # Sesión de solo lectura: cualquier escritura falla, aunque el usuario pueda
+        # (N15)
         try:
             self.connection.set_session(readonly=True)
             self.read_only = True
@@ -386,7 +401,7 @@ class PostgreSQLConnector(DatabaseConnector):
         return self.connection
 
 
-def create_connector(config: Dict[str, Any]) -> DatabaseConnector:
+def create_connector(config: dict[str, Any]) -> DatabaseConnector:
     """
     Fábrica de conectores - crea el conector apropiado según el tipo de base de datos.
 
@@ -420,7 +435,7 @@ class ConnectionManager:
     Se quitará tras dos versiones menores.
     """
 
-    def __init__(self, config_path: Optional[str] = None) -> None:
+    def __init__(self, config_path: str | None = None) -> None:
         """
         Inicializa el gestor de conexiones.
 
@@ -437,7 +452,7 @@ class ConnectionManager:
             # El aviso de ConfigManager sobra: ya se avisó por ConnectionManager
             warnings.simplefilter("ignore", DeprecationWarning)
             self.config_manager = ConfigManager(config_path)
-        self.connections: Dict[str, DatabaseConnector] = {}
+        self.connections: dict[str, DatabaseConnector] = {}
 
     def get_connection(self, connection_name: str) -> Any:
         """

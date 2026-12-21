@@ -7,7 +7,8 @@ Este módulo contiene tests para los comandos del CLI:
 - dictionary: Generación de diccionarios
 - report: Generación de reportes
 
-Cada comando es testeado en diferentes escenarios (happy path, edge cases, error handling).
+Cada comando es testeado en diferentes escenarios (happy path, edge cases, error
+handling).
 """
 
 import argparse

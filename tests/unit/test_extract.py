@@ -68,7 +68,8 @@ class TestExtractMetadata:
         # Mock get_tables()
         scanner.get_tables.return_value = []
 
-        # Mock get_columns() - formato: [schema, table, column, type, max_length, precision, nullable, default]
+        # Mock get_columns() - formato: [schema, table, column, type, max_length,
+        # precision, nullable, default]
         scanner.get_columns.return_value = [
             ("public", "users", "id", "integer", None, None, "NO", None),
             ("public", "users", "email", "character varying", 255, None, "NO", None),
@@ -84,7 +85,8 @@ class TestExtractMetadata:
             ),
         ]
 
-        # Mock get_foreign_keys() - formato: [constraint, table, column, ref_table, ref_column]
+        # Mock get_foreign_keys() - formato: [constraint, table, column, ref_table,
+        # ref_column]
         scanner.get_foreign_keys.return_value = []
 
         # Mock get_primary_keys() - formato: [schema, table, column] para PostgreSQL
@@ -92,7 +94,8 @@ class TestExtractMetadata:
             ("public", "users", "id", 1),
         ]
 
-        # Mock get_indexes() - (schema, table, index, type, is_unique, columns, is_expression)
+        # Mock get_indexes() - (schema, table, index, type, is_unique, columns,
+        # is_expression)
         scanner.get_indexes.return_value = [
             ("public", "users", "idx_users_email", "btree", True, ["email"], [False]),
         ]
@@ -357,7 +360,8 @@ class TestExtractMetadata:
     def test_extract_filters_self_references(
         self, db_config_postgresql, generation_config
     ):
-        """Una FK hacia sus propias columnas no va como Ref (DBML no la admite), pero no se
+        """Una FK hacia sus propias columnas no va como Ref (DBML no la admite), pero no
+        se
         calla: queda comentada en el DBML y el resultado la avisa."""
         with tempfile.TemporaryDirectory() as tmpdir:
             output_path = os.path.join(tmpdir, "self_ref.dbml")
@@ -377,7 +381,8 @@ class TestExtractMetadata:
                     None,
                 ),
             ]
-            # Autorreferencia inválida: departments.id -> departments.id (mismo endpoint exacto)
+            # Autorreferencia inválida: departments.id -> departments.id (mismo endpoint
+            # exacto)
             mock_scanner.get_foreign_keys.return_value = [
                 (
                     "fk_self_ref",

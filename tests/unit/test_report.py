@@ -142,7 +142,7 @@ class TestGenerateReport:
                 assert os.path.exists(output_path)
 
                 # Verificar contenido JSON
-                with open(output_path, "r", encoding="utf-8") as f:
+                with open(output_path, encoding="utf-8") as f:
                     data = json.load(f)
                     assert "metadatos" in data
                     assert "analisis" in data

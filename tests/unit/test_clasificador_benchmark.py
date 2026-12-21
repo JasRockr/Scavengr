@@ -1,16 +1,21 @@
-"""[C5 parcial] Clasificador de sensibilidad: benchmark con trinquete y etiquetas legales.
+"""[C5 parcial] Clasificador de sensibilidad: benchmark con trinquete y etiquetas
+legales.
 
-El benchmark (`tests/lab/sensitivity_benchmark.csv`) tiene 55 nombres de columna con datos
+El benchmark (`tests/lab/sensitivity_benchmark.csv`) tiene 55 nombres de columna con
+datos
 personales y 10 que no lo son. El recall solo puede subir: bajar `RECALL_MIN` o subir
 `FP_MAX` exige justificarlo en el PR.
 
 Las etiquetas citan solo lo verificado en el texto oficial (13 dic 2026):
-- Ley 1581 de 2012: art. 3 lit. c (dato personal), art. 4 lit. c (principio de libertad),
+- Ley 1581 de 2012: art. 3 lit. c (dato personal), art. 4 lit. c (principio de
+  libertad),
   art. 5 (datos sensibles), art. 6 (tratamiento de datos sensibles). No define dato
   público, semiprivado ni privado.
-- Ley 1266 de 2008, art. 3: lit. f, g y h (dato público, semiprivado, privado); el lit. g
+- Ley 1266 de 2008, art. 3: lit. f, g y h (dato público, semiprivado, privado); el lit.
+  g
   pone el dato financiero y crediticio como semiprivado.
-- Decreto 1377 de 2013, art. 3 num. 2: son datos públicos, entre otros, el estado civil y
+- Decreto 1377 de 2013, art. 3 num. 2: son datos públicos, entre otros, el estado civil
+  y
   la profesión u oficio (PDF del decreto aportado por el autor).
 - RGPD: art. 4 punto 1 (datos personales), art. 9 (categorías especiales).
 - España: la LOPD 15/1999 está derogada; la LOPDGDD 3/2018 trata las categorías
@@ -145,7 +150,8 @@ def test_saldo_de_una_persona_y_no_de_inventario(svc, nombre, nivel):
 
 
 def test_explica_por_que_descarta_una_coincidencia(svc):
-    """Nada en silencio: si un término coincide pero el contexto lo descarta, lo dice."""
+    """Nada en silencio: si un término coincide pero el contexto lo descarta, lo
+    dice."""
     resultado = svc.analyze_sensitivity("genero_producto")
     assert resultado["nivel"] == "BAJO"
     assert (

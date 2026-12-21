@@ -132,7 +132,8 @@ class TestDatabaseConnectorBase:
     def test_close_error_va_al_log_y_no_a_la_consola(
         self, postgresql_config, capsys, caplog
     ):
-        """Si cerrar falla, la librería no imprime: avisa por logging y suelta la conexión."""
+        """Si cerrar falla, la librería no imprime: avisa por logging y suelta la
+        conexión."""
         connector = DatabaseConnector(postgresql_config)
         mock_connection = mock.MagicMock()
         mock_connection.close.side_effect = DriverError("socket roto")
@@ -485,7 +486,8 @@ class TestMSSQLConnector:
 
 
 class TestPuertoYDriver:
-    """[C1] El puerto y el driver salen de la configuración normalizada (`port`, `driver`)."""
+    """[C1] El puerto y el driver salen de la configuración normalizada (`port`,
+    `driver`)."""
 
     @mock.patch("scavengr.infrastructure.database.connector.PGSQL_AVAILABLE", True)
     @mock.patch("scavengr.infrastructure.database.connector.pgsql")

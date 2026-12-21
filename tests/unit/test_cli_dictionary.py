@@ -244,7 +244,8 @@ class TestDictionaryCommand:
             args.format = None
             args.env_file = None
 
-            # Simular directorio sin permisos de escritura, sin depender del SO ni del usuario
+            # Simular directorio sin permisos de escritura, sin depender del SO ni del
+            # usuario
             with mock.patch("scavengr.utils.validators.os.access", return_value=False):
                 result = cli.dictionary_command(args)
 

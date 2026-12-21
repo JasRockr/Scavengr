@@ -143,7 +143,8 @@ class TestExtractCommand:
 
                 assert result is True
                 # Verificar que se llamó con el nombre por defecto
-                expected_filename = f"{mock_env_config['generation_config']['file_prefix']}_extracted.dbml"
+                prefix = mock_env_config["generation_config"]["file_prefix"]
+                expected_filename = f"{prefix}_extracted.dbml"
                 mock_use_case.execute.assert_called_once_with(expected_filename)
 
     def test_extract_validates_db_config(self, cli):

@@ -3,13 +3,14 @@
 
 Revisión del DBML con la gramática completa del lenguaje, usando pydbml (A4).
 
-El parser propio (``DBMLParser``) es tolerante a propósito: lee lo que puede. Esta revisión
-dice si el archivo es DBML válido, con la línea y la columna del primer error de sintaxis.
+El parser propio (``DBMLParser``) es tolerante a propósito: lee lo que puede. Esta
+revisión
+dice si el archivo es DBML válido, con la línea y la columna del primer error de
+sintaxis.
 """
 
 import re
 from dataclasses import dataclass
-from typing import Optional
 
 __all__ = ["DBMLCheck", "check_dbml"]
 
@@ -27,8 +28,8 @@ class DBMLCheck:
     """
 
     message: str
-    line: Optional[int] = None
-    column: Optional[int] = None
+    line: int | None = None
+    column: int | None = None
     syntax: bool = True
 
 
@@ -36,7 +37,7 @@ def _line_of(text: str, position: int) -> int:
     return text.count("\n", 0, position) + 1
 
 
-def check_dbml(text: str) -> Optional[DBMLCheck]:
+def check_dbml(text: str) -> DBMLCheck | None:
     """
     Revisa ``text`` con pydbml.
 
@@ -44,7 +45,8 @@ def check_dbml(text: str) -> Optional[DBMLCheck]:
         text: Contenido del archivo DBML.
 
     Returns:
-        Optional[DBMLCheck]: El primer problema que encuentra pydbml, o None si el archivo
+        Optional[DBMLCheck]: El primer problema que encuentra pydbml, o None si el
+        archivo
         es DBML válido. pydbml se detiene en el primero.
     """
     from pydbml import PyDBML

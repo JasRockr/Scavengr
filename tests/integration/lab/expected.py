@@ -1,6 +1,8 @@
-"""Lo que el laboratorio define de verdad (tests/lab/*.sql), para comparar con lo que extrae Scavengr.
+"""Lo que el laboratorio define de verdad (tests/lab/*.sql), para comparar con lo que
+extrae Scavengr.
 
-Cada FK es (tabla origen, columnas origen, tabla destino, columnas destino), con esquema y
+Cada FK es (tabla origen, columnas origen, tabla destino, columnas destino), con esquema
+y
 con las columnas en el orden de la restricción. Una FK compuesta es una sola entrada.
 """
 

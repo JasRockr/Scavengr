@@ -19,7 +19,7 @@ import os
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from scavengr.core.entities import DatabaseSchema
 from scavengr.core.services import StatisticsAnalyzerService
@@ -52,8 +52,8 @@ class ReportResult:
     columns_analyzed: int = 0
     quality_score: float = 0.0
     file_size: int = 0
-    error_message: Optional[str] = None
-    warnings: List[str] = field(default_factory=list)
+    error_message: str | None = None
+    warnings: list[str] = field(default_factory=list)
 
 
 class GenerateReport:
@@ -74,7 +74,7 @@ class GenerateReport:
         ...     print(f"Score de calidad: {result.quality_score}%")
     """
 
-    def __init__(self, version: Optional[str] = None):
+    def __init__(self, version: str | None = None):
         """Inicializar el caso de uso de generación de informes.
 
         Args:
@@ -85,7 +85,7 @@ class GenerateReport:
             from scavengr import __version__ as version
         self.version = version
         self.stats_service = StatisticsAnalyzerService()
-        self._parser_warnings: List[str] = []
+        self._parser_warnings: list[str] = []
 
     def execute(self, input_path: str, output_path: str) -> ReportResult:
         """Ejecutar la generación de informe analítico.
@@ -172,7 +172,7 @@ class GenerateReport:
             logger.debug(error_msg, exc_info=True)
             return ReportResult(success=False, error_message=error_msg)
 
-    def _parse_dbml_file(self, input_path: str) -> Optional[DatabaseSchema]:
+    def _parse_dbml_file(self, input_path: str) -> DatabaseSchema | None:
         """Parsear archivo DBML y retornar el esquema.
 
         Args:
@@ -206,7 +206,7 @@ class GenerateReport:
             logger.error(f"Error parseando DBML: {str(e)}")
             return None
 
-    def _generate_metadata(self, input_path: str, output_path: str) -> Dict[str, Any]:
+    def _generate_metadata(self, input_path: str, output_path: str) -> dict[str, Any]:
         """Generar metadatos del informe.
 
         Args:
@@ -258,8 +258,8 @@ class GenerateReport:
         self,
         output_path: str,
         format: str,
-        metadata: Dict[str, Any],
-        stats: Dict[str, Any],
+        metadata: dict[str, Any],
+        stats: dict[str, Any],
     ) -> bool:
         """Escribir archivo de informe en el formato especificado.
 
@@ -282,7 +282,7 @@ class GenerateReport:
             return False
 
     def _write_json_report(
-        self, output_path: str, metadata: Dict[str, Any], stats: Dict[str, Any]
+        self, output_path: str, metadata: dict[str, Any], stats: dict[str, Any]
     ) -> bool:
         """Escribir informe en formato JSON.
 
@@ -305,7 +305,7 @@ class GenerateReport:
         return True
 
     def _write_excel_report(
-        self, output_path: str, metadata: Dict[str, Any], stats: Dict[str, Any]
+        self, output_path: str, metadata: dict[str, Any], stats: dict[str, Any]
     ) -> bool:
         """Escribir informe avanzado en formato Excel con múltiples hojas.
 
@@ -431,7 +431,7 @@ class GenerateReport:
             return False
 
     def _write_quality_sheet(
-        self, ws: Any, header_font: Any, header_fill: Any, calidad_datos: Dict[str, Any]
+        self, ws: Any, header_font: Any, header_fill: Any, calidad_datos: dict[str, Any]
     ) -> None:
         """Escribir hoja de análisis de calidad de datos."""
         from openpyxl.styles import Font
@@ -463,7 +463,7 @@ class GenerateReport:
         ws: Any,
         header_font: Any,
         header_fill: Any,
-        distribucion_tipos: Dict[str, Any],
+        distribucion_tipos: dict[str, Any],
     ) -> None:
         """Escribir hoja de distribución de tipos de datos."""
         from openpyxl.styles import Font, PatternFill
@@ -505,7 +505,7 @@ class GenerateReport:
         ws: Any,
         header_font: Any,
         header_fill: Any,
-        seguridad_datos: Dict[str, Any],
+        seguridad_datos: dict[str, Any],
     ) -> None:
         """Escribir hoja de análisis de seguridad y sensibilidad."""
         from openpyxl.styles import Font
@@ -536,7 +536,7 @@ class GenerateReport:
         ws: Any,
         header_font: Any,
         header_fill: Any,
-        recomendaciones: list[Dict[str, Any]],
+        recomendaciones: list[dict[str, Any]],
     ) -> None:
         """Escribir hoja de recomendaciones de mejora."""
         from openpyxl.styles import Font

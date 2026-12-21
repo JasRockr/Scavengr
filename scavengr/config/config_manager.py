@@ -9,7 +9,7 @@ Author: Json Rivera
 """
 
 import warnings
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from scavengr.utils.exceptions import ConfigError
 
@@ -33,7 +33,7 @@ class ConfigManager:
     lanzan como :class:`ConfigError`; no se devuelven estructuras vacías.
     """
 
-    def __init__(self, env_file: Optional[str] = None) -> None:
+    def __init__(self, env_file: str | None = None) -> None:
         """
         Inicializa el gestor de configuración.
 
@@ -47,9 +47,9 @@ class ConfigManager:
             stacklevel=2,
         )
         self.env_manager: EnvConfigManager = EnvConfigManager(env_file)
-        self.config_data: Dict[str, Any] = {}
+        self.config_data: dict[str, Any] = {}
 
-    def load_config(self) -> Dict[str, Any]:
+    def load_config(self) -> dict[str, Any]:
         """
         Carga la configuración de la base y de generación.
 
@@ -59,12 +59,12 @@ class ConfigManager:
         Raises:
             ConfigError: Si la configuración falta o es inválida.
         """
-        db_config: Dict[str, Any] = self.env_manager.get_db_config()
-        generation_config: Dict[str, Any] = self.env_manager.get_generation_config()
+        db_config: dict[str, Any] = self.env_manager.get_db_config()
+        generation_config: dict[str, Any] = self.env_manager.get_generation_config()
         self.config_data = {"default": {**db_config, **generation_config}}
         return self.config_data
 
-    def get_db_config(self, connection_name: str = "default") -> Dict[str, Any]:
+    def get_db_config(self, connection_name: str = "default") -> dict[str, Any]:
         """
         Configuración de la conexión (solo existe ``default``).
 
@@ -73,7 +73,7 @@ class ConfigManager:
         """
         return self.env_manager.get_db_config()
 
-    def get_available_connections(self) -> List[str]:
+    def get_available_connections(self) -> list[str]:
         """
         Conexiones disponibles: ``["default"]`` si la configuración es válida.
 
@@ -83,7 +83,7 @@ class ConfigManager:
         self.env_manager.get_db_config()
         return ["default"]
 
-    def validate_connection_config(self, connection_config: Dict[str, Any]) -> bool:
+    def validate_connection_config(self, connection_config: dict[str, Any]) -> bool:
         """
         Valida que una configuración tenga los campos necesarios.
 
@@ -108,6 +108,6 @@ class ConfigManager:
             raise ConfigError(f"Tipo de base de datos no soportado: {values['type']}")
         return True
 
-    def get_generation_config(self) -> Dict[str, Any]:
+    def get_generation_config(self) -> dict[str, Any]:
         """Configuración de generación del diccionario."""
         return self.env_manager.get_generation_config()

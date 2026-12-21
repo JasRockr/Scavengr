@@ -3,3 +3,6 @@
 
 # style: formato con ruff
 37bbd357c8f9ad9661b5fdab8d206c2ac0af4eb3
+
+# style: anotaciones modernas con ruff (UP006, UP045, UP035)
+a72830cc2a319c29bc033aee5aa20c0ed517bbce

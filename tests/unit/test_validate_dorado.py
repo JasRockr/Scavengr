@@ -1,8 +1,11 @@
 """[A4] `validate` coincide con el parser oficial de DBML (`@dbml/core`).
 
-Corpus en `tests/fixtures/dbml/`: `invalidos/` son archivos que `@dbml/core` rechaza (los
-`v004_*` son DBML reales que generaba la 0.0.4 contra el laboratorio) y `validos/`, archivos
-que acepta. `tests/integration/lab/test_validate_dorado.py` comprueba esas etiquetas con el
+Corpus en `tests/fixtures/dbml/`: `invalidos/` son archivos que `@dbml/core` rechaza
+(los
+`v004_*` son DBML reales que generaba la 0.0.4 contra el laboratorio) y `validos/`,
+archivos
+que acepta. `tests/integration/lab/test_validate_dorado.py` comprueba esas etiquetas con
+el
 parser oficial.
 """
 
@@ -74,7 +77,8 @@ def test_informa_todos_los_errores_no_solo_el_primero():
 
 
 def test_sin_esquema_es_public():
-    """En DBML, una tabla o ref sin esquema es de `public`, como en el parser oficial."""
+    """En DBML, una tabla o ref sin esquema es de `public`, como en el parser
+    oficial."""
     assert _errores(CORPUS / "validos" / "sin_esquema.dbml") == []
 
 

@@ -26,7 +26,7 @@ Author: Json Rivera
 import re
 import unicodedata
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from scavengr.core.entities import Column, DatabaseSchema
 
@@ -40,12 +40,13 @@ class TypePattern:
         mask (str): Máscara de formato para visualización.
     """
 
-    regex: Optional[str]
+    regex: str | None
     mask: str
 
 
 class RegexInferenceService:
-    """Servicio para inferir patrones regex basados en tipos de datos y nombres de campos.
+    """Servicio para inferir patrones regex basados en tipos de datos y nombres de
+    campos.
 
     Este servicio aplica heurísticas inteligentes para asignar expresiones regulares
     apropiadas según:
@@ -65,14 +66,15 @@ class RegexInferenceService:
         """Inicializa el servicio de inferencia de regex.
 
         Args:
-            country_code (str): Código de país para patrones específicos (ej: "CO", "US").
+            country_code (str): Código de país para patrones específicos (ej: "CO",
+                "US").
         """
         self.country_code = country_code
         self._type_patterns = self._init_type_patterns()
         self._field_specific_regex = self._init_field_specific_regex()
         self._regex_descriptions = self._init_regex_descriptions()
 
-    def _init_type_patterns(self) -> Dict[str, TypePattern]:
+    def _init_type_patterns(self) -> dict[str, TypePattern]:
         """Inicializa patrones de tipo de dato base.
 
         Returns:
@@ -128,7 +130,7 @@ class RegexInferenceService:
             ),
         }
 
-    def _init_field_specific_regex(self) -> Dict[str, str]:
+    def _init_field_specific_regex(self) -> dict[str, str]:
         """Inicializa patrones regex específicos por nombre de campo.
 
         Returns:
@@ -181,7 +183,7 @@ class RegexInferenceService:
             "dia": r"^(0?[1-9]|[12][0-9]|3[01])$",
         }
 
-    def _init_regex_descriptions(self) -> Dict[str, str]:
+    def _init_regex_descriptions(self) -> dict[str, str]:
         """Inicializa descripciones legibles para patrones regex.
 
         Returns:
@@ -189,30 +191,39 @@ class RegexInferenceService:
         """
         return {
             # Patrones genéricos
-            r"^[a-zA-Z0-9áéíóúñÑ\s\-\.\,]{1,%s}$": "Solo letras, números, espacios y caracteres: áéíóúñÑ-.,",
-            r"^[a-zA-Z0-9]{1,%s}$": "Solo letras mayúsculas/minúsculas y números\nNo admite espacios ni caracteres especiales",
+            r"^[a-zA-Z0-9áéíóúñÑ\s\-\.\,]{1,%s}$": "Solo letras, números, espacios y "
+            "caracteres: áéíóúñÑ-.,",
+            r"^[a-zA-Z0-9]{1,%s}$": "Solo letras mayúsculas/minúsculas y números\nNo "
+            "admite espacios ni caracteres especiales",
             # Patrones específicos
-            r"^\+?[0-9\s\-\(\)]{7,50}$": "Formato de teléfono internacional opcional\nPuede incluir +, números, espacios, guiones y paréntesis",
-            r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$": "Formato de email válido\nDebe contener @ y dominio con extensión de al menos 2 caracteres",
-            r"^(https?|ftp):\/\/[^\s/$.?#].[^\s]*$": "URL válida con protocolo http, https o ftp",
-            r"^[0-9]{9}(-[0-9])?$": "NIT colombiano: 9 dígitos opcionalmente seguidos de guion y dígito verificador",
+            r"^\+?[0-9\s\-\(\)]{7,50}$": "Formato de teléfono internacional "
+            "opcional\nPuede incluir +, números, espacios, guiones y paréntesis",
+            r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$": "Formato de email "
+            "válido\nDebe contener @ y dominio con extensión de al menos 2 caracteres",
+            r"^(https?|ftp):\/\/[^\s/$.?#].[^\s]*$": "URL válida con protocolo http, "
+            "https o ftp",
+            r"^[0-9]{9}(-[0-9])?$": "NIT colombiano: 9 dígitos opcionalmente seguidos "
+            "de guion y dígito verificador",
             r"^[0-9]{10,20}$": "Número de cuenta bancaria: 10 a 20 dígitos",
             r"^[0-9]{13,19}$": "Número de tarjeta de crédito/débito: 13 a 19 dígitos",
             r"^[0-9]{8,13}$": "Código de barras: 8 a 13 dígitos",
             r"^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$": "Dirección IP válida (IPv4)",
             r"^[0-9]+(\.[0-9]{1,2})?$": "Valor monetario con hasta 2 decimales",
             r"^[A-Z0-9\-_]{3,20}$": "Código alfanumérico con guiones y underscores",
-            r"^[a-zA-Z0-9_\-]{3,50}$": "Nombre de usuario: letras, números, guiones y underscores",
+            r"^[a-zA-Z0-9_\-]{3,50}$": "Nombre de usuario: letras, números, guiones y "
+            "underscores",
             r"^.{6,100}$": "Contraseña: entre 6 y 100 caracteres",
-            r"^[-+]?[0-9]{1,3}\.[0-9]{4,10}$": "Coordenada GPS con 4 a 10 decimales de precisión",
+            r"^[-+]?[0-9]{1,3}\.[0-9]{4,10}$": "Coordenada GPS con 4 a 10 decimales "
+            "de precisión",
             r"^\d{4}-\d{2}-\d{2}$": "Fecha en formato AAAA-MM-DD",
-            r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$": "Fecha y hora en formato AAAA-MM-DD HH:MM:SS",
+            r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$": "Fecha y hora en formato "
+            "AAAA-MM-DD HH:MM:SS",
             r"^\d{2}:\d{2}:\d{2}$": "Hora en formato HH:MM:SS",
             r"^[01]$": "Valor binario: 0 o 1",
             r"^(true|false|0|1)$": "Valor booleano: true, false, 0 o 1",
         }
 
-    def infer_regex(self, data_type: str, field_name: str) -> Optional[str]:
+    def infer_regex(self, data_type: str, field_name: str) -> str | None:
         """Infiere un patrón regex basado en el tipo de dato y nombre del campo.
 
         Args:
@@ -313,7 +324,7 @@ class RegexInferenceService:
 
         return False
 
-    def _extract_length(self, data_type: str) -> Optional[int]:
+    def _extract_length(self, data_type: str) -> int | None:
         """Extrae la longitud de un tipo de dato.
 
         Args:
@@ -336,7 +347,9 @@ class MaskGeneratorService:
 
     Examples:
         >>> service = MaskGeneratorService()
-        >>> mask = service.generate_mask("varchar(50)", "email", "^[a-zA-Z0-9._%+-]+@.*$")
+        >>> mask = service.generate_mask(
+        ...     "varchar(50)", "email", "^[a-zA-Z0-9._%+-]+@.*$"
+        ... )
         >>> print(mask)
         usuario@dominio.com
     """
@@ -346,7 +359,7 @@ class MaskGeneratorService:
         self._regex_inference = RegexInferenceService()
         self._field_masks = self._init_field_masks()
 
-    def _init_field_masks(self) -> Dict[str, str]:
+    def _init_field_masks(self) -> dict[str, str]:
         """Inicializa máscaras específicas por nombre de campo.
 
         Returns:
@@ -402,7 +415,7 @@ class MaskGeneratorService:
         }
 
     def generate_mask(
-        self, data_type: str, field_name: str, regex: Optional[str] = None
+        self, data_type: str, field_name: str, regex: str | None = None
     ) -> str:
         """Genera una máscara de formato basada en el tipo de dato, nombre y regex.
 
@@ -472,7 +485,9 @@ class QualityCriteriaService:
 
     Examples:
         >>> service = QualityCriteriaService()
-        >>> column = Column(name="email", type="varchar(255)", is_nullable=False, is_pk=False)
+        >>> column = Column(
+        ...     name="email", type="varchar(255)", is_nullable=False, is_pk=False
+        ... )
         >>> regex = RegexInferenceService().infer_regex("varchar(255)", "email")
         >>> print(service.generate_criteria(column, None, regex))
         • Campo obligatorio: No admite valores nulos
@@ -487,7 +502,7 @@ class QualityCriteriaService:
         self._regex_inference = RegexInferenceService()
 
     def generate_criteria(
-        self, column: Column, relationship: Optional[Any], regex: Optional[str]
+        self, column: Column, relationship: Any | None, regex: str | None
     ) -> str:
         """Genera criterios de calidad para una columna.
 
@@ -561,7 +576,9 @@ class RelationshipAnalyzer:
 
     Examples:
         >>> analyzer = RelationshipAnalyzer()
-        >>> column = Column(name="usuario_id", type="int", ref_table="usuarios", ref_column="id")
+        >>> column = Column(
+        ...     name="usuario_id", type="int", ref_table="usuarios", ref_column="id"
+        ... )
         >>> analyzer.analyze_relationship(column, None, "pedidos")
         'FK (1:N) - Relación con usuarios'
     """
@@ -570,7 +587,7 @@ class RelationshipAnalyzer:
         """Inicializa el analizador de relaciones."""
         self._business_contexts = self._init_business_contexts()
 
-    def _init_business_contexts(self) -> Dict[str, str]:
+    def _init_business_contexts(self) -> dict[str, str]:
         """Inicializa contextos de negocio comunes.
 
         Returns:
@@ -593,7 +610,7 @@ class RelationshipAnalyzer:
         }
 
     def analyze_relationship(
-        self, column: Column, relationship: Optional[Any], current_table: str = ""
+        self, column: Column, relationship: Any | None, current_table: str = ""
     ) -> str:
         """Analiza y determina el tipo de relación de una columna.
 
@@ -611,7 +628,9 @@ class RelationshipAnalyzer:
             >>> analyzer.analyze_relationship(column, None)
             'PK'
 
-            >>> column = Column(name="user_id", type="int", is_pk=False, ref_table="users")
+            >>> column = Column(
+            ...     name="user_id", type="int", is_pk=False, ref_table="users"
+            ... )
             >>> analyzer.analyze_relationship(column, None, "orders")
             'FK (1:N)'
         """
@@ -678,9 +697,7 @@ class RelationshipAnalyzer:
         # Caso 3: Sin relación
         return "Sin relación"
 
-    def _analyze_business_context(
-        self, column_name: str, ref_table: Optional[str]
-    ) -> str:
+    def _analyze_business_context(self, column_name: str, ref_table: str | None) -> str:
         """Analiza el contexto de negocio de una relación.
 
         Args:
@@ -711,7 +728,9 @@ class ExampleGeneratorService:
 
     Examples:
         >>> service = ExampleGeneratorService()
-        >>> example = service.generate_example("varchar(50)", "email", "usuario@dominio.com")
+        >>> example = service.generate_example(
+        ...     "varchar(50)", "email", "usuario@dominio.com"
+        ... )
         >>> print(example)
         usuario@dominio.com
     """
@@ -720,7 +739,7 @@ class ExampleGeneratorService:
         """Inicializa el servicio de generación de ejemplos."""
         self._type_examples = self._init_type_examples()
 
-    def _init_type_examples(self) -> Dict[str, str]:
+    def _init_type_examples(self) -> dict[str, str]:
         """Inicializa ejemplos por tipo de dato base.
 
         Returns:
@@ -759,7 +778,7 @@ class ExampleGeneratorService:
         }
 
     def generate_example(
-        self, data_type: str, field_name: str, mask: Optional[str] = None
+        self, data_type: str, field_name: str, mask: str | None = None
     ) -> str:
         """Genera un ejemplo de valor basado en tipo, nombre y máscara.
 
@@ -821,7 +840,7 @@ class ModuleClassifierService:
         self.default_module = default_module
         self._module_patterns = self._init_module_patterns()
 
-    def _init_module_patterns(self) -> Dict[str, List[str]]:
+    def _init_module_patterns(self) -> dict[str, list[str]]:
         """Inicializa patrones de clasificación por módulo.
 
         Returns:
@@ -897,7 +916,7 @@ class ModuleClassifierService:
 # clasificación es de la Ley 1266 de 2008, y el Decreto 1377 define el dato público.
 # Documentos legales consultados (13 dic 2026). La huella SHA-256 es la del archivo
 # descargado ese día; las citas literales y el detalle están en docs/legal/fuentes.md.
-DOCUMENTOS_LEGALES: Dict[str, Dict[str, Optional[str]]] = {
+DOCUMENTOS_LEGALES: dict[str, dict[str, str | None]] = {
     "ley1581": {
         "titulo": "Ley 1581 de 2012 (Colombia)",
         "url": "https://normativa.colpensiones.gov.co/colpens/compilacion/docs/ley_1581_2012.htm",
@@ -936,8 +955,9 @@ DOCUMENTOS_LEGALES: Dict[str, Dict[str, Optional[str]]] = {
     },
 }
 
-# Cada cita: (documento, referencia). Los identificadores van en "fuentes" del resultado.
-FUENTES_LEGALES: Dict[str, Tuple[str, str]] = {
+# Cada cita: (documento, referencia). Los identificadores van en "fuentes" del
+# resultado.
+FUENTES_LEGALES: dict[str, tuple[str, str]] = {
     "ley1581-art3c": ("ley1581", "art. 3, lit. c (dato personal)"),
     "ley1581-art4b": ("ley1581", "art. 4, lit. b (principio de finalidad)"),
     "ley1581-art4c": ("ley1581", "art. 4, lit. c (principio de libertad)"),
@@ -963,7 +983,7 @@ _RETENCION_PERSONAL = (
     "Solo mientras se cumpla la finalidad informada al titular (Ley 1581 de 2012, "
     "art. 4, lit. b, principio de finalidad) y según la política de la organización."
 )
-_CATEGORIAS: Dict[str, Dict[str, str]] = {
+_CATEGORIAS: dict[str, dict[str, str]] = {
     "sensible": {
         "nivel": "CRÍTICO",
         "categoria": "Dato sensible (Ley 1581 de 2012, art. 5)",
@@ -974,8 +994,10 @@ _CATEGORIAS: Dict[str, Dict[str, str]] = {
         ),
         "retencion": _RETENCION_PERSONAL,
         "observaciones": (
-            "Tratamiento prohibido salvo las excepciones del art. 6 de la Ley 1581, como "
-            "la autorización explícita del titular. Considera anonimizar o seudonimizar."
+            "Tratamiento prohibido salvo las excepciones del art. 6 de la Ley 1581, "
+            "como "
+            "la autorización explícita del titular. Considera anonimizar o "
+            "seudonimizar."
         ),
         "fuentes": "ley1581-art5 ley1581-art6 ley1581-art4b rgpd-art9 lopdgdd-art9",
     },
@@ -987,7 +1009,8 @@ _CATEGORIAS: Dict[str, Dict[str, str]] = {
             "3.3.1.2, 3.4.1 y 3.5.1"
         ),
         "retencion": (
-            "El código de verificación (CVV) no se guarda tras completar la autorización "
+            "El código de verificación (CVV) no se guarda tras completar la "
+            "autorización "
             "(PCI DSS v4.0.1, 3.3.1.2)."
         ),
         "observaciones": (
@@ -1000,10 +1023,12 @@ _CATEGORIAS: Dict[str, Dict[str, str]] = {
     "credencial": {
         "nivel": "ALTO",
         "categoria": "Credencial de acceso",
-        "normativa": "Seguridad de la información (no es un dato personal por sí misma)",
+        "normativa": "Seguridad de la información (no es un dato personal por sí "
+        "misma)",
         "retencion": "Según la política de seguridad de la organización.",
         "observaciones": (
-            "Guarda solo hashes con sal o usa un gestor de secretos; nunca en texto plano."
+            "Guarda solo hashes con sal o usa un gestor de secretos; nunca en texto "
+            "plano."
         ),
         "fuentes": "",
     },
@@ -1020,7 +1045,8 @@ _CATEGORIAS: Dict[str, Dict[str, str]] = {
             "Su tratamiento requiere el consentimiento previo, expreso e informado del "
             "titular (Ley 1581 de 2012, art. 4, lit. c)."
         ),
-        "fuentes": "ley1581-art3c ley1581-art4c ley1581-art4b ley1266-art3g rgpd-art4p1",
+        "fuentes": "ley1581-art3c ley1581-art4c ley1581-art4b ley1266-art3g "
+        "rgpd-art4p1",
     },
     "personal": {
         "nivel": "ALTO",
@@ -1038,7 +1064,8 @@ _CATEGORIAS: Dict[str, Dict[str, str]] = {
         "categoria": "Dato personal indirecto (Ley 1581 de 2012, art. 3, lit. c)",
         "normativa": (
             "Ley 1581 de 2012, art. 3, lit. c (información que pueda asociarse a una "
-            "persona); RGPD art. 4, punto 1 (identificador en línea, datos de localización)"
+            "persona); RGPD art. 4, punto 1 (identificador en línea, datos de "
+            "localización)"
         ),
         "retencion": _RETENCION_PERSONAL,
         "observaciones": (
@@ -1051,13 +1078,16 @@ _CATEGORIAS: Dict[str, Dict[str, str]] = {
         "nivel": "MEDIO",
         "categoria": "Dato público (Decreto 1377 de 2013, art. 3, num. 2)",
         "normativa": (
-            "Decreto 1377 de 2013, art. 3, num. 2 (son públicos, entre otros, el estado "
-            "civil y la profesión u oficio); para el RGPD sigue siendo un dato personal "
+            "Decreto 1377 de 2013, art. 3, num. 2 (son públicos, entre otros, el "
+            "estado "
+            "civil y la profesión u oficio); para el RGPD sigue siendo un dato "
+            "personal "
             "(art. 4, punto 1)"
         ),
         "retencion": "Según la política de la organización.",
         "observaciones": (
-            "Es un dato público, pero combinado con otros datos puede identificar a una "
+            "Es un dato público, pero combinado con otros datos puede identificar a "
+            "una "
             "persona."
         ),
         "fuentes": "dec1377-art3n2 ley1266-art3f rgpd-art4p1",
@@ -1067,7 +1097,8 @@ _CATEGORIAS: Dict[str, Dict[str, str]] = {
         "categoria": "Dato comercial reservado",
         "normativa": "Política de confidencialidad de la organización",
         "retencion": "Según la política de la organización.",
-        "observaciones": "No es un dato personal; restringe el acceso por necesidad de negocio.",
+        "observaciones": "No es un dato personal; restringe el acceso por necesidad "
+        "de negocio.",
         "fuentes": "",
     },
     "ninguna": {
@@ -1082,7 +1113,7 @@ _CATEGORIAS: Dict[str, Dict[str, str]] = {
 
 # Términos por categoría. Varias palabras = deben aparecer seguidas; se comparan sin
 # tildes y por palabra completa (``fe`` no coincide con ``fecha``).
-_REGLAS: List[Tuple[str, List[str]]] = [
+_REGLAS: list[tuple[str, list[str]]] = [
     (
         "sensible",
         [
@@ -1341,14 +1372,15 @@ _CONTEXTO_NO_PERSONAL = {
 }
 
 
-def _tokens(column_name: str) -> List[str]:
-    """``NumeroDocumento`` -> [numero, documento]; ``dirección_IP`` -> [direccion, ip]."""
+def _tokens(column_name: str) -> list[str]:
+    """``NumeroDocumento`` -> [numero, documento]; ``dirección_IP`` -> [direccion,
+    ip]."""
     sin_tildes = "".join(
         c
         for c in unicodedata.normalize("NFKD", column_name)
         if not unicodedata.combining(c)
     )
-    tokens: List[str] = []
+    tokens: list[str] = []
     for parte in re.split(r"[^A-Za-z0-9]+", sin_tildes):
         tokens.extend(
             t.lower()
@@ -1362,7 +1394,8 @@ class SensitivityAnalyzerService:
 
     Niveles: CRÍTICO, ALTO, MEDIO y BAJO. Las categorías citan la Ley 1581 de 2012
     (Colombia), la Ley 1266 de 2008, el Decreto 1377 de 2013, el RGPD, la LOPDGDD
-    (España) y PCI DSS, según el tipo de dato. Es una sugerencia por el nombre: no lee los datos ni reemplaza la
+    (España) y PCI DSS, según el tipo de dato. Es una sugerencia por el nombre: no lee
+    los datos ni reemplaza la
     revisión del responsable del tratamiento.
 
     Examples:
@@ -1383,7 +1416,7 @@ class SensitivityAnalyzerService:
 
     def analyze_sensitivity(
         self, column_name: str, data_type: str = ""
-    ) -> Dict[str, str]:
+    ) -> dict[str, str]:
         """Sugiere el nivel de sensibilidad de una columna por su nombre.
 
         Separa el nombre en palabras (snake_case, camelCase, PascalCase, sin tildes) y
@@ -1403,9 +1436,13 @@ class SensitivityAnalyzerService:
             el detalle de cada uno, con su cita literal, en docs/legal/fuentes.md).
 
         Examples:
-            >>> SensitivityAnalyzerService().analyze_sensitivity("NumeroDocumento")["nivel"]
+            >>> SensitivityAnalyzerService().analyze_sensitivity(
+            ...     "NumeroDocumento"
+            ... )["nivel"]
             'ALTO'
-            >>> SensitivityAnalyzerService().analyze_sensitivity("fecha_pedido")["nivel"]
+            >>> SensitivityAnalyzerService().analyze_sensitivity(
+            ...     "fecha_pedido"
+            ... )["nivel"]
             'BAJO'
         """
         tokens = _tokens(column_name)
@@ -1438,7 +1475,8 @@ class SensitivityAnalyzerService:
         if contexto:
             resultado = self._resultado("ninguna", "")
             resultado["observaciones"] = (
-                f"Coincide con «{termino}», pero «{contexto[0]}» indica que la columna no "
+                f"Coincide con «{termino}», pero «{contexto[0]}» indica que la "
+                "columna no "
                 f"describe a una persona. {resultado['observaciones']}"
             )
             return resultado
@@ -1446,7 +1484,7 @@ class SensitivityAnalyzerService:
         return self._resultado(mejor[3], termino.replace(" ", "_"))
 
     @staticmethod
-    def _resultado(categoria: str, termino: str) -> Dict[str, str]:
+    def _resultado(categoria: str, termino: str) -> dict[str, str]:
         datos = dict(_CATEGORIAS[categoria])
         datos["observaciones"] = f"{datos['observaciones']} {_SUGERENCIA}"
         datos["termino"] = termino
@@ -1474,7 +1512,7 @@ class ObservationGeneratorService:
     """
 
     def generate_observation(
-        self, column: Column, relationship: Optional[Any] = None
+        self, column: Column, relationship: Any | None = None
     ) -> str:
         """Genera observaciones avanzadas con warnings y recomendaciones.
 
@@ -1552,7 +1590,7 @@ class ObservationGeneratorService:
 
     def _generate_automatic_warnings(
         self, column: Column, field_name: str, data_type: str
-    ) -> List[str]:
+    ) -> list[str]:
         """Genera warnings automáticos basados en patrones problemáticos.
 
         Args:
@@ -1585,7 +1623,8 @@ class ObservationGeneratorService:
                 length = self._extract_length_numeric(column.type)
                 if length and int(length) < 15:
                     warnings.append(
-                        "Longitud insuficiente para números internacionales (+código país)"
+                        "Longitud insuficiente para números internacionales (+código "
+                        "país)"
                     )
 
         # Warnings por tipo de dato
@@ -1618,7 +1657,7 @@ class ObservationGeneratorService:
 
     def _generate_usage_recommendations(
         self, column: Column, field_name: str, data_type: str
-    ) -> List[str]:
+    ) -> list[str]:
         """Genera recomendaciones de uso específicas.
 
         Args:
@@ -1635,7 +1674,8 @@ class ObservationGeneratorService:
         if "fecha" in field_name or "date" in field_name:
             if "VARCHAR" in data_type or "CHAR" in data_type:
                 recommendations.append(
-                    "Considerar migrar a tipo DATE/DATETIME para mejor manipulación temporal"
+                    "Considerar migrar a tipo DATE/DATETIME para mejor manipulación "
+                    "temporal"
                 )
 
         if field_name in ["estado", "status", "estatus", "state"]:
@@ -1680,7 +1720,7 @@ class ObservationGeneratorService:
 
     def _generate_performance_notes(
         self, column: Column, field_name: str, data_type: str
-    ) -> List[str]:
+    ) -> list[str]:
         """Genera notas de performance específicas.
 
         Args:
@@ -1707,7 +1747,8 @@ class ObservationGeneratorService:
         ):
             if "VARCHAR" in data_type or "TEXT" in data_type:
                 notes.append(
-                    "Campo frecuente en búsquedas: considerar índice de texto completo (FULLTEXT/GIN)"
+                    "Campo frecuente en búsquedas: considerar índice de texto "
+                    "completo (FULLTEXT/GIN)"
                 )
 
         if "fecha" in field_name or "date" in field_name:
@@ -1718,7 +1759,8 @@ class ObservationGeneratorService:
                 or "created" in field_name
             ):
                 notes.append(
-                    "Campo de auditoría: considerar particionamiento por fecha en tablas grandes"
+                    "Campo de auditoría: considerar particionamiento por fecha en "
+                    "tablas grandes"
                 )
 
         if field_name in ["activo", "vigente", "habilitado", "active", "enabled"]:
@@ -1727,12 +1769,14 @@ class ObservationGeneratorService:
         # Notas por tipo de dato
         if "TEXT" in data_type or "BLOB" in data_type or "CLOB" in data_type:
             notes.append(
-                "Tipo LOB puede impactar performance: evitar en SELECT * y usar LAZY loading"
+                "Tipo LOB puede impactar performance: evitar en SELECT * y usar LAZY "
+                "loading"
             )
 
         if "JSON" in data_type or "JSONB" in data_type:
             notes.append(
-                "Campos JSON: usar índices GIN/JSONB para queries eficientes en PostgreSQL"
+                "Campos JSON: usar índices GIN/JSONB para queries eficientes en "
+                "PostgreSQL"
             )
 
         # Notas por patrones de cardinalidad
@@ -1749,12 +1793,13 @@ class ObservationGeneratorService:
             ]
         ):
             notes.append(
-                "Baja cardinalidad: índice bitmap (Oracle) o parcial (PostgreSQL) puede ser eficiente"
+                "Baja cardinalidad: índice bitmap (Oracle) o parcial (PostgreSQL) "
+                "puede ser eficiente"
             )
 
         return notes
 
-    def _generate_cardinality_notes(self, field_name: str) -> List[str]:
+    def _generate_cardinality_notes(self, field_name: str) -> list[str]:
         """Genera notas sobre cardinalidad esperada.
 
         Args:
@@ -1804,20 +1849,23 @@ class ObservationGeneratorService:
 
         if any(term in field_name for term in high_cardinality):
             notes.append(
-                "Alta cardinalidad esperada - Distribución uniforme - B-Tree index recomendado"
+                "Alta cardinalidad esperada - Distribución uniforme - B-Tree index "
+                "recomendado"
             )
         elif any(term in field_name for term in medium_cardinality):
             notes.append(
-                "Cardinalidad media - Posible distribución sesgada - Evaluar estadísticas"
+                "Cardinalidad media - Posible distribución sesgada - Evaluar "
+                "estadísticas"
             )
         elif any(term in field_name for term in low_cardinality):
             notes.append(
-                "Baja cardinalidad - Pocos valores únicos - Considerar índice bitmap/parcial"
+                "Baja cardinalidad - Pocos valores únicos - Considerar índice "
+                "bitmap/parcial"
             )
 
         return notes
 
-    def _extract_length_numeric(self, data_type: Optional[str]) -> Optional[int]:
+    def _extract_length_numeric(self, data_type: str | None) -> int | None:
         """Extrae la longitud numérica de un tipo de dato.
 
         Args:
@@ -1861,7 +1909,7 @@ class DescriptionGeneratorService:
     def generate_description(
         self,
         column: Column,
-        relationship: Optional[Any] = None,
+        relationship: Any | None = None,
         is_master: bool = False,
     ) -> str:
         """Genera descripción inteligente con prioridad jerárquica.
@@ -1906,7 +1954,8 @@ class DescriptionGeneratorService:
                 relationship.to_table, col_name_lower
             )
             desc_parts.append(
-                f"Referencia a {relationship.to_table}.{relationship.to_column}. {ref_context}"
+                f"Referencia a {relationship.to_table}.{relationship.to_column}. "
+                f"{ref_context}"
             )
         elif column.ref_table and column.ref_column:
             ref_context = self._get_relationship_context(
@@ -1940,7 +1989,7 @@ class DescriptionGeneratorService:
             str: Descripción válida de BD o cadena vacía.
         """
         # Intentar obtener descripción de diferentes atributos posibles
-        db_desc: Optional[str] = (
+        db_desc: str | None = (
             getattr(column, "note", None)
             or getattr(column, "description", None)
             or getattr(column, "comment", None)
@@ -2023,7 +2072,7 @@ class DescriptionGeneratorService:
             str: Descripción específica del campo.
         """
         # Diccionario completo de patrones (organizado por categorías)
-        patterns: Dict[str, str] = {
+        patterns: dict[str, str] = {
             # 🆔 IDENTIFICACIÓN
             "cedula": "Número de cédula de ciudadanía del individuo.",
             "nit": "Número de Identificación Tributaria de la entidad.",
@@ -2267,7 +2316,7 @@ class StatisticsAnalyzerService:
         """Inicializa el servicio de análisis estadístico."""
         self.sensitivity_service = SensitivityAnalyzerService()
 
-    def analyze_schema(self, schema: DatabaseSchema) -> Dict[str, Any]:
+    def analyze_schema(self, schema: DatabaseSchema) -> dict[str, Any]:
         """Genera análisis estadístico completo del schema.
 
         Args:
@@ -2290,8 +2339,8 @@ class StatisticsAnalyzerService:
         }
 
     def _generate_general_summary(
-        self, tables: List[Any], relationships: List[Any]
-    ) -> Dict[str, Any]:
+        self, tables: list[Any], relationships: list[Any]
+    ) -> dict[str, Any]:
         """Genera resumen general de la base de datos.
 
         Args:
@@ -2327,7 +2376,7 @@ class StatisticsAnalyzerService:
             ),
         }
 
-    def _analyze_data_quality(self, tables: List[Any]) -> Dict[str, Any]:
+    def _analyze_data_quality(self, tables: list[Any]) -> dict[str, Any]:
         """Analiza la calidad de los datos según múltiples dimensiones.
 
         Args:
@@ -2397,7 +2446,7 @@ class StatisticsAnalyzerService:
             },
         }
 
-    def _analyze_data_types(self, tables: List[Any]) -> Dict[str, Any]:
+    def _analyze_data_types(self, tables: list[Any]) -> dict[str, Any]:
         """Analiza la distribución de tipos de datos.
 
         Args:
@@ -2406,8 +2455,8 @@ class StatisticsAnalyzerService:
         Returns:
             Dict[str, Any]: Distribución y análisis de tipos.
         """
-        type_counts: Dict[str, int] = {}
-        type_categories: Dict[str, int] = {
+        type_counts: dict[str, int] = {}
+        type_categories: dict[str, int] = {
             "texto": 0,
             "numerico": 0,
             "fecha_tiempo": 0,
@@ -2456,8 +2505,8 @@ class StatisticsAnalyzerService:
         }
 
     def _analyze_relationships(
-        self, tables: List[Any], relationships: List[Any]
-    ) -> Dict[str, Any]:
+        self, tables: list[Any], relationships: list[Any]
+    ) -> dict[str, Any]:
         """Analiza las relaciones entre tablas.
 
         Args:
@@ -2468,7 +2517,7 @@ class StatisticsAnalyzerService:
             Dict[str, Any]: Análisis de relaciones y cardinalidad.
         """
         # Contar relaciones por tabla
-        table_relations: Dict[str, int] = {}
+        table_relations: dict[str, int] = {}
         for rel in relationships:
             from_table = getattr(rel, "from_table", None)
             to_table = getattr(rel, "to_table", None)
@@ -2513,7 +2562,7 @@ class StatisticsAnalyzerService:
             ),
         }
 
-    def _analyze_security(self, tables: List[Any]) -> Dict[str, Any]:
+    def _analyze_security(self, tables: list[Any]) -> dict[str, Any]:
         """Analiza aspectos de seguridad y sensibilidad de datos.
 
         Args:
@@ -2573,7 +2622,7 @@ class StatisticsAnalyzerService:
             ),
         }
 
-    def _analyze_normalization(self, tables: List[Any]) -> Dict[str, Any]:
+    def _analyze_normalization(self, tables: list[Any]) -> dict[str, Any]:
         """Analiza el nivel de normalización de la base de datos.
 
         Args:
@@ -2588,7 +2637,7 @@ class StatisticsAnalyzerService:
 
         # Detectar posibles violaciones de normalización
         # - Columnas repetidas (ej: telefono1, telefono2, telefono3)
-        repeated_patterns: Dict[str, int] = {}
+        repeated_patterns: dict[str, int] = {}
         for table in tables:
             column_names = [c.name.lower() for c in table.columns]
             for name in column_names:
@@ -2624,8 +2673,8 @@ class StatisticsAnalyzerService:
         }
 
     def _generate_recommendations(
-        self, tables: List[Any], relationships: List[Any]
-    ) -> List[Dict[str, Any]]:
+        self, tables: list[Any], relationships: list[Any]
+    ) -> list[dict[str, Any]]:
         """Genera recomendaciones basadas en el análisis.
 
         Args:
@@ -2649,7 +2698,8 @@ class StatisticsAnalyzerService:
                     "recomendacion": (
                         "Definir clave primaria en 1 tabla sin PK"
                         if len(tables_without_pk) == 1
-                        else f"Definir claves primarias en {len(tables_without_pk)} tablas sin PK"
+                        else f"Definir claves primarias en {len(tables_without_pk)} "
+                        "tablas sin PK"
                     ),
                     "tablas_afectadas": tables_without_pk[:5],
                 }
@@ -2669,7 +2719,8 @@ class StatisticsAnalyzerService:
                     "categoria": "Relaciones",
                     "recomendacion": (
                         f"{len(orphan_tables)} "
-                        f"{'tabla' if len(orphan_tables) == 1 else 'tablas'} sin relaciones"
+                        f"{'tabla' if len(orphan_tables) == 1 else 'tablas'} sin "
+                        "relaciones"
                         " - Revisar diseño"
                     ),
                     "tablas_afectadas": orphan_tables[:5],
@@ -2688,7 +2739,8 @@ class StatisticsAnalyzerService:
                 {
                     "prioridad": "MEDIA",
                     "categoria": "Calidad de Datos",
-                    "recomendacion": f"{nullable_pct:.1f}% de columnas son nullable - Revisar restricciones NOT NULL",
+                    "recomendacion": f"{nullable_pct:.1f}% de columnas son nullable - "
+                    "Revisar restricciones NOT NULL",
                     "tablas_afectadas": [],
                 }
             )

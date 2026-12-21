@@ -20,12 +20,14 @@ ENGINES = ["postgres", "mariadb", "mssql"]
 
 # Devuelve el nombre de la base y si existe una tabla que solo tiene el laboratorio
 IDENTIDAD = {
-    "postgres": "SELECT current_database(), to_regclass('ventas.items_hist') IS NOT NULL",
+    "postgres": "SELECT current_database(), to_regclass('ventas.items_hist') IS NOT "
+    "NULL",
     "mariadb": (
         "SELECT DATABASE(), COUNT(*) > 0 FROM information_schema.tables "
         "WHERE table_schema = 'scv' AND table_name = 'items_hist'"
     ),
-    "mssql": "SELECT DB_NAME(), CASE WHEN OBJECT_ID('ventas.items_hist') IS NULL THEN 0 ELSE 1 END",
+    "mssql": "SELECT DB_NAME(), CASE WHEN OBJECT_ID('ventas.items_hist') IS NULL THEN "
+    "0 ELSE 1 END",
 }
 
 
@@ -50,7 +52,8 @@ def test_respeta_db_port(lab_env_file, engine):
 
 @pytest.mark.parametrize("engine", ["postgres", "mssql"])
 def test_lector_password_con_punto_y_coma(lab_env_file, engine):
-    """[A6] La contraseña de `lector` es `Lect0r!;x=1`: el `;` no debe cortar la cadena ODBC."""
+    """[A6] La contraseña de `lector` es `Lect0r!;x=1`: el `;` no debe cortar la cadena
+    ODBC."""
     assert _identidad(lab_env_file(engine, "lector"), engine) == ("scv", True)
 
 
@@ -86,7 +89,8 @@ def test_extract_cli_respeta_db_port(lab_env_file, tmp_path, engine):
 
 @pytest.mark.parametrize("engine", ENGINES)
 def test_extract_cli_env_file_exclusivo(lab_env_file, tmp_path, engine):
-    """[A1] Con `--env-file` no cuentan el `.env` del directorio, el global ni el DB_HOST del proceso.
+    """[A1] Con `--env-file` no cuentan el `.env` del directorio, el global ni el
+    DB_HOST del proceso.
 
     Los tres apuntan a un host que no existe; si alguno pisara al `--env-file`, la
     extracción fallaría.

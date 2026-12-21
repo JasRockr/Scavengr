@@ -10,7 +10,8 @@ Porque en cada tabla, cada columna y cada índice... cada dato cuenta su histori
 Architecture:
     - core/: Entidades de dominio e interfaces (Clean Architecture)
     - application/: Casos de uso y lógica de aplicación
-    - infrastructure/: Implementaciones de infraestructura (database, parsers, formatters, exporters)
+    - infrastructure/: Implementaciones de infraestructura (database, parsers,
+      formatters, exporters)
     - config/: Configuración y gestión de entorno
     - utils/: Utilidades transversales (logging, validación, excepciones)
 
@@ -38,7 +39,8 @@ __description__ = "Descubre lo que tus bases esconden."
 __project_name__ = "Scavengr"
 
 # Validación de compatibilidad de Python
-if sys.version_info < (3, 11):
+# Para quien ejecuta el código sin instalarlo: pip ya exige requires-python
+if sys.version_info < (3, 11):  # noqa: UP036
     raise RuntimeError("Scavengr requiere Python 3.11 o superior")
 
 # Exportar componentes principales para uso como librería
@@ -76,7 +78,9 @@ except ImportError as e:
     # pero permitir que el paquete se cargue para uso del CLI
     __all__ = []
     warnings.warn(
-        f"Algunas dependencias de Scavengr no están disponibles: {e}", UserWarning
+        f"Algunas dependencias de Scavengr no están disponibles: {e}",
+        UserWarning,
+        stacklevel=2,
     )
 
 

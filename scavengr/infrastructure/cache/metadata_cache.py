@@ -6,7 +6,8 @@ extracciones repetidas.
 
 - Vive en la carpeta de caché del usuario (``default_cache_dir``), no en el directorio
   de trabajo; ``SCAVENGR_CACHE_DIR`` la cambia.
-- Cada entrada se identifica por tipo, host, puerto, base y usuario (nunca la contraseña).
+- Cada entrada se identifica por tipo, host, puerto, base y usuario (nunca la
+  contraseña).
 - Se guarda en JSON: leer la caché no puede ejecutar código. ``serialization="pickle"``
   sigue disponible pero está obsoleto: cargar un pickle sí puede ejecutar código.
 - Las entradas vencen a las 24 horas y se borran solas al guardar otra.
@@ -34,15 +35,17 @@ import warnings
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from scavengr.utils.exceptions import InvalidFormatError
 from scavengr.utils.validators import expand_path
 
 logger = logging.getLogger(__name__)
 
-# Versión de la forma de los metadatos guardados. Una entrada con otra versión no se usa.
-# 2: FK como (constraint, schema, table, column, ref_schema, ref_table, ref_column, position).
+# Versión de la forma de los metadatos guardados. Una entrada con otra versión no se
+# usa.
+# 2: FK como (constraint, schema, table, column, ref_schema, ref_table, ref_column,
+# position).
 # 3: PK como (schema, table, column, position) y avisos de visibilidad del escáner.
 # 4: clave con puerto y usuario, y datos de la conexión (sin contraseña) en la entrada.
 # 5: índices como (schema, table, index, type, is_unique, columns, is_expression) y
@@ -113,7 +116,7 @@ def _to_json(value: Any) -> Any:
     return [_to_json(item) for item in items]
 
 
-def _db_summary(db_config: Dict[str, Any]) -> Dict[str, Any]:
+def _db_summary(db_config: dict[str, Any]) -> dict[str, Any]:
     """Datos de la conexión que identifican la entrada (sin contraseña)."""
     return {field: db_config.get(field) for field in _DB_FIELDS}
 
@@ -134,7 +137,7 @@ class MetadataCache:
 
     def __init__(
         self,
-        cache_dir: Optional[str] = None,
+        cache_dir: str | None = None,
         ttl_hours: int = 24,
         serialization: str = "json",
     ) -> None:
@@ -166,7 +169,7 @@ class MetadataCache:
 
     # ------------------------------------------------------------------ claves y rutas
 
-    def _generate_cache_key(self, db_config: Dict[str, Any]) -> str:
+    def _generate_cache_key(self, db_config: dict[str, Any]) -> str:
         """Clave de la entrada: tipo, host, puerto, base y usuario (M3).
 
         La contraseña no entra en la clave. El MD5 solo da un nombre de archivo
@@ -188,7 +191,7 @@ class MetadataCache:
         extension = "pkl" if self.serialization == "pickle" else "json"
         return self.cache_dir / f"{cache_key}.{extension}"
 
-    def _cache_files(self) -> List[Path]:
+    def _cache_files(self) -> list[Path]:
         """Archivos de la caché en la carpeta; ignora cualquier otro archivo."""
         if not self.cache_dir.is_dir():
             return []
@@ -198,24 +201,25 @@ class MetadataCache:
             if path.is_file() and _CACHE_FILE.match(path.name)
         )
 
-    def _read(self, path: Path) -> Dict[str, Any]:
+    def _read(self, path: Path) -> dict[str, Any]:
         """Lee una entrada en el formato que indica su extensión."""
         if path.suffix == ".pkl":
             # Solo en modo pickle (obsoleto) y solo archivos que generó la propia caché
             with open(path, "rb") as f:
-                data: Dict[str, Any] = pickle.load(f)  # nosec B301
+                data: dict[str, Any] = pickle.load(f)  # nosec B301
             return data
-        with open(path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        return data
+        with open(path, encoding="utf-8") as f:
+            loaded: dict[str, Any] = json.load(f)
+        return loaded
 
-    def _age(self, data: Dict[str, Any]) -> timedelta:
+    def _age(self, data: dict[str, Any]) -> timedelta:
         return datetime.now() - datetime.fromisoformat(data["timestamp"])
 
-    # ------------------------------------------------------------------ guardar y cargar
+    # ------------------------------------------------------------------ guardar y
+    # cargar
 
     def save(
-        self, db_config: Dict[str, Any], metadata: Dict[str, Any], prune: bool = True
+        self, db_config: dict[str, Any], metadata: dict[str, Any], prune: bool = True
     ) -> bool:
         """Guarda los metadatos de una base.
 
@@ -256,8 +260,8 @@ class MetadataCache:
             return False
 
     def load(
-        self, db_config: Dict[str, Any], force_refresh: bool = False
-    ) -> Optional[Dict[str, Any]]:
+        self, db_config: dict[str, Any], force_refresh: bool = False
+    ) -> dict[str, Any] | None:
         """Carga los metadatos de una base si hay una entrada vigente.
 
         Args:
@@ -286,15 +290,16 @@ class MetadataCache:
                 logger.info(f"Cache vencido: {cache_path.name}")
                 return None
             logger.info(f"Cache válido cargado: {cache_path.name}")
-            metadata: Dict[str, Any] = cache_data["metadata"]
+            metadata: dict[str, Any] = cache_data["metadata"]
             return metadata
         except Exception as e:
             logger.warning(f"Error cargando cache: {str(e)}")
             return None
 
-    # ------------------------------------------------------------------ inspeccionar y limpiar
+    # ------------------------------------------------------------------ inspeccionar y
+    # limpiar
 
-    def list_entries(self) -> List[Dict[str, Any]]:
+    def list_entries(self) -> list[dict[str, Any]]:
         """Describe cada entrada de la caché.
 
         Los archivos pickle de una versión anterior no se abren (podrían ejecutar
@@ -302,11 +307,12 @@ class MetadataCache:
 
         Returns:
             Una entrada por archivo: ``path``, ``db`` (tipo, host, puerto, base y
-            usuario, o None), ``timestamp``, ``age_hours``, ``is_valid`` y ``size_bytes``.
+            usuario, o None), ``timestamp``, ``age_hours``, ``is_valid`` y
+            ``size_bytes``.
         """
         entries = []
         for path in self._cache_files():
-            entry: Dict[str, Any] = {
+            entry: dict[str, Any] = {
                 "path": str(path),
                 "db": None,
                 "size_bytes": path.stat().st_size,
@@ -352,7 +358,7 @@ class MetadataCache:
         return deleted
 
     def clear(
-        self, db_config: Optional[Dict[str, Any]] = None, expired_only: bool = False
+        self, db_config: dict[str, Any] | None = None, expired_only: bool = False
     ) -> int:
         """Borra entradas de la caché. Solo toca archivos de la caché.
 
@@ -380,7 +386,7 @@ class MetadataCache:
         logger.info(f"{deleted} archivo(s) de cache eliminados")
         return deleted
 
-    def get_cache_info(self, db_config: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    def get_cache_info(self, db_config: dict[str, Any]) -> dict[str, Any] | None:
         """Información de la entrada de una base, o None si no existe."""
         cache_path = self._get_cache_path(self._generate_cache_key(db_config))
         for entry in self.list_entries():

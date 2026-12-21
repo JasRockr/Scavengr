@@ -128,7 +128,8 @@ class TestMSSQLScanner:
 
     def test_get_indexes_executes_correct_query(self, mock_mssql_connector):
         """Test que get_indexes ejecuta la query correcta."""
-        # Una fila por columna clave: (schema, table, index, type, is_unique, position, column)
+        # Una fila por columna clave: (schema, table, index, type, is_unique, position,
+        # column)
         mock_mssql_connector.execute_query.return_value = [
             ("dbo", "usuarios", "idx_email", "NONCLUSTERED", 1, 1, "email"),
         ]
@@ -359,7 +360,8 @@ class TestPostgreSQLScanner:
 
         mock_postgresql_connector.execute_query.assert_called_once()
         query = mock_postgresql_connector.execute_query.call_args[0][0]
-        # pg_constraint, no information_schema: FK entre esquemas y orden de columnas (C2)
+        # pg_constraint, no information_schema: FK entre esquemas y orden de columnas
+        # (C2)
         assert "pg_constraint" in query
         assert "c.contype = 'f'" in query
         assert "WITH ORDINALITY" in query

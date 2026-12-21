@@ -7,7 +7,9 @@ inferencia de regex, máscaras y criterios de calidad.
 Examples:
     >>> from scavengr.application.dictionary import GenerateDictionary  # doctest: +SKIP
     >>> use_case = GenerateDictionary()  # doctest: +SKIP
-    >>> result = use_case.execute("schema.dbml", "dictionary.xlsx", "excel")  # doctest: +SKIP
+    >>> result = use_case.execute(  # doctest: +SKIP
+    ...     "schema.dbml", "dictionary.xlsx", "excel"
+    ... )
     >>> print(result.success)  # doctest: +SKIP
     True
 
@@ -16,8 +18,9 @@ Author: Json Rivera
 
 import logging
 import os
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any
 
 from scavengr.core.entities import Column, DatabaseSchema, Relationship, Table
 from scavengr.core.services import (
@@ -60,9 +63,9 @@ class DictionaryResult:
     entries_count: int = 0
     format: str = ""
     file_size: int = 0
-    error_message: Optional[str] = None
-    warnings: List[str] = field(default_factory=list)
-    sensitivity_counts: Dict[str, int] = field(default_factory=dict)
+    error_message: str | None = None
+    warnings: list[str] = field(default_factory=list)
+    sensitivity_counts: dict[str, int] = field(default_factory=dict)
 
 
 class GenerateDictionary:
@@ -89,13 +92,13 @@ class GenerateDictionary:
         ...     print(f"Generado: {result.entries_count} entradas")
     """
 
-    def __init__(self, config: Optional[Dict[str, Any]] = None):
+    def __init__(self, config: dict[str, Any] | None = None):
         """Inicializa el caso de uso.
 
         Args:
             config (Optional[Dict[str, Any]]): Configuración opcional.
         """
-        self._parser_warnings: List[str] = []
+        self._parser_warnings: list[str] = []
         self.config = config or {}
 
         # Inicializar servicios de dominio
@@ -107,7 +110,7 @@ class GenerateDictionary:
         self.quality_service = QualityCriteriaService()
         self.relationship_analyzer = RelationshipAnalyzer()
         # Estado de la generación en curso (N16)
-        self._field_errors: Dict[Tuple[str, str], List[str]] = {}
+        self._field_errors: dict[tuple[str, str], list[str]] = {}
         self._current_column = ""
         self.example_service = ExampleGeneratorService()
         self.module_service = ModuleClassifierService(default_module)
@@ -218,7 +221,7 @@ class GenerateDictionary:
 
     def _generate_dictionary_entries(
         self, schema: DatabaseSchema
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """Genera entradas del diccionario desde el esquema.
 
         Args:
@@ -268,9 +271,9 @@ class GenerateDictionary:
         self,
         table: Table,
         column: Column,
-        relationship: Optional[Any],
+        relationship: Any | None,
         schema: DatabaseSchema,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Genera una entrada de diccionario para una columna.
 
         Args:
@@ -334,9 +337,10 @@ class GenerateDictionary:
 
     # ---------------- Helper methods para estructura del diccionario ----------------
     def _generate_description(
-        self, column: Column, relationship: Optional[Any], is_master: bool
+        self, column: Column, relationship: Any | None, is_master: bool
     ) -> str:
-        """Genera una descripción inteligente para la columna usando DescriptionGeneratorService.
+        """Genera una descripción inteligente para la columna usando
+        DescriptionGeneratorService.
 
         Args:
             column (Column): Columna a describir.
@@ -366,7 +370,7 @@ class GenerateDictionary:
             self._field_errors.setdefault(key, []).append(self._current_column)
             return ""
 
-    def _field_warnings(self) -> List[str]:
+    def _field_warnings(self) -> list[str]:
         """Un aviso por cada combinación de campo y error."""
         warnings = []
         for (label, error), columns in self._field_errors.items():
@@ -375,12 +379,13 @@ class GenerateDictionary:
             )
             noun = "columna" if len(columns) == 1 else "columnas"
             warnings.append(
-                f"No se pudo calcular {label} de {len(columns)} {noun} ({shown}): {error}. "
+                f"No se pudo calcular {label} de {len(columns)} {noun} ({shown}): "
+                f"{error}. "
                 "Ese campo quedó vacío en el diccionario."
             )
         return warnings
 
-    def _infer_mask(self, data_type: str, field_name: str, regex: Optional[str]) -> str:
+    def _infer_mask(self, data_type: str, field_name: str, regex: str | None) -> str:
         """Máscara con MaskGeneratorService; un fallo se avisa (N16)."""
         return self._field_or_warn(
             "la máscara",
@@ -388,7 +393,7 @@ class GenerateDictionary:
         )
 
     def _generate_quality_criteria(
-        self, column: Column, relationship: Optional[Any], regex: Optional[str]
+        self, column: Column, relationship: Any | None, regex: str | None
     ) -> str:
         """Criterios con QualityCriteriaService; un fallo se avisa (N16)."""
         return self._field_or_warn(
@@ -399,8 +404,8 @@ class GenerateDictionary:
     def _get_relationship_type(
         self,
         column: Column,
-        relationship: Optional[Any],
-        current_table: Optional[str] = None,
+        relationship: Any | None,
+        current_table: str | None = None,
     ) -> str:
         """Tipo de relación con RelationshipAnalyzer; un fallo se avisa (N16)."""
         return self._field_or_warn(
@@ -467,7 +472,7 @@ class GenerateDictionary:
         return examples.get(base_type, "Valor de ejemplo")
 
     def _export_dictionary(
-        self, entries: List[Dict[str, Any]], output_path: str, output_format: str
+        self, entries: list[dict[str, Any]], output_path: str, output_format: str
     ) -> None:
         """Exporta el diccionario al formato deseado.
 

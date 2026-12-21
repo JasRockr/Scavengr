@@ -93,8 +93,8 @@ class TestFormatter:
     def test_compuesta_como_ref_de_nivel_superior(self, dbml):
         texto = dbml.read_text(encoding="utf-8")
         assert (
-            "Ref: ventas.items_hist.(pedido_id, linea) > ventas.items.(pedido_id, linea)"
-            in texto
+            "Ref: ventas.items_hist.(pedido_id, linea) > ventas.items.(pedido_id, "
+            "linea)" in texto
         )
         # Nada de una ref inline por cada columna de la compuesta
         assert "ref: > ventas.items.linea" not in texto
@@ -115,7 +115,8 @@ class TestParser:
     def test_inline_y_ref_de_la_misma_fk_cuentan_una(self, tmp_path):
         path = tmp_path / "d.dbml"
         path.write_text(
-            "Table a {\n  id int [pk]\n}\nTable b {\n  a_id int [ref: > a.id]\n}\nRef: b.a_id > a.id\n",
+            "Table a {\n  id int [pk]\n}\nTable b {\n  a_id int [ref: > "
+            "a.id]\n}\nRef: b.a_id > a.id\n",
             encoding="utf-8",
         )
         assert len(DBMLParser(str(path)).parse()["relationships"]) == 1
