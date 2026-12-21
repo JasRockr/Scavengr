@@ -14,6 +14,7 @@ import builtins
 __all__ = [
     "ScavengrError",
     "UnsupportedSource",
+    "InvalidCatalog",
     "InvalidDBML",
     "InvalidSchema",
     "MissingDependency",
@@ -164,6 +165,11 @@ class UnsupportedSource(ScavengrError, ValueError):
         scavengr.utils.exceptions.UnsupportedSource: Tipo de base de datos no soportado:
             ORACLE
     """
+
+
+class InvalidCatalog(ScavengrError, ValueError):
+    """Un catálogo que no es JSON o no cumple ``scavengr.catalog/v1``. El error de
+    validación queda en ``__cause__``."""
 
 
 class InvalidDBML(ScavengrError, ValueError):

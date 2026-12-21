@@ -29,7 +29,7 @@ jobs:
       - run: pip install -e ".[docs]"
       # --strict convierte cualquier aviso (enlace roto, docstring inválido) en error
       - run: mkdocs build --strict --site-dir _site/docs
-      - run: cp index.html _site/ && cp -r assets _site/
+      - run: cp index.html _site/ && cp -r assets _site/ && cp -r schemas _site/
       # Los instaladores en la raíz del sitio, con su huella para comprobar la descarga
       - run: |
           cp install/install.sh install/install.ps1 _site/

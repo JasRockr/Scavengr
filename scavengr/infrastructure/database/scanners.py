@@ -31,6 +31,7 @@ Author: Json Rivera
 
 from typing import Any
 
+from scavengr.catalog import CatalogWarning
 from scavengr.infrastructure.database.base_scanner import (
     MetadataScanner,
     group_index_rows,
@@ -103,7 +104,7 @@ class MSSQLScanner(MetadataScanner):
         """
         return self._execute_query(query)
 
-    def get_visibility_warnings(self) -> list[str]:
+    def get_visibility_issues(self) -> list[CatalogWarning]:
         """
         Avisa de lo que el usuario no puede ver en SQL Server.
 
@@ -112,7 +113,7 @@ class MSSQLScanner(MetadataScanner):
         lo tiene (N11).
 
         Returns:
-            List[str]: Un aviso por cada tipo de información oculta.
+            list[CatalogWarning]: Un aviso por cada tipo de información oculta.
         """
         return self._hidden_defaults_warnings()
 
@@ -150,7 +151,7 @@ class MSSQLScanner(MetadataScanner):
             "(db_datareader)."
         ]
 
-    def _hidden_defaults_warnings(self) -> list[str]:
+    def _hidden_defaults_warnings(self) -> list[CatalogWarning]:
         """Aviso de las columnas cuyo ``default`` no se ve sin ``VIEW DEFINITION``."""
         query = """
         SELECT s.name, t.name, c.name
@@ -170,8 +171,15 @@ class MSSQLScanner(MetadataScanner):
         )
         noun = "columna" if len(hidden) == 1 else "columnas"
         return [
-            f"No se ven los valores por defecto de {len(hidden)} {noun} ({shown}): "
-            "falta el permiso VIEW DEFINITION. El DBML sale sin esos default."
+            CatalogWarning(
+                code="hidden_defaults",
+                message=(
+                    f"No se ven los valores por defecto de {len(hidden)} {noun} "
+                    f"({shown}): falta el permiso VIEW DEFINITION. El DBML sale sin "
+                    "esos default."
+                ),
+                objects=hidden,
+            )
         ]
 
     def get_primary_keys(self) -> list[tuple[Any, ...]]:

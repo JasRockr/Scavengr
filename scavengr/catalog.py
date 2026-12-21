@@ -1,0 +1,319 @@
+"""El catálogo ``scavengr.catalog/v1``: el modelo canónico de los metadatos.
+
+Es el formato público de Scavengr: lo que produce la extracción y lo que consumen el
+diccionario, el informe, la exportación a DBML y las integraciones. Las claves van en
+inglés (es un contrato para otros programas) y los mensajes, en español.
+
+Reglas del contrato:
+
+- Cada tabla se identifica por ``(schema, name)`` y lleva anidadas sus columnas, su PK,
+  sus FK, sus restricciones UNIQUE y sus índices. Las columnas de una PK, una FK, una
+  UNIQUE o un índice van en el orden de la restricción.
+- Los campos vacíos se escriben como ``null``: la forma del JSON es siempre la misma.
+- ``unextracted`` y ``warnings`` llevan códigos estables (``view``,
+  ``hidden_defaults``…) además del mensaje, para que un programa no tenga que
+  interpretar frases.
+- Nunca lleva host, puerto, usuario, contraseña ni valores de las filas.
+- ``scavengr.catalog/v1`` admite campos opcionales y códigos nuevos. Renombrar, quitar o
+  cambiar el tipo de un campo exige ``scavengr.catalog/v2``.
+
+El JSON Schema publicado está en :data:`JSON_SCHEMA_URL`.
+
+Examples:
+    >>> catalogo = parse_catalog(
+    ...     '{"schema_version": "scavengr.catalog/v1",'
+    ...     ' "generator": {"name": "scavengr", "version": "0.5.0"},'
+    ...     ' "source": {"engine": "postgresql", "database": "scv",'
+    ...     ' "server_version": null},'
+    ...     ' "extracted_at": "2026-12-21T19:41:47Z", "tables": [],'
+    ...     ' "unextracted": [], "warnings": []}'
+    ... )
+    >>> catalogo.source.engine
+    'postgresql'
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import Any, Final, Literal
+
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
+
+from scavengr.utils.exceptions import InvalidCatalog
+
+__all__ = [
+    "JSON_SCHEMA_URL",
+    "SCHEMA_VERSION",
+    "UNEXTRACTED_KINDS",
+    "Catalog",
+    "CatalogWarning",
+    "Column",
+    "ForeignKey",
+    "Generator",
+    "Index",
+    "IndexElement",
+    "InvalidCatalog",
+    "PrimaryKey",
+    "Source",
+    "Table",
+    "UniqueConstraint",
+    "Unextracted",
+    "json_schema",
+    "parse_catalog",
+]
+
+SCHEMA_VERSION: Final = "scavengr.catalog/v1"
+JSON_SCHEMA_URL = "https://scavengr.jsonrivera.dev/schemas/catalog/v1.json"
+
+# Etiqueta que usan los escáneres (y la consola) → código estable del catálogo
+UNEXTRACTED_KINDS = {
+    "tabla particionada": "partitioned_table",
+    "tabla foránea": "foreign_table",
+    "tabla sin columnas": "empty_table",
+    "vista": "view",
+    "vista materializada": "materialized_view",
+    "comentario": "comment",
+    "función": "function",
+    "procedimiento": "procedure",
+    "trigger": "trigger",
+}
+
+UnextractedKind = Literal[
+    "partitioned_table",
+    "foreign_table",
+    "empty_table",
+    "view",
+    "materialized_view",
+    "comment",
+    "function",
+    "procedure",
+    "trigger",
+    "other",
+]
+
+WarningCode = Literal[
+    "no_tables",
+    "no_primary_keys",
+    "hidden_defaults",
+    "limited_visibility",
+    "unextracted",
+    "fk_outside_catalog",
+]
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class Column(_Model):
+    """Una columna, en su posición dentro de la tabla.
+
+    Attributes:
+        name: Nombre de la columna.
+        position: Posición en la tabla, desde 1.
+        type: El tipo tal como lo da el motor, con longitud y precisión
+            (``character varying(100)``, ``decimal(12,2)``).
+        nullable: Si acepta ``NULL``.
+        default: El valor por defecto como texto, o ``None``.
+        comment: El comentario de la columna, o ``None``.
+    """
+
+    name: str
+    position: int = Field(ge=1)
+    type: str
+    nullable: bool
+    default: str | None = None
+    comment: str | None = None
+
+
+class PrimaryKey(_Model):
+    """La llave primaria, con sus columnas en el orden de la restricción."""
+
+    name: str | None = None
+    columns: list[str] = Field(min_length=1)
+
+
+class UniqueConstraint(_Model):
+    """Una restricción UNIQUE, con sus columnas en orden."""
+
+    name: str | None = None
+    columns: list[str] = Field(min_length=1)
+
+
+class ForeignKey(_Model):
+    """Una llave foránea: columnas de origen y de destino emparejadas por posición."""
+
+    name: str | None = None
+    columns: list[str] = Field(min_length=1)
+    referred_schema: str
+    referred_table: str
+    referred_columns: list[str] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _same_length(self) -> ForeignKey:
+        if len(self.columns) != len(self.referred_columns):
+            raise ValueError(
+                f"La FK {self.name or ''} tiene {len(self.columns)} columnas de origen "
+                f"y {len(self.referred_columns)} de destino"
+            )
+        return self
+
+
+class IndexElement(_Model):
+    """Un elemento de un índice: una columna o una expresión, nunca las dos."""
+
+    column: str | None = None
+    expression: str | None = None
+
+    @model_validator(mode="after")
+    def _one_of(self) -> IndexElement:
+        if (self.column is None) == (self.expression is None):
+            raise ValueError("un elemento de índice es una columna o una expresión")
+        return self
+
+
+class Index(_Model):
+    """Un índice: sus elementos en orden y las columnas ``INCLUDE`` aparte."""
+
+    name: str | None = None
+    unique: bool = False
+    method: str | None = None
+    elements: list[IndexElement] = Field(min_length=1)
+    include: list[str] = Field(default_factory=list)
+
+
+class Table(_Model):
+    """Una tabla, vista o partición, identificada por ``(schema, name)``.
+
+    En JSON el esquema va en ``schema``; en Python, en ``schema_name`` (``schema`` es
+    un nombre reservado de Pydantic).
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
+
+    schema_name: str = Field(alias="schema")
+    name: str
+    kind: Literal[
+        "table", "partitioned_table", "partition", "view", "foreign_table"
+    ] = "table"
+    partition_of: str | None = None
+    comment: str | None = None
+    columns: list[Column]
+    primary_key: PrimaryKey | None = None
+    foreign_keys: list[ForeignKey] = Field(default_factory=list)
+    unique_constraints: list[UniqueConstraint] = Field(default_factory=list)
+    indexes: list[Index] = Field(default_factory=list)
+
+
+class Source(_Model):
+    """De dónde salió el catálogo. Sin host, puerto ni usuario: un catálogo se
+    comparte."""
+
+    engine: Literal["postgresql", "mysql", "mssql"]
+    database: str
+    server_version: str | None = None
+
+
+class Generator(_Model):
+    """Quién escribió el catálogo."""
+
+    name: Literal["scavengr"] = "scavengr"
+    version: str
+
+
+class Unextracted(_Model):
+    """Un objeto que la base tiene y esta versión no extrae."""
+
+    kind: UnextractedKind
+    name: str
+
+
+class CatalogWarning(_Model):
+    """Algo que no se pudo ver o procesar: el catálogo puede estar incompleto.
+
+    Attributes:
+        code: Código estable, para filtrar sin interpretar el mensaje.
+        message: El mismo mensaje que muestra la consola, en español.
+        objects: Los objetos afectados (``esquema.tabla`` o ``esquema.tabla.columna``).
+    """
+
+    code: WarningCode
+    message: str
+    objects: list[str] = Field(default_factory=list)
+
+
+class Catalog(_Model):
+    """Los metadatos de una base: el contrato ``scavengr.catalog/v1``."""
+
+    schema_version: Literal["scavengr.catalog/v1"] = SCHEMA_VERSION
+    generator: Generator
+    source: Source
+    extracted_at: AwareDatetime
+    tables: list[Table]
+    unextracted: list[Unextracted] = Field(default_factory=list)
+    warnings: list[CatalogWarning] = Field(default_factory=list)
+
+    @field_validator("extracted_at")
+    @classmethod
+    def _to_utc(cls, value: datetime) -> datetime:
+        return value.astimezone(UTC)
+
+    @model_validator(mode="after")
+    def _unique_tables(self) -> Catalog:
+        seen: set[tuple[str, str]] = set()
+        for table in self.tables:
+            key = (table.schema_name, table.name)
+            if key in seen:
+                raise ValueError(f"tabla repetida: {table.schema_name}.{table.name}")
+            seen.add(key)
+        return self
+
+    def to_json(self) -> str:
+        """El catálogo en JSON, con los campos vacíos como ``null``."""
+        return self.model_dump_json(indent=2, by_alias=True) + "\n"
+
+
+def parse_catalog(data: str | bytes) -> Catalog:
+    """Lee un catálogo en JSON y comprueba que cumple ``scavengr.catalog/v1``.
+
+    Args:
+        data: El JSON del catálogo.
+
+    Returns:
+        Catalog: El catálogo validado.
+
+    Raises:
+        InvalidCatalog: Si no es JSON o no cumple el contrato; el mensaje dice qué
+            campo falla.
+    """
+    try:
+        return Catalog.model_validate_json(data)
+    except ValidationError as e:
+        problems = "; ".join(
+            f"{'.'.join(str(p) for p in err['loc']) or 'catálogo'}: {err['msg']}"
+            for err in e.errors()
+        )
+        raise InvalidCatalog(
+            f"El catálogo no cumple {SCHEMA_VERSION}: {problems}"
+        ) from e
+
+
+def json_schema() -> dict[str, Any]:
+    """El JSON Schema del contrato, el mismo que se publica en
+    :data:`JSON_SCHEMA_URL`."""
+    schema = Catalog.model_json_schema(by_alias=True)
+    return {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": JSON_SCHEMA_URL,
+        **schema,
+        "title": SCHEMA_VERSION,
+        "description": "Metadatos de una base de datos extraídos por Scavengr.",
+    }

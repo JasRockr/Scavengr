@@ -1,0 +1,531 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scavengr.jsonrivera.dev/schemas/catalog/v1.json",
+  "$defs": {
+    "CatalogWarning": {
+      "additionalProperties": false,
+      "description": "Algo que no se pudo ver o procesar: el catálogo puede estar incompleto.\n\nAttributes:\n    code: Código estable, para filtrar sin interpretar el mensaje.\n    message: El mismo mensaje que muestra la consola, en español.\n    objects: Los objetos afectados (``esquema.tabla`` o ``esquema.tabla.columna``).",
+      "properties": {
+        "code": {
+          "enum": [
+            "no_tables",
+            "no_primary_keys",
+            "hidden_defaults",
+            "limited_visibility",
+            "unextracted",
+            "fk_outside_catalog"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "objects": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Objects",
+          "type": "array"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "CatalogWarning",
+      "type": "object"
+    },
+    "Column": {
+      "additionalProperties": false,
+      "description": "Una columna, en su posición dentro de la tabla.\n\nAttributes:\n    name: Nombre de la columna.\n    position: Posición en la tabla, desde 1.\n    type: El tipo tal como lo da el motor, con longitud y precisión\n        (``character varying(100)``, ``decimal(12,2)``).\n    nullable: Si acepta ``NULL``.\n    default: El valor por defecto como texto, o ``None``.\n    comment: El comentario de la columna, o ``None``.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "position": {
+          "minimum": 1,
+          "title": "Position",
+          "type": "integer"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        },
+        "nullable": {
+          "title": "Nullable",
+          "type": "boolean"
+        },
+        "default": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Default"
+        },
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        }
+      },
+      "required": [
+        "name",
+        "position",
+        "type",
+        "nullable"
+      ],
+      "title": "Column",
+      "type": "object"
+    },
+    "ForeignKey": {
+      "additionalProperties": false,
+      "description": "Una llave foránea: columnas de origen y de destino emparejadas por posición.",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "columns": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Columns",
+          "type": "array"
+        },
+        "referred_schema": {
+          "title": "Referred Schema",
+          "type": "string"
+        },
+        "referred_table": {
+          "title": "Referred Table",
+          "type": "string"
+        },
+        "referred_columns": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Referred Columns",
+          "type": "array"
+        }
+      },
+      "required": [
+        "columns",
+        "referred_schema",
+        "referred_table",
+        "referred_columns"
+      ],
+      "title": "ForeignKey",
+      "type": "object"
+    },
+    "Generator": {
+      "additionalProperties": false,
+      "description": "Quién escribió el catálogo.",
+      "properties": {
+        "name": {
+          "const": "scavengr",
+          "default": "scavengr",
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "title": "Generator",
+      "type": "object"
+    },
+    "Index": {
+      "additionalProperties": false,
+      "description": "Un índice: sus elementos en orden y las columnas ``INCLUDE`` aparte.",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "unique": {
+          "default": false,
+          "title": "Unique",
+          "type": "boolean"
+        },
+        "method": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Method"
+        },
+        "elements": {
+          "items": {
+            "$ref": "#/$defs/IndexElement"
+          },
+          "minItems": 1,
+          "title": "Elements",
+          "type": "array"
+        },
+        "include": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Include",
+          "type": "array"
+        }
+      },
+      "required": [
+        "elements"
+      ],
+      "title": "Index",
+      "type": "object"
+    },
+    "IndexElement": {
+      "additionalProperties": false,
+      "description": "Un elemento de un índice: una columna o una expresión, nunca las dos.",
+      "properties": {
+        "column": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Column"
+        },
+        "expression": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expression"
+        }
+      },
+      "title": "IndexElement",
+      "type": "object"
+    },
+    "PrimaryKey": {
+      "additionalProperties": false,
+      "description": "La llave primaria, con sus columnas en el orden de la restricción.",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "columns": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Columns",
+          "type": "array"
+        }
+      },
+      "required": [
+        "columns"
+      ],
+      "title": "PrimaryKey",
+      "type": "object"
+    },
+    "Source": {
+      "additionalProperties": false,
+      "description": "De dónde salió el catálogo. Sin host, puerto ni usuario: un catálogo se\ncomparte.",
+      "properties": {
+        "engine": {
+          "enum": [
+            "postgresql",
+            "mysql",
+            "mssql"
+          ],
+          "title": "Engine",
+          "type": "string"
+        },
+        "database": {
+          "title": "Database",
+          "type": "string"
+        },
+        "server_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Server Version"
+        }
+      },
+      "required": [
+        "engine",
+        "database"
+      ],
+      "title": "Source",
+      "type": "object"
+    },
+    "Table": {
+      "additionalProperties": false,
+      "description": "Una tabla, vista o partición, identificada por ``(schema, name)``.\n\nEn JSON el esquema va en ``schema``; en Python, en ``schema_name`` (``schema`` es\nun nombre reservado de Pydantic).",
+      "properties": {
+        "schema": {
+          "title": "Schema",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "kind": {
+          "default": "table",
+          "enum": [
+            "table",
+            "partitioned_table",
+            "partition",
+            "view",
+            "foreign_table"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "partition_of": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Partition Of"
+        },
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        },
+        "columns": {
+          "items": {
+            "$ref": "#/$defs/Column"
+          },
+          "title": "Columns",
+          "type": "array"
+        },
+        "primary_key": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PrimaryKey"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "foreign_keys": {
+          "items": {
+            "$ref": "#/$defs/ForeignKey"
+          },
+          "title": "Foreign Keys",
+          "type": "array"
+        },
+        "unique_constraints": {
+          "items": {
+            "$ref": "#/$defs/UniqueConstraint"
+          },
+          "title": "Unique Constraints",
+          "type": "array"
+        },
+        "indexes": {
+          "items": {
+            "$ref": "#/$defs/Index"
+          },
+          "title": "Indexes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema",
+        "name",
+        "columns"
+      ],
+      "title": "Table",
+      "type": "object"
+    },
+    "Unextracted": {
+      "additionalProperties": false,
+      "description": "Un objeto que la base tiene y esta versión no extrae.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "partitioned_table",
+            "foreign_table",
+            "empty_table",
+            "view",
+            "materialized_view",
+            "comment",
+            "function",
+            "procedure",
+            "trigger",
+            "other"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "name"
+      ],
+      "title": "Unextracted",
+      "type": "object"
+    },
+    "UniqueConstraint": {
+      "additionalProperties": false,
+      "description": "Una restricción UNIQUE, con sus columnas en orden.",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "columns": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Columns",
+          "type": "array"
+        }
+      },
+      "required": [
+        "columns"
+      ],
+      "title": "UniqueConstraint",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Metadatos de una base de datos extraídos por Scavengr.",
+  "properties": {
+    "schema_version": {
+      "const": "scavengr.catalog/v1",
+      "default": "scavengr.catalog/v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "generator": {
+      "$ref": "#/$defs/Generator"
+    },
+    "source": {
+      "$ref": "#/$defs/Source"
+    },
+    "extracted_at": {
+      "format": "date-time",
+      "title": "Extracted At",
+      "type": "string"
+    },
+    "tables": {
+      "items": {
+        "$ref": "#/$defs/Table"
+      },
+      "title": "Tables",
+      "type": "array"
+    },
+    "unextracted": {
+      "items": {
+        "$ref": "#/$defs/Unextracted"
+      },
+      "title": "Unextracted",
+      "type": "array"
+    },
+    "warnings": {
+      "items": {
+        "$ref": "#/$defs/CatalogWarning"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "generator",
+    "source",
+    "extracted_at",
+    "tables"
+  ],
+  "title": "scavengr.catalog/v1",
+  "type": "object"
+}

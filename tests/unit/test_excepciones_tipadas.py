@@ -24,6 +24,9 @@ PERMITIDAS = {
     # Se lanza al importar, antes de cargar el resto del paquete, que en un Python
     # viejo ni siquiera se puede importar
     ("scavengr/__init__.py", "RuntimeError"),
+    # Validadores de Pydantic: es su forma de rechazar un valor; Pydantic lo convierte
+    # en ValidationError y parse_catalog lo entrega como InvalidCatalog
+    ("scavengr/catalog.py", "ValueError"),
 }
 
 
