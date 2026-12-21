@@ -210,7 +210,8 @@ class TestDbml:
     def test_parser_lee_la_expresion_con_comas(self, tmp_path):
         path = tmp_path / "e.dbml"
         path.write_text(
-            "Table s.t {\n  a int [pk]\n  b int\n  indexes {\n    (`coalesce(a, b)`, b) [name: 'mix']\n  }\n}\n",
+            "Table s.t {\n  a int [pk]\n  b int\n  indexes {\n    (`coalesce(a, b)`, "
+            "b) [name: 'mix']\n  }\n}\n",
             encoding="utf-8",
         )
         (tabla,) = DBMLParser(str(path)).parse()["tables"]
@@ -247,7 +248,8 @@ class TestDbml:
 def test_parser_acepta_comentario_y_columna_suelta(tmp_path):
     path = tmp_path / "c.dbml"
     path.write_text(
-        "Table s.t {\n  a int\n  indexes {\n    (a) [unique, name: 'u']  // comentario\n    a [name: 'suelta']\n  }\n}\n",
+        "Table s.t {\n  a int\n  indexes {\n    (a) [unique, name: 'u']  // "
+        "comentario\n    a [name: 'suelta']\n  }\n}\n",
         encoding="utf-8",
     )
     (tabla,) = DBMLParser(str(path)).parse()["tables"]
@@ -258,7 +260,8 @@ def test_parser_acepta_comentario_y_columna_suelta(tmp_path):
 
 
 def test_validate_rechaza_los_indices_sin_columnas():
-    """Sin importar el motor; el formatter ya no inventa columnas, y DBML no los admite (A4)."""
+    """Sin importar el motor; el formatter ya no inventa columnas, y DBML no los admite
+    (A4)."""
     from pathlib import Path
 
     from scavengr.application import ValidateDBML

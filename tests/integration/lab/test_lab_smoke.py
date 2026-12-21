@@ -10,7 +10,8 @@ pytestmark = pytest.mark.lab
 TABLAS = {
     "postgres": (
         "SELECT table_schema || '.' || table_name FROM information_schema.tables "
-        "WHERE table_schema IN ('public', 'ventas', 'rrhh') AND table_type = 'BASE TABLE'",
+        "WHERE table_schema IN ('public', 'ventas', 'rrhh') AND table_type = 'BASE "
+        "TABLE'",
         {
             "public.clientes",
             "public.eventos",
@@ -28,7 +29,8 @@ TABLAS = {
         {"scv.clientes", "scv.pedidos", "scv.items", "scv.items_hist"},
     ),
     "mssql": (
-        "SELECT s.name + '.' + t.name FROM sys.tables t JOIN sys.schemas s ON s.schema_id = t.schema_id",
+        "SELECT s.name + '.' + t.name FROM sys.tables t JOIN sys.schemas s ON "
+        "s.schema_id = t.schema_id",
         {
             "dbo.clientes",
             "ventas.pedidos",

@@ -53,7 +53,8 @@ def _summarize_unextracted(objects: list[Any]) -> str:
         counts[kind] = counts.get(kind, 0) + 1
     order = list(_UNEXTRACTED_PLURALS) + sorted(set(counts) - set(_UNEXTRACTED_PLURALS))
     return ", ".join(
-        f"{counts[kind]} {kind if counts[kind] == 1 else _UNEXTRACTED_PLURALS.get(kind, kind)}"
+        f"{counts[kind]} "
+        f"{kind if counts[kind] == 1 else _UNEXTRACTED_PLURALS.get(kind, kind)}"
         for kind in order
         if kind in counts
     )
@@ -174,7 +175,8 @@ class ExtractMetadata:
         try:
             logger.info("Iniciando extracción de metadatos...")
             logger.debug(
-                f"Configuración BD: {self.db_config['type']} en {self.db_config['host']}"
+                f"Configuración BD: {self.db_config['type']} en "
+                f"{self.db_config['host']}"
             )
             logger.debug(f"Archivo destino: {output_path}")
             logger.debug(
@@ -198,7 +200,8 @@ class ExtractMetadata:
                 # Paso 1: Conectar a la base de datos
                 logger.debug("Paso 1: Conectando a base de datos...")
                 self._step(
-                    f"Conectando a {self.db_config.get('type')} en {self.db_config.get('host')}…"
+                    f"Conectando a {self.db_config.get('type')} en "
+                    f"{self.db_config.get('host')}…"
                 )
                 self._connect()
                 logger.debug("Conexión establecida exitosamente")
@@ -217,7 +220,8 @@ class ExtractMetadata:
                 set(col[1] for col in raw_metadata.get("columns", []))
             )
             logger.debug(
-                f"Metadatos procesados: {tables_count} tablas, {len(raw_metadata.get('columns', []))} columnas"
+                f"Metadatos procesados: {tables_count} tablas, "
+                f"{len(raw_metadata.get('columns', []))} columnas"
             )
 
             # Paso 3: Normalizar a entidades de dominio
@@ -225,7 +229,8 @@ class ExtractMetadata:
             self._step("Armando el esquema…")
             schema = self._normalize_to_domain_entities(raw_metadata)
             logger.debug(
-                f"Esquema normalizado: {len(schema.tables)} tablas, {sum(len(t.columns) for t in schema.tables)} columnas"
+                f"Esquema normalizado: {len(schema.tables)} tablas, "
+                f"{sum(len(t.columns) for t in schema.tables)} columnas"
             )
 
             # Paso 4: Generar archivo DBML, con lo que no se pudo ver comentado (N30)
@@ -363,7 +368,8 @@ class ExtractMetadata:
     def _visibility_warnings(
         self, raw_metadata: dict[str, Any], schema: DatabaseSchema
     ) -> list[str]:
-        """Avisos de visibilidad incompleta: nunca un éxito silencioso con datos a medias.
+        """Avisos de visibilidad incompleta: nunca un éxito silencioso con datos a
+        medias.
 
         Args:
             raw_metadata: Metadatos crudos (con los avisos del escáner).
@@ -443,7 +449,7 @@ class ExtractMetadata:
 
             # Crear entidad Column
             # col_data tiene: [0]schema, [1]table, [2]column_name, [3]data_type,
-            #                 [4]max_length, [5]precision, [6]is_nullable, [7]default_value
+            # [4]max_length, [5]precision, [6]is_nullable, [7]default_value
             column = Column(
                 name=col_data[2],
                 type=col_data[3],
@@ -507,7 +513,8 @@ class ExtractMetadata:
             from_table_full = f"{schema_name}.{table_name}"
             to_table_full = fk["to_table"]
 
-            # Todas las FK quedan en el modelo. Las que DBML no puede escribir (hacia sus
+            # Todas las FK quedan en el modelo. Las que DBML no puede escribir (hacia
+            # sus
             # propias columnas, o hacia una tabla que no está en la extracción) las
             # escribe comentadas el formatter, y el resultado las avisa.
 

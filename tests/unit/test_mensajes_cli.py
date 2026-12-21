@@ -1,6 +1,7 @@
 """Mensajes de la CLI correctos (PR 10f, auditoría del 14 dic 2026).
 
-- ``dictionary`` con un archivo que no existe decía "Entrada no encontrado"; ``validate``
+- ``dictionary`` con un archivo que no existe decía "Entrada no encontrado";
+  ``validate``
   dice "Archivo DBML no encontrado". Con un archivo vacío, "esta vacio" sin tildes.
 - Los resúmenes decían "1 tablas", "1 columnas", "1 relaciones" y "1 entradas".
 - ``init`` hablaba de usted ("Edite… Ejecute") y el resto de la CLI tutea.

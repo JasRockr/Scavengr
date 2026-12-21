@@ -6,7 +6,8 @@ extracciones repetidas.
 
 - Vive en la carpeta de caché del usuario (``default_cache_dir``), no en el directorio
   de trabajo; ``SCAVENGR_CACHE_DIR`` la cambia.
-- Cada entrada se identifica por tipo, host, puerto, base y usuario (nunca la contraseña).
+- Cada entrada se identifica por tipo, host, puerto, base y usuario (nunca la
+  contraseña).
 - Se guarda en JSON: leer la caché no puede ejecutar código. ``serialization="pickle"``
   sigue disponible pero está obsoleto: cargar un pickle sí puede ejecutar código.
 - Las entradas vencen a las 24 horas y se borran solas al guardar otra.
@@ -41,8 +42,10 @@ from scavengr.utils.validators import expand_path
 
 logger = logging.getLogger(__name__)
 
-# Versión de la forma de los metadatos guardados. Una entrada con otra versión no se usa.
-# 2: FK como (constraint, schema, table, column, ref_schema, ref_table, ref_column, position).
+# Versión de la forma de los metadatos guardados. Una entrada con otra versión no se
+# usa.
+# 2: FK como (constraint, schema, table, column, ref_schema, ref_table, ref_column,
+# position).
 # 3: PK como (schema, table, column, position) y avisos de visibilidad del escáner.
 # 4: clave con puerto y usuario, y datos de la conexión (sin contraseña) en la entrada.
 # 5: índices como (schema, table, index, type, is_unique, columns, is_expression) y
@@ -205,14 +208,15 @@ class MetadataCache:
             with open(path, "rb") as f:
                 data: dict[str, Any] = pickle.load(f)  # nosec B301
             return data
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             data = json.load(f)
         return data
 
     def _age(self, data: dict[str, Any]) -> timedelta:
         return datetime.now() - datetime.fromisoformat(data["timestamp"])
 
-    # ------------------------------------------------------------------ guardar y cargar
+    # ------------------------------------------------------------------ guardar y
+    # cargar
 
     def save(
         self, db_config: dict[str, Any], metadata: dict[str, Any], prune: bool = True
@@ -292,7 +296,8 @@ class MetadataCache:
             logger.warning(f"Error cargando cache: {str(e)}")
             return None
 
-    # ------------------------------------------------------------------ inspeccionar y limpiar
+    # ------------------------------------------------------------------ inspeccionar y
+    # limpiar
 
     def list_entries(self) -> list[dict[str, Any]]:
         """Describe cada entrada de la caché.
@@ -302,7 +307,8 @@ class MetadataCache:
 
         Returns:
             Una entrada por archivo: ``path``, ``db`` (tipo, host, puerto, base y
-            usuario, o None), ``timestamp``, ``age_hours``, ``is_valid`` y ``size_bytes``.
+            usuario, o None), ``timestamp``, ``age_hours``, ``is_valid`` y
+            ``size_bytes``.
         """
         entries = []
         for path in self._cache_files():

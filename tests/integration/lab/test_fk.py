@@ -1,6 +1,8 @@
-"""[C2][N1][N12] Llaves foráneas exactas: con esquema, una por restricción y en el orden de sus columnas.
+"""[C2][N1][N12] Llaves foráneas exactas: con esquema, una por restricción y en el orden
+de sus columnas.
 
-Se compara en tres niveles: el modelo de dominio que arma `extract`, el DBML que se escribe
+Se compara en tres niveles: el modelo de dominio que arma `extract`, el DBML que se
+escribe
 (validado con @dbml/core) y lo que leen después `validate` y `dictionary`.
 """
 
@@ -62,7 +64,8 @@ def test_compuesta_es_una_sola_fk(lab_env_file, engine):
 
 @pytest.mark.parametrize("engine", ENGINES)
 def test_dbml_de_las_fk_valido_y_completo(lab_env_file, dbml_check, tmp_path, engine):
-    """El DBML de tablas y FK (sin índices, que son A2/A3) lo acepta @dbml/core con las refs justas,
+    """El DBML de tablas y FK (sin índices, que son A2/A3) lo acepta @dbml/core con las
+    refs justas,
     y el parser de Scavengr lee las mismas FK que se escribieron."""
     schema = _extraer(lab_env_file(engine))
     solo_fk = DatabaseSchema(
@@ -98,7 +101,8 @@ def test_validate_cuenta_las_relaciones(lab_env_file, tmp_path, engine):
 
 @pytest.mark.parametrize("engine", ENGINES)
 def test_compuesta_llega_al_diccionario(lab_env_file, tmp_path, engine):
-    """Las dos columnas de la FK compuesta apuntan, en orden, a las dos columnas de destino."""
+    """Las dos columnas de la FK compuesta apuntan, en orden, a las dos columnas de
+    destino."""
     config = EnvConfigManager(str(lab_env_file(engine))).get_db_config()
     dbml = tmp_path / "e.dbml"
     assert ExtractMetadata(config).execute(str(dbml)).success

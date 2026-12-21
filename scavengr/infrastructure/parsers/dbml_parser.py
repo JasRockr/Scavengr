@@ -59,7 +59,8 @@ def _unquote(identifier: str) -> str:
 
 
 def _split_endpoint(endpoint: str) -> tuple[str, list[str]]:
-    """``ventas.items.(a, b)`` -> (``ventas.items``, [a, b]); ``t.c`` -> (``t``, [c])."""
+    """``ventas.items.(a, b)`` -> (``ventas.items``, [a, b]); ``t.c`` -> (``t``,
+    [c])."""
     endpoint = endpoint.strip()
     if endpoint.endswith(")") and ".(" in endpoint:
         table_part, cols_part = endpoint.rsplit(".(", 1)
@@ -182,7 +183,8 @@ def _iter_tables(content: str) -> list[tuple[str, str, str]]:
 
 
 def _logical_lines(body: str, masked: str) -> list[tuple[str, str]]:
-    """Líneas del cuerpo (texto, enmascarado); una nota ``'''…'''`` cuenta como una sola."""
+    """Líneas del cuerpo (texto, enmascarado); una nota ``'''…'''`` cuenta como una
+    sola."""
     lines, last = [], 0
     for pos, char in enumerate(masked + "\n"):
         if char == "\n":
@@ -209,7 +211,8 @@ def _read_column(line: str, masked: str) -> tuple[str, str, list[str]] | None:
     if pos >= len(masked) or masked[pos] in "[:{":
         return None
 
-    # Tipo: entre comillas, o hasta un espacio o `[` fuera de paréntesis; `[]` es arreglo
+    # Tipo: entre comillas, o hasta un espacio o `[` fuera de paréntesis; `[]` es
+    # arreglo
     start, depth = pos, 0
     if masked[pos] == '"':
         pos = masked.index('"', pos + 1) + 1
@@ -333,7 +336,7 @@ class DBMLParser:
             raise FileNotFoundError(self.dbml_file_path, "Archivo DBML")
 
         try:
-            with open(self.dbml_file_path, "r", encoding="utf-8-sig") as file:
+            with open(self.dbml_file_path, encoding="utf-8-sig") as file:
                 dbml_content = file.read()
 
             if not dbml_content.strip():
@@ -387,7 +390,8 @@ class DBMLParser:
     @staticmethod
     def _split_body(body: str, masked: str) -> tuple[list[tuple[str, str]], list[str]]:
         """
-        Separa el cuerpo de una tabla en líneas de columnas y líneas del bloque ``indexes``.
+        Separa el cuerpo de una tabla en líneas de columnas y líneas del bloque
+        ``indexes``.
 
         Los demás bloques anidados (``Note { }``, ``checks { }``) se saltan.
 
@@ -509,7 +513,8 @@ class DBMLParser:
                         if name_match:
                             index_name = name_match.group(1)
 
-                        # `unique` como atributo, no dentro del nombre (name: 'unique_x')
+                        # `unique` como atributo, no dentro del nombre (name:
+                        # 'unique_x')
                         if re.search(r"(?:^|,)\s*unique\s*(?:,|$)", attrs_str, re.I):
                             is_unique = True
 
@@ -544,7 +549,8 @@ class DBMLParser:
         """
         Parsea las llaves foráneas del DBML: las líneas ``Ref:`` de nivel superior,
         simples o compuestas (``Ref: s.t.(a, b) > s.u.(c, d)``), y las ``ref:`` que
-        cada columna trae inline. Una FK que aparece de las dos formas se cuenta una vez.
+        cada columna trae inline. Una FK que aparece de las dos formas se cuenta una
+        vez.
 
         Args:
             content: Contenido del archivo DBML

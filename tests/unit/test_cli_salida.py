@@ -49,7 +49,8 @@ def sin_color(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def logging_limpio():
-    """La CLI añade un handler al logger `scavengr`; cada test empieza y termina sin él."""
+    """La CLI añade un handler al logger `scavengr`; cada test empieza y termina sin
+    él."""
     paquete = logging.getLogger("scavengr")
     antes = list(paquete.handlers), paquete.level
     yield
@@ -109,7 +110,8 @@ class TestConsolaCp1252:
         assert b"no-existe.env" in proceso.stderr
 
     def test_validate_con_caracteres_fuera_de_cp1252(self, tmp_path):
-        """Un nombre de archivo con caracteres que cp1252 no tiene no tumba la salida."""
+        """Un nombre de archivo con caracteres que cp1252 no tiene no tumba la
+        salida."""
         path = tmp_path / "esquema_数据.dbml"
         path.write_text(DBML, encoding="utf-8")
         proceso = _cp1252("validate", "-i", str(path), cwd=tmp_path)
@@ -123,7 +125,8 @@ class _Terminal(io.BytesIO):
 
 
 def _flujo(crudo):
-    """Un stdout/stderr como el de Python en Windows con la salida redirigida (cp1252)."""
+    """Un stdout/stderr como el de Python en Windows con la salida redirigida
+    (cp1252)."""
     return io.TextIOWrapper(crudo, encoding="cp1252", write_through=True)
 
 
@@ -181,7 +184,7 @@ class TestSalidaRedirigidaWindows:
         _, crudo_err = windows()
         cli._ensure_encodable_streams()
         print("configuración ✓", file=sys.stderr)
-        assert crudo_err.getvalue().rstrip() == "configuración ✓".encode("utf-8")
+        assert crudo_err.getvalue().rstrip() == "configuración ✓".encode()
 
     def test_terminal_interactiva_no_cambia(self, windows):
         windows(err=_Terminal())
@@ -209,7 +212,8 @@ class TestSalidaRedirigidaWindows:
         assert sys.stderr.encoding == "cp1252"
 
     def test_no_toca_la_salida_que_captura_quien_llama(self, windows, monkeypatch):
-        """Quien llama a `main()` con su propio stdout (pytest, un programa que captura la
+        """Quien llama a `main()` con su propio stdout (pytest, un programa que captura
+        la
         salida) lo lee en su codificación: solo cambian los flujos del proceso."""
         windows()
         propio = _flujo(io.BytesIO())
@@ -222,7 +226,8 @@ class TestSalidaRedirigidaWindows:
     def test_sin_consola_o_pagina_desconocida_no_cambia(
         self, windows, monkeypatch, codepage
     ):
-        """Un proceso sin consola (un servicio, una tarea programada) no tiene página que
+        """Un proceso sin consola (un servicio, una tarea programada) no tiene página
+        que
         imitar, y una página que Python no conoce tampoco: se queda la de Python."""
         pagina(monkeypatch, codepage)
         windows()
@@ -326,7 +331,8 @@ class TestSalidaDeLaCli:
     def test_extract_dice_que_archivo_cargo(
         self, capsys, tmp_path, sin_color, monkeypatch
     ):
-        """[A1] La CLI muestra el archivo de configuración aunque luego no pueda conectar."""
+        """[A1] La CLI muestra el archivo de configuración aunque luego no pueda
+        conectar."""
         for key in [k for k in os.environ if k.startswith("DB_")]:
             monkeypatch.delenv(key)
         env_file = tmp_path / "x.env"

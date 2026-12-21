@@ -102,7 +102,8 @@ def test_driver_instalado_que_no_carga_no_se_da_por_ausente(capsys, monkeypatch)
     def sin_libodbc(name, *args, **kwargs):
         if name == "pyodbc":
             raise ImportError(
-                "libodbc.so.2: cannot open shared object file: No such file or directory",
+                "libodbc.so.2: cannot open shared object file: No such file or "
+                "directory",
                 name="pyodbc",
             )
         return importar(name, *args, **kwargs)
@@ -123,8 +124,10 @@ def test_motivo_de_varias_lineas_queda_en_una(capsys, monkeypatch):
     def dlopen_macos(name, *args, **kwargs):
         if name == "pyodbc":
             raise ImportError(
-                "dlopen(/x/pyodbc.so, 0x0002): Library not loaded: /opt/homebrew/lib/libodbc.2.dylib\n"
-                "  Referenced from: /x/pyodbc.so\n  Reason: tried: '/opt/homebrew/lib/libodbc.2.dylib' (no such file)",
+                "dlopen(/x/pyodbc.so, 0x0002): Library not loaded: "
+                "/opt/homebrew/lib/libodbc.2.dylib\n"
+                "  Referenced from: /x/pyodbc.so\n  Reason: tried: "
+                "'/opt/homebrew/lib/libodbc.2.dylib' (no such file)",
                 name="pyodbc",
             )
         return importar(name, *args, **kwargs)
@@ -187,7 +190,8 @@ def test_esta_en_la_ayuda(capsys):
 
 
 def _instalacion(raiz, version, windows=True):
-    """Una instalación falsa de Scavengr: su lanzador y su dist-info, como las deja pip."""
+    """Una instalación falsa de Scavengr: su lanzador y su dist-info, como las deja
+    pip."""
     scripts = raiz / ("Scripts" if windows else "bin")
     scripts.mkdir(parents=True)
     for nombre in ("scavengr", "scavengr.exe"):

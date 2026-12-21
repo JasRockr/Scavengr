@@ -5,7 +5,8 @@ versión en curso lo cita entre paréntesis, así: `(C2)`. Un arreglo parcial se
 `(C5 parcial)` y no cuenta como cerrado.
 
 - Ningún hallazgo corregido aparece en el README, en `index.html` ni en `docs/guide/`.
-- La sección "Estado del proyecto" del README y la tarjeta de limitaciones de `index.html`
+- La sección "Estado del proyecto" del README y la tarjeta de limitaciones de
+  `index.html`
   (atributo `data-hallazgos`) listan los mismos hallazgos abiertos.
 """
 
@@ -67,14 +68,16 @@ def test_no_anuncia_hallazgos_corregidos(ruta):
         hallazgo: linea for hallazgo, linea in vistos.items() if hallazgo in _cerrados()
     }
     assert not corregidos, (
-        f"{ruta} menciona hallazgos que el CHANGELOG da por corregidos (hallazgo: línea): {corregidos}"
+        f"{ruta} menciona hallazgos que el CHANGELOG da por corregidos (hallazgo: "
+        f"línea): {corregidos}"
     )
 
 
 def test_readme_e_index_listan_los_mismos_abiertos():
     readme, index = _estado_readme(), _tarjeta_index()
     assert readme == index, (
-        f"Solo en el README: {sorted(readme - index)}; solo en index.html: {sorted(index - readme)}"
+        f"Solo en el README: {sorted(readme - index)}; solo en index.html: "
+        f"{sorted(index - readme)}"
     )
 
 

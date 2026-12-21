@@ -1,7 +1,8 @@
 """scavengr.infrastructure.database.scanners
 =============================================
 
-Implementaciones específicas de escáneres de metadatos para diferentes motores de bases de datos.
+Implementaciones específicas de escáneres de metadatos para diferentes motores de bases
+de datos.
 Incluye SQL Server, MySQL y PostgreSQL.
 
 Optimizaciones de Performance:
@@ -132,12 +133,19 @@ class MSSQLScanner(MetadataScanner):
         ORDER BY p.ord
         """
         rows = self._execute_query(query)
-        granted = [perm for perm, row in zip(permissions, rows) if row and row[0] == 1]
+        # El VALUES de la consulta da siempre una fila por permiso
+        granted = [
+            perm
+            for perm, row in zip(permissions, rows, strict=False)
+            if row and row[0] == 1
+        ]
         if not granted:
             return []
         return [
-            f"El usuario de la conexión puede escribir en la base ({', '.join(granted)}). "
-            "Scavengr solo ejecuta consultas de lectura sobre el catálogo y no modifica datos, pero SQL Server no permite abrir la "
+            "El usuario de la conexión puede escribir en la base "
+            f"({', '.join(granted)}). "
+            "Scavengr solo ejecuta consultas de lectura sobre el catálogo y no "
+            "modifica datos, pero SQL Server no permite abrir la "
             "sesión en modo de solo lectura. Usa un usuario de solo lectura "
             "(db_datareader)."
         ]
@@ -188,9 +196,11 @@ class MSSQLScanner(MetadataScanner):
         JOIN
             sys.schemas s WITH (NOLOCK) ON t.schema_id = s.schema_id
         JOIN
-            sys.index_columns ic WITH (NOLOCK) ON i.object_id = ic.object_id AND i.index_id = ic.index_id
+            sys.index_columns ic WITH (NOLOCK) ON i.object_id = ic.object_id
+                AND i.index_id = ic.index_id
         JOIN
-            sys.columns c WITH (NOLOCK) ON ic.object_id = c.object_id AND ic.column_id = c.column_id
+            sys.columns c WITH (NOLOCK) ON ic.object_id = c.object_id
+                AND ic.column_id = c.column_id
         WHERE
             i.is_primary_key = 1
             AND s.name NOT IN ('sys', 'INFORMATION_SCHEMA')
@@ -225,15 +235,20 @@ class MSSQLScanner(MetadataScanner):
         JOIN
             sys.schemas s WITH (NOLOCK) ON tab.schema_id = s.schema_id
         JOIN
-            sys.foreign_key_columns fkc WITH (NOLOCK) ON fk.object_id = fkc.constraint_object_id
+            sys.foreign_key_columns fkc WITH (NOLOCK)
+                ON fk.object_id = fkc.constraint_object_id
         JOIN
-            sys.columns col WITH (NOLOCK) ON fkc.parent_object_id = col.object_id AND fkc.parent_column_id = col.column_id
+            sys.columns col WITH (NOLOCK) ON fkc.parent_object_id = col.object_id
+                AND fkc.parent_column_id = col.column_id
         JOIN
-            sys.tables ref_tab WITH (NOLOCK) ON fk.referenced_object_id = ref_tab.object_id
+            sys.tables ref_tab WITH (NOLOCK)
+                ON fk.referenced_object_id = ref_tab.object_id
         JOIN
             sys.schemas ref_s WITH (NOLOCK) ON ref_tab.schema_id = ref_s.schema_id
         JOIN
-            sys.columns ref_col WITH (NOLOCK) ON fkc.referenced_object_id = ref_col.object_id AND fkc.referenced_column_id = ref_col.column_id
+            sys.columns ref_col WITH (NOLOCK)
+                ON fkc.referenced_object_id = ref_col.object_id
+                AND fkc.referenced_column_id = ref_col.column_id
         WHERE
             s.name NOT IN ('sys', 'INFORMATION_SCHEMA')
         ORDER BY
@@ -275,7 +290,8 @@ class MSSQLScanner(MetadataScanner):
                 ON c.object_id = ic.object_id AND c.column_id = ic.column_id
         WHERE
             i.index_id > 0  -- Ignorar heaps
-            AND i.is_primary_key = 0  -- La PK ya va en la columna ([pk]), como en PG y MySQL
+            -- La PK ya va en la columna ([pk]), como en PG y MySQL
+            AND i.is_primary_key = 0
             AND ic.is_included_column = 0
             AND s.name NOT IN ('sys', 'INFORMATION_SCHEMA')
         ORDER BY
@@ -327,7 +343,8 @@ class MSSQLScanner(MetadataScanner):
         Obtener información de procedimientos almacenados en SQL Server.
 
         Returns:
-            List[Tuple[Any, ...]]: Lista de procedimientos almacenados con sus definiciones
+            List[Tuple[Any, ...]]: Lista de procedimientos almacenados con sus
+            definiciones
         """
         query = """
         SELECT
@@ -401,7 +418,8 @@ class MSSQLScanner(MetadataScanner):
         """
         Obtener estadísticas de tablas en SQL Server.
 
-        Optimización: Usa índices agrupados y filtra particiones correctamente para evitar duplicados.
+        Optimización: Usa índices agrupados y filtra particiones correctamente para
+            evitar duplicados.
 
         Returns:
             List[Tuple[Any, ...]]: Lista de estadísticas de tablas
@@ -451,7 +469,8 @@ class MySQLScanner(MetadataScanner):
             TABLE_NAME AS table_name,
             COLUMN_NAME AS column_name,
             COLUMN_TYPE AS data_type,
-            IF(CHARACTER_MAXIMUM_LENGTH IS NULL, 0, CHARACTER_MAXIMUM_LENGTH) AS max_length,
+            IF(CHARACTER_MAXIMUM_LENGTH IS NULL, 0, CHARACTER_MAXIMUM_LENGTH)
+                AS max_length,
             NUMERIC_PRECISION AS `precision`,
             IS_NULLABLE AS is_nullable,
             COLUMN_DEFAULT AS default_value
@@ -571,7 +590,16 @@ class MySQLScanner(MetadataScanner):
                     column,
                     expr,
                 )
-                for schema, table, name, index_type, non_unique, position, column, expr in rows
+                for (
+                    schema,
+                    table,
+                    name,
+                    index_type,
+                    non_unique,
+                    position,
+                    column,
+                    expr,
+                ) in rows
             ]
         )
 
@@ -590,7 +618,8 @@ class MySQLScanner(MetadataScanner):
         UNION ALL
         SELECT 'comentario', CONCAT(TABLE_SCHEMA, '.', TABLE_NAME)
         FROM INFORMATION_SCHEMA.TABLES
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_COMMENT <> ''
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'
+            AND TABLE_COMMENT <> ''
         UNION ALL
         SELECT 'comentario', CONCAT(TABLE_SCHEMA, '.', TABLE_NAME, '.', COLUMN_NAME)
         FROM INFORMATION_SCHEMA.COLUMNS
@@ -601,7 +630,8 @@ class MySQLScanner(MetadataScanner):
         FROM INFORMATION_SCHEMA.ROUTINES
         WHERE ROUTINE_SCHEMA = DATABASE()
         UNION ALL
-        SELECT 'trigger', CONCAT(TRIGGER_SCHEMA, '.', EVENT_OBJECT_TABLE, '.', TRIGGER_NAME)
+        SELECT 'trigger', CONCAT(TRIGGER_SCHEMA, '.', EVENT_OBJECT_TABLE, '.',
+            TRIGGER_NAME)
         FROM INFORMATION_SCHEMA.TRIGGERS
         WHERE TRIGGER_SCHEMA = DATABASE()
         ORDER BY 1, 2
@@ -616,7 +646,8 @@ class PostgreSQLScanner(MetadataScanner):
         """
         Obtener información de columnas en PostgreSQL.
 
-        Optimización: Reduce cálculos de format_type y usa índices de catálogo optimizados.
+        Optimización: Reduce cálculos de format_type y usa índices de catálogo
+            optimizados.
 
         Returns:
             List[Tuple[Any, ...]]: Lista de columnas con sus propiedades
@@ -716,7 +747,8 @@ class PostgreSQLScanner(MetadataScanner):
         JOIN pg_namespace ns ON ns.oid = cl.relnamespace
         JOIN pg_class rcl ON rcl.oid = c.confrelid
         JOIN pg_namespace rns ON rns.oid = rcl.relnamespace
-        CROSS JOIN LATERAL unnest(c.conkey, c.confkey) WITH ORDINALITY AS k(att, ref_att, ord)
+        CROSS JOIN LATERAL unnest(c.conkey, c.confkey) WITH ORDINALITY
+            AS k(att, ref_att, ord)
         JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.att
         JOIN pg_attribute ra ON ra.attrelid = c.confrelid AND ra.attnum = k.ref_att
         WHERE c.contype = 'f'
@@ -748,7 +780,8 @@ class PostgreSQLScanner(MetadataScanner):
                 SELECT CASE WHEN ix.indkey[k - 1] = 0
                     THEN pg_catalog.pg_get_indexdef(ix.indexrelid, k, true)
                     ELSE (SELECT a.attname FROM pg_catalog.pg_attribute a
-                          WHERE a.attrelid = ix.indrelid AND a.attnum = ix.indkey[k - 1])
+                          WHERE a.attrelid = ix.indrelid
+                              AND a.attnum = ix.indkey[k - 1])
                 END
                 FROM generate_series(1, ix.indnkeyatts) AS k
                 ORDER BY k
@@ -818,7 +851,8 @@ class PostgreSQLScanner(MetadataScanner):
             JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
             WHERE c.relkind = 'r' AND n.nspname NOT IN {system}
               AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a
-                              WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped)
+                              WHERE a.attrelid = c.oid AND a.attnum > 0
+                                  AND NOT a.attisdropped)
             UNION ALL
             SELECT 'comentario', n.nspname || '.' || c.relname
                    || CASE WHEN d.objsubid > 0 THEN '.' || a.attname ELSE '' END
@@ -826,7 +860,8 @@ class PostgreSQLScanner(MetadataScanner):
             JOIN pg_catalog.pg_class c
               ON c.oid = d.objoid AND d.classoid = 'pg_catalog.pg_class'::regclass
             JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-            LEFT JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attnum = d.objsubid
+            LEFT JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid
+                AND a.attnum = d.objsubid
             WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f') AND n.nspname NOT IN {system}
             UNION ALL
             SELECT CASE p.prokind WHEN 'p' THEN 'procedimiento' ELSE 'función' END,

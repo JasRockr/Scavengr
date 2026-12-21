@@ -145,7 +145,8 @@ class TestEscapingFunctions:
         assert _escape_identifier("userId") == '"userId"'
 
     def test_escape_identifier_with_quotes(self):
-        """DBML no admite escapar una comilla doble en un nombre: va como simple (N23)."""
+        """DBML no admite escapar una comilla doble en un nombre: va como simple
+        (N23)."""
         assert _escape_identifier('user"name') == '"user\'name"'
 
 
@@ -348,7 +349,7 @@ class TestDBMLFormatterTableFormatting:
         lines = formatter._format_table(table)
 
         # Buscar la línea con default
-        default_line = [l for l in lines if "default:" in l][0]
+        default_line = [linea for linea in lines if "default:" in linea][0]
         assert "default: `'active'`" in default_line
 
 
@@ -368,7 +369,8 @@ class TestDBMLFormatterIndexHandling:
         assert pedidos_indexes[0].name == "idx_total"
 
     def test_format_index_with_btree_type(self):
-        """El tipo que informa el escáner sale como `type:` y las columnas tal cual (A3)."""
+        """El tipo que informa el escáner sale como `type:` y las columnas tal cual
+        (A3)."""
         idx = Index(
             name="idx_test",
             table="users",
@@ -385,7 +387,7 @@ class TestDBMLFormatterIndexHandling:
         formatter = DBMLFormatter(schema=schema)
         lines = formatter._format_table(table)
 
-        index_lines = [l for l in lines if "type: btree" in l]
+        index_lines = [linea for linea in lines if "type: btree" in linea]
         assert len(index_lines) == 1
         assert "(email) [type: btree, name: 'idx_test']" in index_lines[0]
 
@@ -497,5 +499,5 @@ class TestDBMLFormatterEdgeCases:
         formatter = DBMLFormatter(schema=schema)
         lines = formatter._format_table(table)
 
-        note_line = [l for l in lines if "note:" in l][0]
+        note_line = [linea for linea in lines if "note:" in linea][0]
         assert "note: 'User\\'s email address'" in note_line

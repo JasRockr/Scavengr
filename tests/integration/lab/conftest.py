@@ -49,7 +49,8 @@ def _lab_unavailable(reason: str) -> None:
 
 
 def _odbc_value(value: str) -> str:
-    """Escapa un valor de la cadena ODBC entre llaves (el `;` de la contraseña es intencional)."""
+    """Escapa un valor de la cadena ODBC entre llaves (el `;` de la contraseña es
+    intencional)."""
     return "{" + value.replace("}", "}}") + "}"
 
 
@@ -113,7 +114,8 @@ def _connect(engine: str, user: str) -> Any:
 
 @pytest.fixture
 def lab_connect() -> Callable[[str, str], Any]:
-    """Conexión directa al laboratorio, sin pasar por Scavengr: lab_connect("postgres", "lector")."""
+    """Conexión directa al laboratorio, sin pasar por Scavengr: lab_connect("postgres",
+    "lector")."""
     opened = []
 
     def factory(engine: str, user: str = "admin") -> Any:
@@ -127,7 +129,8 @@ def lab_connect() -> Callable[[str, str], Any]:
 
 
 def _env_line(key: str, value: Any) -> str:
-    """Línea de .env con el valor entre comillas simples (la contraseña lleva `!` y `;`)."""
+    """Línea de .env con el valor entre comillas simples (la contraseña lleva `!` y
+    `;`)."""
     return f"{key}='{value}'"
 
 
@@ -135,7 +138,8 @@ def _env_line(key: str, value: Any) -> str:
 def lab_env_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> Callable[..., Path]:
-    """Escribe un .env del laboratorio y aísla el entorno, como lo vería un usuario de la CLI.
+    """Escribe un .env del laboratorio y aísla el entorno, como lo vería un usuario de
+    la CLI.
 
     El directorio actual y el home apuntan a `tmp_path` (sin `.env` ni `~/.scavengr.env`
     ajenos), y las variables que cargue dotenv se borran al terminar. Uso:
@@ -179,7 +183,8 @@ def lab_env_file(
 
 @pytest.fixture
 def dbml_check(tmp_path: Path) -> Callable[[str], dict[str, Any]]:
-    """Valida DBML con @dbml/core (tests/lab/dbmlcheck.js). Requiere `npm ci --prefix tests/lab`."""
+    """Valida DBML con @dbml/core (tests/lab/dbmlcheck.js). Requiere `npm ci --prefix
+    tests/lab`."""
     node = shutil.which("node")
     if not node or not (LAB_DIR / "node_modules" / "@dbml" / "core").is_dir():
         _lab_unavailable("falta node o @dbml/core (npm ci --prefix tests/lab)")

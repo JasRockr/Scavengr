@@ -127,11 +127,14 @@ class ValidateDBML:
     def execute(self, file_path: str) -> ValidationResult:
         """Ejecuta la validación de un archivo DBML.
 
-        Combina dos revisiones (A4): la gramática completa de DBML, con pydbml, que da la
+        Combina dos revisiones (A4): la gramática completa de DBML, con pydbml, que da
+        la
         línea y columna del primer error de sintaxis; y las comprobaciones propias, que
-        informan todos los problemas de una vez y nombran la tabla por ``(schema, table)``.
+        informan todos los problemas de una vez y nombran la tabla por ``(schema,
+        table)``.
         Si pydbml rechaza algo que las comprobaciones propias no detectan, también es un
-        error: el resultado nunca es válido para un archivo que el parser oficial rechaza.
+        error: el resultado nunca es válido para un archivo que el parser oficial
+            rechaza.
 
         Args:
             file_path (str): Ruta del archivo DBML a validar.
@@ -153,7 +156,7 @@ class ValidateDBML:
 
         # Validación 2: Lectura del archivo
         try:
-            with open(file_path, "r", encoding="utf-8-sig") as f:
+            with open(file_path, encoding="utf-8-sig") as f:
                 content = f.read()
         except (OSError, UnicodeDecodeError) as e:
             issue = ValidationIssue(
@@ -202,7 +205,8 @@ class ValidateDBML:
             logger.debug(issues[-1].message)
             return ValidationResult(is_valid=False, file_path=file_path, issues=issues)
 
-        # Validación 5: estructura e integridad de relaciones (todas, no solo la primera)
+        # Validación 5: estructura e integridad de relaciones (todas, no solo la
+        # primera)
         own_errors = self._validate_schema_structure(schema, table_names)
         own_errors += self._validate_relationships(schema)
         issues.extend(own_errors)
@@ -322,7 +326,8 @@ class ValidateDBML:
                     issues.append(
                         ValidationIssue(
                             severity="error",
-                            message=f"Columna '{column.name}' duplicada en la tabla '{table_name}'",
+                            message=f"Columna '{column.name}' duplicada en la tabla "
+                            f"'{table_name}'",
                         )
                     )
                 names_seen.add(column.name)
@@ -332,7 +337,8 @@ class ValidateDBML:
                     issues.append(
                         ValidationIssue(
                             severity="error",
-                            message=f"Columna '{column.name}' sin tipo en tabla '{table_name}'",
+                            message=f"Columna '{column.name}' sin tipo en tabla "
+                            f"'{table_name}'",
                         )
                     )
 
@@ -354,7 +360,8 @@ class ValidateDBML:
     def _validate_indexes(
         table: Table, table_name: str, column_names: set[str]
     ) -> list[ValidationIssue]:
-        """Índices sin columnas o con columnas que la tabla no tiene (las expresiones no se revisan)."""
+        """Índices sin columnas o con columnas que la tabla no tiene (las expresiones no
+        se revisan)."""
         issues = []
         for index in table.indexes:
             label = f"'{index.name}'" if index.name else "sin nombre"
@@ -363,13 +370,16 @@ class ValidateDBML:
                     ValidationIssue(
                         severity="error",
                         message=(
-                            f"Índice sin columnas en la tabla '{table_name}' ({label}): "
+                            f"Índice sin columnas en la tabla '{table_name}' "
+                            f"({label}): "
                             "DBML no lo admite"
                         ),
                     )
                 )
                 continue
-            for column, is_expression in zip(index.columns, index.expressions):
+            for column, is_expression in zip(
+                index.columns, index.expressions, strict=True
+            ):
                 if not is_expression and column not in column_names:
                     issues.append(
                         ValidationIssue(
@@ -408,7 +418,8 @@ class ValidateDBML:
                 issues.append(
                     ValidationIssue(
                         severity="error",
-                        message=f"Relación referencia tabla origen inexistente: '{from_name}'",
+                        message="Relación referencia tabla origen inexistente: "
+                        f"'{from_name}'",
                     )
                 )
                 continue
@@ -418,7 +429,8 @@ class ValidateDBML:
                 issues.append(
                     ValidationIssue(
                         severity="error",
-                        message=f"Relación referencia tabla destino inexistente: '{to_name}'",
+                        message="Relación referencia tabla destino inexistente: "
+                        f"'{to_name}'",
                     )
                 )
                 continue
@@ -433,7 +445,8 @@ class ValidateDBML:
                         severity="error",
                         message=(
                             f"La relación de '{from_name}."
-                            f"{', '.join(relationship.columns)}' apunta a la misma columna"
+                            f"{', '.join(relationship.columns)}' apunta a la misma "
+                            "columna"
                         ),
                     )
                 )

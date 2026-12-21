@@ -1,6 +1,7 @@
 """[N19–N26] Contra bases reales: lo que no se extrae o DBML no admite se ve y se avisa.
 
-Los objetos de prueba de PostgreSQL viven en un esquema propio (`prueba_n2x`) que se borra
+Los objetos de prueba de PostgreSQL viven en un esquema propio (`prueba_n2x`) que se
+borra
 al terminar, pase lo que pase: los scripts del laboratorio no cambian.
 """
 
@@ -61,7 +62,8 @@ def objetos_raros(lab_connect):
     cur.execute("CREATE SCHEMA prueba_n2x")
     cur.execute("CREATE TABLE prueba_n2x.vacia ()")
     cur.execute(
-        'CREATE TABLE prueba_n2x.t (id int PRIMARY KEY, tags text[], "raro""nombre" int, '
+        'CREATE TABLE prueba_n2x.t (id int PRIMARY KEY, tags text[], "raro""nombre" '
+        "int, "
         "s text DEFAULT 'a`b')"
     )
     cur.execute("CREATE INDEX ix_gin ON prueba_n2x.t USING gin (tags)")

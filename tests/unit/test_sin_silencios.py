@@ -103,8 +103,8 @@ def test_n22_default_con_comilla_invertida(tmp_path):
         tmp_path, [_col("a", "id"), _col("a", "s", "text", "'a`b'::text")]
     )
     assert (
-        "  s text // default en la base: 'a`b'::text (DBML no admite ` dentro de una expresión)"
-        in dbml
+        "  s text // default en la base: 'a`b'::text (DBML no admite ` dentro de una "
+        "expresión)" in dbml
     )
     _aviso(result, "public.a.s", "comilla invertida")
 
@@ -136,8 +136,8 @@ def test_n25_expresion_de_mysql_conserva_el_original():
         schema=DatabaseSchema(name="x", tables=[tabla], indexes=[indice]), metadata={}
     ).format()
     assert (
-        "(`lower(nombre)`) [type: btree, name: 'ix_f', note: 'expresión en la base: lower(`nombre`)']"
-        in dbml
+        "(`lower(nombre)`) [type: btree, name: 'ix_f', note: 'expresión en la base: "
+        "lower(`nombre`)']" in dbml
     )
 
 

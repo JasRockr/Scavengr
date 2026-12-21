@@ -1,7 +1,8 @@
 """[A2] Cada índice aparece solo en su tabla, identificada por (schema, table).
 
 Lo esperado sale del catálogo de cada base (no de una lista fija: SQL Server genera los
-nombres de sus restricciones). Las PK no se listan como índices: el DBML ya las marca con
+nombres de sus restricciones). Las PK no se listan como índices: el DBML ya las marca
+con
 `[pk]`.
 """
 
@@ -88,7 +89,8 @@ def test_mssql_las_pk_no_se_listan_como_indices(lab_env_file, lab_connect, tmp_p
 
 
 def test_mssql_dbml_valido(lab_env_file, tmp_path, dbml_check):
-    """Con los índices en su tabla, el DBML de SQL Server es válido para el parser oficial."""
+    """Con los índices en su tabla, el DBML de SQL Server es válido para el parser
+    oficial."""
     resultado = dbml_check(_extraer(lab_env_file, tmp_path, "mssql"))
     assert resultado["valid"], resultado["output"]
 
@@ -97,7 +99,8 @@ def test_mssql_dbml_valido(lab_env_file, tmp_path, dbml_check):
 
 
 def _linea_de(dbml, tabla, inicio):
-    """La línea de la tabla que empieza por `inicio` (columna o índice), sin espacios."""
+    """La línea de la tabla que empieza por `inicio` (columna o índice), sin
+    espacios."""
     bloque = re.search(
         rf"^Table {re.escape(tabla)} \{{(.*?)^\}}", dbml, re.M | re.S
     ).group(1)
@@ -118,7 +121,8 @@ def test_indice_por_expresion_pg(lab_env_file, tmp_path):
 
 @pytest.mark.parametrize("user", ["admin", "lector"])
 def test_pg_dbml_valido(lab_env_file, tmp_path, dbml_check, user):
-    """[A3] Con la expresión escrita, el DBML de PostgreSQL es válido para el parser oficial."""
+    """[A3] Con la expresión escrita, el DBML de PostgreSQL es válido para el parser
+    oficial."""
     config = EnvConfigManager(str(lab_env_file("postgres", user))).get_db_config()
     salida = tmp_path / "pg.dbml"
     assert ExtractMetadata(config).execute(str(salida)).success
@@ -159,7 +163,8 @@ def test_mssql_nvarchar_max(lab_env_file, tmp_path):
 
 @pytest.mark.parametrize("engine", ["postgres", "mariadb", "mssql"])
 def test_validate_y_dictionary_leen_el_dbml(lab_env_file, tmp_path, engine):
-    """El DBML con expresiones y tipos completos lo leen `validate` y `dictionary` sin errores."""
+    """El DBML con expresiones y tipos completos lo leen `validate` y `dictionary` sin
+    errores."""
     from scavengr.application import GenerateDictionary, ValidateDBML
 
     config = EnvConfigManager(str(lab_env_file(engine))).get_db_config()

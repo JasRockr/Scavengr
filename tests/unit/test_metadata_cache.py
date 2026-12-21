@@ -296,7 +296,7 @@ class TestMetadataCache:
         cache_key = cache._generate_cache_key(sample_db_config)
         cache_path = cache._get_cache_path(cache_key)
 
-        with open(cache_path, "r", encoding="utf-8") as f:
+        with open(cache_path, encoding="utf-8") as f:
             cache_data = json.load(f)
 
         assert "timestamp" in cache_data
@@ -350,7 +350,8 @@ class TestMetadataCache:
 
 
 class TestVersionDelFormato:
-    """[C2] Los metadatos en caché guardan la forma de las tuplas; si cambia, la caché vieja no sirve."""
+    """[C2] Los metadatos en caché guardan la forma de las tuplas; si cambia, la caché
+    vieja no sirve."""
 
     def test_cache_sin_version_no_se_usa(self, tmp_path: Path) -> None:
         import pickle

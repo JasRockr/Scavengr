@@ -117,7 +117,7 @@ class Relationship:
 
     def column_pairs(self) -> list[tuple[str, str]]:
         """Pares (columna origen, columna destino) en el orden de la restricción."""
-        return list(zip(self.columns, self.ref_columns))
+        return list(zip(self.columns, self.ref_columns, strict=True))
 
 
 @dataclass

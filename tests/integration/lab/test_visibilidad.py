@@ -1,8 +1,11 @@
-"""[C3][N11][N30] El usuario de solo lectura ve lo mismo que el administrador, o la extracción lo avisa.
+"""[C3][N11][N30] El usuario de solo lectura ve lo mismo que el administrador, o la
+extracción lo avisa.
 
-- C3: en PostgreSQL, `lector` no veía ninguna PK (`information_schema` oculta las restricciones
+- C3: en PostgreSQL, `lector` no veía ninguna PK (`information_schema` oculta las
+  restricciones
   de las tablas de otro dueño) y la extracción terminaba en éxito.
-- N11: en SQL Server, sin `VIEW DEFINITION`, `lector` no ve los `default` y nada lo decía.
+- N11: en SQL Server, sin `VIEW DEFINITION`, `lector` no ve los `default` y nada lo
+  decía.
 - N30: esos avisos van también comentados en el DBML.
 """
 
@@ -95,7 +98,8 @@ def test_admin_sin_avisos_de_visibilidad(lab_env_file, tmp_path, engine):
 
 
 def test_mssql_lector_avisa_los_default_ocultos(lab_env_file, tmp_path):
-    """[N11] Sin VIEW DEFINITION, el aviso nombra las columnas y el permiso que falta."""
+    """[N11] Sin VIEW DEFINITION, el aviso nombra las columnas y el permiso que
+    falta."""
     _, result = _extraer(lab_env_file("mssql", "lector"), tmp_path)
     avisos = " ".join(result.warnings)
     assert "VIEW DEFINITION" in avisos

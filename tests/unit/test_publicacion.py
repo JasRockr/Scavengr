@@ -1,10 +1,12 @@
-"""Publicación en PyPI con Trusted Publishing (PR 11a, decisión del autor del 14 dic 2026).
+"""Publicación en PyPI con Trusted Publishing (PR 11a, decisión del autor del 14 dic
+2026).
 
 Antes se publicaba con ``scripts/publish.ps1`` desde el equipo del autor: con un token
 de PyPI en ``~/.pypirc`` y una detección de la rama protegida (``git push --dry-run``)
 que no veía las reglas del servidor, así que con el rol de administrador habría
 empujado el release a ``main`` sin pasar el CI. Ahora publica GitHub Actions al publicar
-una Release: sin tokens (OIDC), con el tag verificado contra la versión que se construye,
+una Release: sin tokens (OIDC), con el tag verificado contra la versión que se
+construye,
 un solo build y la aprobación del autor en el entorno ``pypi``.
 """
 

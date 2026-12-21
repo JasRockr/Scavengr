@@ -1,4 +1,5 @@
-"""Una sola plantilla de configuración: ``.env.example`` y lo que escribe ``init`` (PR 10e).
+"""Una sola plantilla de configuración: ``.env.example`` y lo que escribe ``init`` (PR
+10e).
 
 Antes eran dos textos distintos (el de ``init`` no traía ``DB_DRIVER`` ni el cifrado de
 SQL Server). Ahora ``init`` escribe exactamente ``.env.example``, que documenta cada
@@ -21,7 +22,8 @@ PAQUETE = RAIZ / "scavengr"
 
 
 def _variables_de_la_configuracion():
-    """Las que lee EnvConfigManager: DB_* (con el prefijo por defecto) y las de salida."""
+    """Las que lee EnvConfigManager: DB_* (con el prefijo por defecto) y las de
+    salida."""
     codigo = (PAQUETE / "config" / "env_config.py").read_text(encoding="utf-8")
     db = {f"DB_{m}" for m in re.findall(r'f"\{prefix\}([A-Z_]+)"', codigo)}
     salida = set(re.findall(r'self\._get\("([A-Z_]+)"', codigo))

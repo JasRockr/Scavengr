@@ -7,7 +7,9 @@ inferencia de regex, máscaras y criterios de calidad.
 Examples:
     >>> from scavengr.application.dictionary import GenerateDictionary  # doctest: +SKIP
     >>> use_case = GenerateDictionary()  # doctest: +SKIP
-    >>> result = use_case.execute("schema.dbml", "dictionary.xlsx", "excel")  # doctest: +SKIP
+    >>> result = use_case.execute(  # doctest: +SKIP
+    ...     "schema.dbml", "dictionary.xlsx", "excel"
+    ... )
     >>> print(result.success)  # doctest: +SKIP
     True
 
@@ -337,7 +339,8 @@ class GenerateDictionary:
     def _generate_description(
         self, column: Column, relationship: Any | None, is_master: bool
     ) -> str:
-        """Genera una descripción inteligente para la columna usando DescriptionGeneratorService.
+        """Genera una descripción inteligente para la columna usando
+        DescriptionGeneratorService.
 
         Args:
             column (Column): Columna a describir.
@@ -376,7 +379,8 @@ class GenerateDictionary:
             )
             noun = "columna" if len(columns) == 1 else "columnas"
             warnings.append(
-                f"No se pudo calcular {label} de {len(columns)} {noun} ({shown}): {error}. "
+                f"No se pudo calcular {label} de {len(columns)} {noun} ({shown}): "
+                f"{error}. "
                 "Ese campo quedó vacío en el diccionario."
             )
         return warnings

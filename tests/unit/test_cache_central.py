@@ -1,8 +1,10 @@
-"""[M3] Caché central, con clave completa, en JSON, que se limpia sola y se puede vaciar.
+"""[M3] Caché central, con clave completa, en JSON, que se limpia sola y se puede
+vaciar.
 
 - La caché vive en la carpeta de caché del usuario (o en SCAVENGR_CACHE_DIR), no en el
   directorio actual.
-- La clave incluye puerto y usuario: dos instancias del mismo host, o un admin y un usuario
+- La clave incluye puerto y usuario: dos instancias del mismo host, o un admin y un
+  usuario
   de solo lectura, no comparten caché.
 - JSON por defecto: leer la caché no puede ejecutar código (pickle sí).
 - Al guardar se borran las entradas vencidas; `clear()` solo borra archivos de la caché.
@@ -90,7 +92,8 @@ class TestUbicacion:
 
 
 class TestClave:
-    """[M3] La clave incluye puerto y usuario; la contraseña ni entra en la clave ni se guarda."""
+    """[M3] La clave incluye puerto y usuario; la contraseña ni entra en la clave ni se
+    guarda."""
 
     @pytest.mark.parametrize("cambio", [{"port": 5432}, {"user": "lector"}])
     def test_puerto_y_usuario_distinguen(self, cache_dir, cambio):

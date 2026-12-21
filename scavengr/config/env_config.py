@@ -15,13 +15,15 @@ from typing import Any
 
 from dotenv import dotenv_values
 
-# ConfigError vive en utils.exceptions; se reexporta aquí para no romper la ruta de import vieja
+# ConfigError vive en utils.exceptions; se reexporta aquí para no romper la ruta de
+# import vieja
 from scavengr.utils.exceptions import ConfigError
 
 logger = logging.getLogger(__name__)
 
 
-# Se leían, pero ninguna salida las usó nunca: si están definidas, se avisa que no tienen
+# Se leían, pero ninguna salida las usó nunca: si están definidas, se avisa que no
+# tienen
 # efecto. get_generation_config() sigue devolviendo sus claves por compatibilidad.
 RETIRED_VARIABLES = ("SOURCE_SYSTEM_VERSION", "SOURCE_ENVIRONMENT")
 
@@ -85,7 +87,8 @@ class EnvConfigManager:
         Inicializar el gestor de configuración.
 
         Con ``env_file`` solo se leen ese archivo y las variables del proceso, y el
-        archivo gana. Sin él, la precedencia es: variables del proceso > ``.env.local`` >
+        archivo gana. Sin él, la precedencia es: variables del proceso > ``.env.local``
+        >
         ``.env`` (los dos en el directorio actual) > ``~/.scavengr.env``. Los niveles se
         combinan por variable.
 
@@ -101,7 +104,8 @@ class EnvConfigManager:
         self._values: dict[str, str] = self._load_environment(env_file)
 
     def _load_environment(self, env_file: str | None = None) -> dict[str, str]:
-        """Combina las variables del proceso y los archivos .env según la precedencia."""
+        """Combina las variables del proceso y los archivos .env según la
+        precedencia."""
         process = dict(os.environ)
 
         if env_file:
@@ -196,7 +200,8 @@ class EnvConfigManager:
         supported_db_types = ["postgresql", "mysql", "mssql"]
         if config["type"].lower() not in supported_db_types:
             raise ConfigError(
-                f"Tipo de base de datos no soportado: {config['type']}. Tipos soportados: {', '.join(supported_db_types)}"
+                f"Tipo de base de datos no soportado: {config['type']}. Tipos "
+                f"soportados: {', '.join(supported_db_types)}"
             )
 
         # Cargar variables opcionales con nombres simples
@@ -210,7 +215,8 @@ class EnvConfigManager:
                 config["port"] = int(config["port"])
             except ValueError:
                 raise ConfigError(
-                    f"Valor inválido para {prefix}PORT: '{config['port']}'. Debe ser un número."
+                    f"Valor inválido para {prefix}PORT: '{config['port']}'. Debe ser "
+                    "un número."
                 ) from None
         else:
             config["port"] = None
@@ -226,7 +232,8 @@ class EnvConfigManager:
         return config
 
     def retired_warnings(self) -> list[str]:
-        """Un aviso por cada variable retirada que esté definida (ver ``RETIRED_VARIABLES``)."""
+        """Un aviso por cada variable retirada que esté definida (ver
+        ``RETIRED_VARIABLES``)."""
         return [
             f"{variable} no tiene efecto: ninguna salida de Scavengr la usa y se "
             "retirará. Puedes quitarla de tu configuración."
@@ -270,7 +277,8 @@ class EnvConfigManager:
         return values
 
     def get_logging_config(self) -> dict[str, Any]:
-        """Obsoleto: valores fijos que nada aplica. Se quitará tras dos versiones menores."""
+        """Obsoleto: valores fijos que nada aplica. Se quitará tras dos versiones
+        menores."""
         return self._fixed_values(
             "get_logging_config", {"level": "INFO", "debug_mode": False}
         )
@@ -283,7 +291,8 @@ class EnvConfigManager:
         )
 
     def get_advanced_config(self) -> dict[str, Any]:
-        """Obsoleto: devuelve un diccionario vacío. Se quitará tras dos versiones menores."""
+        """Obsoleto: devuelve un diccionario vacío. Se quitará tras dos versiones
+        menores."""
         return self._fixed_values("get_advanced_config", {})
 
     def get_all_config(self) -> dict[str, Any]:
@@ -291,7 +300,8 @@ class EnvConfigManager:
         ``get_db_config()`` y ``get_generation_config()``. Se quitará tras dos
         versiones menores."""
         warnings.warn(
-            "get_all_config() está obsoleto: incluye valores fijos que nada los aplica; "
+            "get_all_config() está obsoleto: incluye valores fijos que nada los "
+            "aplica; "
             "usa get_db_config() y get_generation_config().",
             DeprecationWarning,
             stacklevel=2,
@@ -326,7 +336,8 @@ class EnvConfigManager:
             # Validar configuración de BD
             if db_config["password"] in non_secured_pass:
                 warnings.append(
-                    "La contraseña parece de prueba o está vacía; en producción usa una segura."
+                    "La contraseña parece de prueba o está vacía; en producción usa "
+                    "una segura."
                 )
 
         except ConfigError as e:

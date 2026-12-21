@@ -46,7 +46,8 @@ REPO = Path(__file__).resolve().parents[1]
 ANCHO = 64  # columnas de la terminal capturada: legible en la columna de la página
 ANCHO_README = 80  # las del README y la documentación tienen más espacio
 
-# El contenedor del instalador: imagen y pipx fijos, para que la captura sea reproducible
+# El contenedor del instalador: imagen y pipx fijos, para que la captura sea
+# reproducible
 IMAGEN_INSTALADOR = (
     "python@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e"
 )
@@ -87,14 +88,16 @@ CLASE_NIVEL = {"CRÍTICO": "crit", "ALTO": "alto", "MEDIO": "medio", "BAJO": "ba
 
 
 def _plantilla_svg() -> str:
-    """La plantilla SVG de rich sin fuentes de terceros: solo las monoespaciadas del sistema."""
+    """La plantilla SVG de rich sin fuentes de terceros: solo las monoespaciadas del
+    sistema."""
     from rich._export_format import CONSOLE_SVG_FORMAT
 
     sin_fuentes = re.sub(
         r"@font-face \{\{.*?\}\}\s*", "", CONSOLE_SVG_FORMAT, flags=re.S
     )
     # Sin la ventana de rich (puntos y título): la página ya dibuja la suya. Sí con el
-    # fondo del terminal, para que se lea igual en el README (GitHub y PyPI en tema claro)
+    # fondo del terminal, para que se lea igual en el README (GitHub y PyPI en tema
+    # claro)
     sin_fuentes = sin_fuentes.replace(
         "{chrome}",
         '<rect fill="#12161B" x="0" y="0" width="{width}" height="{height}" rx="8"/>',
@@ -147,7 +150,8 @@ class _Terminal(io.TextIOWrapper):
 def _entorno(
     carpeta: Path, ancho: int = ANCHO, bienvenida: bool = False
 ) -> Iterator[None]:
-    """Entorno limpio: sin variables DB_* ni .env ajenos, y la carpeta de trabajo propia.
+    """Entorno limpio: sin variables DB_* ni .env ajenos, y la carpeta de trabajo
+    propia.
 
     Sin ``bienvenida``, la del primer uso no sale; con ella, sale (carpeta de
     configuración vacía).
@@ -184,7 +188,8 @@ def _ejecutar(
     """Ejecuta la CLI como en una terminal interactiva y devuelve su salida con color.
 
     stdout y stderr van al mismo stream, así queda el orden real. El indicador de
-    progreso se apaga: en una terminal se borra al terminar y no forma parte del resultado.
+    progreso se apaga: en una terminal se borra al terminar y no forma parte del
+    resultado.
     """
     from rich.color import ColorSystem
     from rich.console import Console as RichConsole
@@ -220,7 +225,8 @@ def _ejecutar(
         sys.stdout, sys.stderr = salida, errores
     if codigo != 0:
         raise SystemExit(
-            f"scavengr {' '.join(argv)} terminó con código {codigo}:\n{crudo.getvalue().decode()}"
+            f"scavengr {' '.join(argv)} terminó con código "
+            f"{codigo}:\n{crudo.getvalue().decode()}"
         )
     return crudo.getvalue().decode("utf-8")
 
@@ -274,7 +280,8 @@ def _filas_diccionario(entradas: list[dict]) -> str:
         lineas.append(
             f"<tr><td>{html.escape(tabla)}</td><td>{html.escape(columna)}</td>"
             f'<td class="tenue">{html.escape(entrada["TIPO_DE_DATO"])}</td>'
-            f'<td><span class="nivel {CLASE_NIVEL[nivel]}">{html.escape(nivel)}</span></td></tr>'
+            '<td><span class="nivel '
+            f'{CLASE_NIVEL[nivel]}">{html.escape(nivel)}</span></td></tr>'
         )
     return "\n".join(lineas)
 
@@ -295,7 +302,8 @@ def _instalador() -> str:
     import subprocess  # nosec B404 - solo docker, con argumentos fijos
 
     guion = (
-        f"pip install -q --root-user-action=ignore pipx=={PIPX_INSTALADOR} >/dev/null 2>&1 && "
+        f"pip install -q --root-user-action=ignore pipx=={PIPX_INSTALADOR} >/dev/null "
+        "2>&1 && "
         "useradd -m ana && cp /instalador/install.sh /home/ana/ && "
         # script da una terminal (pty): el instalador usa sus colores
         f"su ana -c 'cd ~ && stty cols {ANCHO_README} 2>/dev/null; "
@@ -324,7 +332,8 @@ def _instalador() -> str:
             break
     if r.returncode != 0:
         raise SystemExit(
-            f"El instalador terminó con código {r.returncode}:\n{salida}{r.stderr.decode()}"
+            "El instalador terminó con código "
+            f"{r.returncode}:\n{salida}{r.stderr.decode()}"
         )
     return salida
 

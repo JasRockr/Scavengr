@@ -1,4 +1,5 @@
-"""[C3][N11][N14][N30] PK por (schema, table) y avisos explícitos cuando la visibilidad es incompleta, también en el DBML."""
+"""[C3][N11][N14][N30] PK por (schema, table) y avisos explícitos cuando la visibilidad
+es incompleta, también en el DBML."""
 
 from unittest import mock
 
@@ -105,7 +106,10 @@ class TestAvisos:
         assert any("ninguna tabla" in w for w in result.warnings), result.warnings
 
     def test_avisos_del_escaner_llegan_al_resultado(self, tmp_path):
-        aviso = "No se ven los valores por defecto de 1 columna (dbo.t.c): falta el permiso VIEW DEFINITION."
+        aviso = (
+            "No se ven los valores por defecto de 1 columna (dbo.t.c): "
+            "falta el permiso VIEW DEFINITION."
+        )
         result, _ = _ejecutar(
             _scanner(pks=[("public", "clientes", "id", 1)], avisos=[aviso]), tmp_path
         )
@@ -132,7 +136,10 @@ class TestAvisosEnElDbml:
         return (tmp_path / "e.dbml").read_text(encoding="utf-8-sig")
 
     def test_avisos_del_escaner_van_comentados(self, tmp_path):
-        aviso = "No se ven los valores por defecto de 1 columna (dbo.t.c): falta el permiso VIEW DEFINITION."
+        aviso = (
+            "No se ven los valores por defecto de 1 columna (dbo.t.c): "
+            "falta el permiso VIEW DEFINITION."
+        )
         _ejecutar(
             _scanner(pks=[("public", "clientes", "id", 1)], avisos=[aviso]), tmp_path
         )
@@ -198,7 +205,8 @@ class TestAvisoMssql:
         assert MSSQLScanner(self._connector()).get_visibility_warnings() == []
 
     def test_usuario_que_puede_escribir(self):
-        """[N15] SQL Server no tiene sesión de solo lectura: aviso de seguridad, aparte."""
+        """[N15] SQL Server no tiene sesión de solo lectura: aviso de seguridad,
+        aparte."""
         scanner = MSSQLScanner(self._connector(permisos=(1, 1, 1, 0, 0)))
 
         avisos = scanner.get_security_warnings()

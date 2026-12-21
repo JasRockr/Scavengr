@@ -84,9 +84,11 @@ def _enable_windows_vt(stream: Any) -> bool:
 
 
 def supports_color(stream: Any | None = None) -> bool:
-    """Decide si conviene escribir colores ANSI en ``stream`` (``sys.stdout`` por defecto).
+    """Decide si conviene escribir colores ANSI en ``stream`` (``sys.stdout`` por
+    defecto).
 
-    En orden: ``NO_COLOR`` (cualquier valor no vacío) los apaga; ``SCAVENGR_FORCE_COLOR``
+    En orden: ``NO_COLOR`` (cualquier valor no vacío) los apaga;
+    ``SCAVENGR_FORCE_COLOR``
     los fuerza o los apaga (``1``/``0``); ``FORCE_COLOR`` no vacío los fuerza. Si no hay
     ninguna, solo hay color en una terminal interactiva; en Windows, además, si la
     consola acepta secuencias ANSI.
@@ -120,7 +122,8 @@ def setup_logging(
     force_color: bool | None = None,
     fmt: str | None = None,
 ) -> logging.Logger:
-    """Configura un logger con salida a consola (``sys.stderr``) y, opcionalmente, a archivo.
+    """Configura un logger con salida a consola (``sys.stderr``) y, opcionalmente, a
+    archivo.
 
     Solo toca el logger ``name`` (por defecto ``scavengr``, el padre de todos los del
     paquete): no cambia el logger raíz ni reemplaza ``sys.stdout``. Llamarla otra vez
@@ -131,7 +134,8 @@ def setup_logging(
         name: Nombre del logger a configurar.
         log_file: Ruta opcional para escribir logs a archivo.
         file_level: Nivel para el handler de archivo (por defecto INFO).
-        force_color: True fuerza colores, False los apaga y None decide `supports_color`.
+        force_color: True fuerza colores, False los apaga y None decide
+            `supports_color`.
         fmt: Formato del log. Si no se da usa DEFAULT_LOG_FORMAT.
 
     Returns:
@@ -166,8 +170,7 @@ def setup_logging(
         handlers.append(file_handler)
 
     for handler in handlers:
-        setattr(
-            handler, "_scavengr_setup", True
-        )  # marca para reemplazarlo en otra llamada
+        # Marca para reemplazarlo en otra llamada; Handler no declara el atributo
+        setattr(handler, "_scavengr_setup", True)  # noqa: B010
         logger.addHandler(handler)
     return logger

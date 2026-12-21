@@ -2,7 +2,8 @@
 
 PostgreSQL, SQL Server y MariaDB permiten `FOREIGN KEY (id) REFERENCES t(id)`, una
 restricción que no restringe nada. El parser oficial de DBML rechaza el archivo ("Two
-endpoints are the same"). `extract` no la escribe y lo dice en `warnings`; las jerárquicas
+endpoints are the same"). `extract` no la escribe y lo dice en `warnings`; las
+jerárquicas
 (`jefe_id -> id`) se mantienen.
 """
 
@@ -72,7 +73,8 @@ def test_extract_omite_la_fk_y_lo_avisa(tmp_path):
 
 
 def test_distingue_mayusculas(tmp_path):
-    """En PostgreSQL `"Id"` e `id` son columnas distintas: esa FK no es hacia sí misma."""
+    """En PostgreSQL `"Id"` e `id` son columnas distintas: esa FK no es hacia sí
+    misma."""
     result, _ = _extraer(
         tmp_path, [("fk_id", "public", "emp", "Id", "public", "emp", "id", 1)]
     )

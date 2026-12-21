@@ -25,7 +25,8 @@ def _escribir(path, **values):
 
 @pytest.fixture
 def entorno(tmp_path, monkeypatch):
-    """cwd y home en carpetas vacías y distintas, sin `DB_*` del proceso; restaura os.environ."""
+    """cwd y home en carpetas vacías y distintas, sin `DB_*` del proceso; restaura
+    os.environ."""
     saved = dict(os.environ)
     for key in [k for k in os.environ if k.startswith("DB_")]:
         monkeypatch.delenv(key)
@@ -69,7 +70,8 @@ class TestEnvFileExclusivo:
             EnvConfigManager(str(elegido)).get_db_config()
 
     def test_env_file_completa_con_variables_del_proceso(self, entorno, monkeypatch):
-        """Lo que el archivo no define puede venir del proceso (p. ej. la contraseña en CI)."""
+        """Lo que el archivo no define puede venir del proceso (p. ej. la contraseña en
+        CI)."""
         monkeypatch.setenv("DB_PASSWORD", "del-proceso")
         sin_password = {k: v for k, v in COMPLETA.items() if k != "DB_PASSWORD"}
         elegido = _escribir(
@@ -158,7 +160,8 @@ class TestSinEfectosEnElProceso:
 
 class TestPuertoInvalido:
     def test_db_port_no_numerico_es_error(self, entorno):
-        """Antes se cambiaba en silencio por el puerto por defecto, que puede ser otra base."""
+        """Antes se cambiaba en silencio por el puerto por defecto, que puede ser otra
+        base."""
         elegido = _escribir(
             entorno["tmp"] / "lab.env", DB_HOST="h", DB_PORT="54x3", **COMPLETA
         )

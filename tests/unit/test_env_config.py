@@ -17,7 +17,8 @@ BASE = {
 
 @pytest.fixture
 def entorno(tmp_path, monkeypatch):
-    """Directorio y home vacíos, sin variables DB_* heredadas; restaura os.environ al final."""
+    """Directorio y home vacíos, sin variables DB_* heredadas; restaura os.environ al
+    final."""
     saved = dict(os.environ)
     for key in [k for k in os.environ if k.startswith("DB_")]:
         monkeypatch.delenv(key)
@@ -82,7 +83,8 @@ class TestConfigErrorTipado:
         assert issubclass(ConfigError, ScavengrError)
 
     def test_misma_clase_en_utils_y_en_config(self):
-        """La ruta vieja (config.env_config) y la nueva (utils.exceptions) dan la misma clase."""
+        """La ruta vieja (config.env_config) y la nueva (utils.exceptions) dan la misma
+        clase."""
         from scavengr.utils import exceptions
 
         assert exceptions.ConfigError is ConfigError

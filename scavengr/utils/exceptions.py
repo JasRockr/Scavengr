@@ -47,7 +47,8 @@ class FileNotFoundError(ScavengrError, builtins.FileNotFoundError):
         >>> raise FileNotFoundError("/path/to/file.dbml", "DBML")
         Traceback (most recent call last):
             ...
-        scavengr.utils.exceptions.FileNotFoundError: DBML no encontrado: /path/to/file.dbml
+        scavengr.utils.exceptions.FileNotFoundError: DBML no encontrado:
+            /path/to/file.dbml
     """
 
     def __init__(self, filepath: str, file_type: str = "archivo"):
@@ -69,7 +70,8 @@ class InvalidFormatError(ScavengrError, ValueError):
         >>> raise InvalidFormatError(".txt", ["csv", "xlsx", "json"])
         Traceback (most recent call last):
             ...
-        scavengr.utils.exceptions.InvalidFormatError: Formato no soportado: .txt. Formatos válidos: csv, xlsx, json
+        scavengr.utils.exceptions.InvalidFormatError: Formato no soportado: .txt.
+            Formatos válidos: csv, xlsx, json
     """
 
     def __init__(self, format_provided: str, valid_formats: list[str]) -> None:
@@ -92,7 +94,8 @@ class ProcessingError(ScavengrError):
         >>> raise ProcessingError("parseo DBML", "sintaxis invalida en linea 42")
         Traceback (most recent call last):
             ...
-        scavengr.utils.exceptions.ProcessingError: Error procesando parseo DBML: sintaxis invalida en linea 42
+        scavengr.utils.exceptions.ProcessingError: Error procesando parseo DBML:
+            sintaxis invalida en linea 42
     """
 
     def __init__(self, operation: str, details: str):
@@ -110,35 +113,42 @@ class ValidationError(ScavengrError):
         >>> raise ValidationError("Sin permisos de escritura en /path/to/dir")
         Traceback (most recent call last):
             ...
-        scavengr.utils.exceptions.ValidationError: Sin permisos de escritura en /path/to/dir
+        scavengr.utils.exceptions.ValidationError: Sin permisos de escritura en
+            /path/to/dir
     """
 
     pass
 
 
 class ConfigError(ScavengrError):
-    """Excepción para configuración ausente o inválida (variables `DB_*`, archivo `.env`).
+    """Excepción para configuración ausente o inválida (variables `DB_*`, archivo
+    `.env`).
 
     Examples:
         >>> raise ConfigError("Variable requerida no configurada: DB_HOST")
         Traceback (most recent call last):
             ...
-        scavengr.utils.exceptions.ConfigError: Variable requerida no configurada: DB_HOST
+        scavengr.utils.exceptions.ConfigError: Variable requerida no configurada:
+            DB_HOST
     """
 
     pass
 
 
 class ConnectionFailed(ScavengrError):
-    """Excepción para conexiones a la base de datos que no se pudieron abrir o no existen.
+    """Excepción para conexiones a la base de datos que no se pudieron abrir o no
+    existen.
 
     El error original del driver queda en ``__cause__``.
 
     Examples:
-        >>> raise ConnectionFailed("No se pudo conectar a PostgreSQL: connection refused")
+        >>> raise ConnectionFailed(
+        ...     "No se pudo conectar a PostgreSQL: connection refused"
+        ... )
         Traceback (most recent call last):
             ...
-        scavengr.utils.exceptions.ConnectionFailed: No se pudo conectar a PostgreSQL: connection refused
+        scavengr.utils.exceptions.ConnectionFailed: No se pudo conectar a PostgreSQL:
+            connection refused
     """
 
     pass
@@ -151,12 +161,14 @@ class UnsupportedSource(ScavengrError, ValueError):
         >>> raise UnsupportedSource("Tipo de base de datos no soportado: ORACLE")
         Traceback (most recent call last):
             ...
-        scavengr.utils.exceptions.UnsupportedSource: Tipo de base de datos no soportado: ORACLE
+        scavengr.utils.exceptions.UnsupportedSource: Tipo de base de datos no soportado:
+            ORACLE
     """
 
 
 class InvalidDBML(ScavengrError, ValueError):
-    """Archivo DBML vacío o que no se puede leer. El error original queda en ``__cause__``."""
+    """Archivo DBML vacío o que no se puede leer. El error original queda en
+    ``__cause__``."""
 
 
 class InvalidSchema(ScavengrError, ValueError):

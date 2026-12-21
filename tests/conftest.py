@@ -386,7 +386,8 @@ def mock_metadata_response_postgresql() -> list[tuple]:
     Simula el resultado de queries directas a information_schema.
     """
     return [
-        # (table_name, column_name, data_type, is_nullable, column_default, character_maximum_length)
+        # (table_name, column_name, data_type, is_nullable, column_default,
+        # character_maximum_length)
         ("users", "id", "integer", "NO", None, None),
         ("users", "email", "character varying", "NO", None, 255),
         (
@@ -425,7 +426,8 @@ def mock_metadata_response_mssql() -> list[tuple]:
     Simula el resultado de queries directas a sys.columns.
     """
     return [
-        # (schema_name, table_name, column_name, data_type, is_nullable, column_default, max_length)
+        # (schema_name, table_name, column_name, data_type, is_nullable, column_default,
+        # max_length)
         ("dbo", "employees", "EmployeeID", "int", 0, None, 4),
         ("dbo", "employees", "FirstName", "nvarchar", 0, None, 100),
         ("dbo", "employees", "LastName", "nvarchar", 0, None, 100),

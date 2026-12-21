@@ -108,7 +108,8 @@ class MetadataScanner(ABC):
 
         Returns:
             List[Tuple[Any, ...]]: Lista de tuplas con información de columnas
-                        (schema, table, column_name, data_type, max_length, precision, is_nullable, default_value)
+                        (schema, table, column_name, data_type, max_length, precision,
+                        is_nullable, default_value)
         """
         pass
 

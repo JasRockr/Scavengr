@@ -1,6 +1,7 @@
 """[A4] Las etiquetas del corpus de `validate` coinciden con el parser oficial.
 
-Si alguien agrega un archivo a `tests/fixtures/dbml/` en la carpeta equivocada, esta prueba
+Si alguien agrega un archivo a `tests/fixtures/dbml/` en la carpeta equivocada, esta
+prueba
 lo avisa, y `validate` coincide con `@dbml/core` en el 100 % del corpus.
 """
 

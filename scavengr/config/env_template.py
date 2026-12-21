@@ -1,4 +1,5 @@
-"""La plantilla de configuración: lo que escribe ``scavengr init`` y el ``.env.example``.
+"""La plantilla de configuración: lo que escribe ``scavengr init`` y el
+``.env.example``.
 
 Una sola fuente para los dos; una prueba exige que ``.env.example`` sea idéntico.
 """
@@ -6,8 +7,9 @@ Una sola fuente para los dos; una prueba exige que ``.env.example`` sea idéntic
 ENV_TEMPLATE = """\
 # Scavengr: configuración de la conexión
 #
-# Plantilla sin credenciales. Créala con "scavengr init" (o copia .env.example como .env)
-# y no versiones el .env: lleva la contraseña. En Linux y macOS: chmod 600 .env
+# Plantilla sin credenciales. Créala con "scavengr init" (o copia .env.example
+# como .env) y no versiones el .env: lleva la contraseña. En Linux y macOS:
+# chmod 600 .env
 #
 # Sin --env-file, cada variable sale del primer lugar que la defina: las variables del
 # proceso, .env.local, .env y ~/.scavengr.env. Con --env-file se lee solo ese archivo.
@@ -20,7 +22,8 @@ ENV_TEMPLATE = """\
 # Motor: postgresql, mysql (también para MariaDB) o mssql (SQL Server)
 DB_TYPE=postgresql
 
-# Servidor. En SQL Server, sin DB_PORT, admite una instancia con nombre: servidor\\SQLEXPRESS
+# Servidor. En SQL Server, sin DB_PORT, admite una instancia con nombre:
+# servidor\\SQLEXPRESS
 DB_HOST=localhost
 
 # Base de datos
@@ -73,10 +76,12 @@ DB_PASSWORD=cambia-esta-contraseña
 # o antes del comando.
 #
 # SCAVENGR_CACHE_DIR    Carpeta de la caché de extract --cache
-# SCAVENGR_CONFIG_DIR   Carpeta de configuración del usuario (hoy, la marca de la bienvenida)
+# SCAVENGR_CONFIG_DIR   Carpeta de configuración del usuario (hoy, la marca de la
+#                       bienvenida)
 # SCAVENGR_NO_WELCOME   1 omite la bienvenida del primer uso
 # NO_COLOR              Cualquier valor apaga los colores
-# FORCE_COLOR           Cualquier valor fuerza los colores aunque la salida no sea una terminal
+# FORCE_COLOR           Cualquier valor fuerza los colores aunque la salida no sea
+#                       una terminal
 # SCAVENGR_FORCE_COLOR  1 fuerza los colores y 0 los apaga, solo en Scavengr
 
 # ---------------------------------------------------------------------------

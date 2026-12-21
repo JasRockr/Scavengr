@@ -1,4 +1,5 @@
-"""El instalador de la página: ``install/install.sh`` e ``install/install.ps1`` (PR 10e).
+"""El instalador de la página: ``install/install.sh`` e ``install/install.ps1`` (PR
+10e).
 
 Muestran un plan antes de cambiar nada, no instalan una versión anterior a la que
 corrige la auditoría y ofrecen las mismas opciones en los dos sistemas. Estas pruebas
@@ -54,7 +55,8 @@ def test_install_ps1_es_solo_ascii():
 
 
 def test_install_ps1_nunca_cierra_la_sesion_de_quien_lo_ejecuta():
-    # Con irm | iex, un exit cerraría la ventana de PowerShell: solo como archivo (-File)
+    # Con irm | iex, un exit cerraría la ventana de PowerShell: solo como archivo
+    # (-File)
     lineas = [linea.strip() for linea in PS1.read_text(encoding="utf-8").splitlines()]
     # El exit de PowerShell (no el sys.exit del código Python que ejecuta)
     salidas = [
@@ -259,7 +261,8 @@ def test_motor_desconocido(cual):
 
 # ------------------------------------------------------------ desinstalar
 
-ENTRADA = "0123456789abcdef0123456789abcdef.json"  # como nombra Scavengr cada entrada de caché
+# como nombra Scavengr cada entrada de caché
+ENTRADA = "0123456789abcdef0123456789abcdef.json"
 
 
 def _equipo(tmp_path):
