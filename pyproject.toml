@@ -36,6 +36,7 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
   "Operating System :: OS Independent"
 ]
 
@@ -106,9 +107,9 @@ line-length = 88
 extend-exclude = ["tests/lab/node_modules"]
 
 [tool.ruff.lint]
-# Errores reales (sintaxis, nombres indefinidos, imports sin usar) y el orden de los
-# imports. Bloquea en CI. El resto de reglas se reporta sin bloquear hasta la Fase 1.
-select = ["E9", "F63", "F7", "F82", "F401", "I"]
+# pycodestyle (E, W; E501 con el line-length de arriba), pyflakes (F), bugbear (B),
+# pyupgrade (UP) y el orden de los imports (I). Bloquea en CI desde la Fase 1.
+select = ["E", "F", "W", "B", "UP", "I"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["scavengr"]
