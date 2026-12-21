@@ -9,12 +9,12 @@ Author: Json Rivera
 """
 
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from scavengr.infrastructure.database.connector import DatabaseConnector
 
 
-def group_index_rows(rows: List[Tuple[Any, ...]]) -> List[Tuple[Any, ...]]:
+def group_index_rows(rows: list[tuple[Any, ...]]) -> list[tuple[Any, ...]]:
     """
     Agrupa en un índice por tupla las filas que el motor devuelve por columna.
 
@@ -28,7 +28,7 @@ def group_index_rows(rows: List[Tuple[Any, ...]]) -> List[Tuple[Any, ...]]:
         is_expression), con ``columns`` en el orden del índice y el tipo en minúsculas.
         Los índices salen en el orden en que aparecen por primera vez.
     """
-    grouped: Dict[Tuple[Any, Any, Any], Dict[str, Any]] = {}
+    grouped: dict[tuple[Any, Any, Any], dict[str, Any]] = {}
     for (
         schema,
         table,
@@ -52,7 +52,7 @@ def group_index_rows(rows: List[Tuple[Any, ...]]) -> List[Tuple[Any, ...]]:
             (position, expression if is_expression else column, is_expression)
         )
 
-    result: List[Tuple[Any, ...]] = []
+    result: list[tuple[Any, ...]] = []
     for (schema, table, name), entry in grouped.items():
         items = sorted(entry["items"], key=lambda item: item[0])
         result.append(
@@ -84,8 +84,8 @@ class MetadataScanner(ABC):
         self.cursor = None
 
     def _execute_query(
-        self, query: str, params: Optional[List[Any]] = None
-    ) -> List[Tuple[Any, ...]]:
+        self, query: str, params: list[Any] | None = None
+    ) -> list[tuple[Any, ...]]:
         """
         Ejecuta una consulta en la base de datos y devuelve los resultados.
 
@@ -102,7 +102,7 @@ class MetadataScanner(ABC):
         return []
 
     @abstractmethod
-    def get_columns(self) -> List[Tuple[Any, ...]]:
+    def get_columns(self) -> list[tuple[Any, ...]]:
         """
         Obtener información de columnas de las tablas.
 
@@ -113,7 +113,7 @@ class MetadataScanner(ABC):
         pass
 
     @abstractmethod
-    def get_primary_keys(self) -> List[Tuple[Any, ...]]:
+    def get_primary_keys(self) -> list[tuple[Any, ...]]:
         """
         Obtener información de claves primarias.
 
@@ -124,7 +124,7 @@ class MetadataScanner(ABC):
         pass
 
     @abstractmethod
-    def get_foreign_keys(self) -> List[Tuple[Any, ...]]:
+    def get_foreign_keys(self) -> list[tuple[Any, ...]]:
         """
         Obtener información de claves foráneas.
 
@@ -135,7 +135,7 @@ class MetadataScanner(ABC):
         pass
 
     @abstractmethod
-    def get_indexes(self) -> List[Tuple[Any, ...]]:
+    def get_indexes(self) -> list[tuple[Any, ...]]:
         """
         Obtener información de índices.
 
@@ -155,7 +155,7 @@ class MetadataScanner(ABC):
             self.cursor.close()
             self.cursor = None
 
-    def get_visibility_warnings(self) -> List[str]:
+    def get_visibility_warnings(self) -> list[str]:
         """
         Avisos sobre información que el usuario no puede ver en la base.
 
@@ -167,7 +167,7 @@ class MetadataScanner(ABC):
         """
         return []
 
-    def get_unextracted_objects(self) -> List[Tuple[str, str]]:
+    def get_unextracted_objects(self) -> list[tuple[str, str]]:
         """
         Objetos que la base tiene y esta versión no extrae (vistas, comentarios,
         procedimientos, triggers…), para avisarlos en vez de callarlos (N26).
@@ -178,7 +178,7 @@ class MetadataScanner(ABC):
         """
         return []
 
-    def get_security_warnings(self) -> List[str]:
+    def get_security_warnings(self) -> list[str]:
         """
         Avisos de seguridad sobre la conexión, como un usuario con permisos de escritura
         en un motor que no permite abrir la sesión en solo lectura.
@@ -188,7 +188,7 @@ class MetadataScanner(ABC):
         """
         return []
 
-    def get_schema_info(self) -> Dict[str, Any]:
+    def get_schema_info(self) -> dict[str, Any]:
         """
         Obtener información completa del esquema de la base de datos.
 
@@ -204,7 +204,7 @@ class MetadataScanner(ABC):
         foreign_keys = self.get_foreign_keys()
         indexes = self.get_indexes()
 
-        tables: Dict[Tuple[str, str], Dict[str, Any]] = {}
+        tables: dict[tuple[str, str], dict[str, Any]] = {}
 
         # Columnas: (schema, table, column, data_type, max_length, precision,
         # is_nullable, default)
@@ -250,7 +250,7 @@ class MetadataScanner(ABC):
 
         # FK, una por restricción: (constraint, schema, table, column, ref_schema,
         # ref_table, ref_column, position)
-        grouped: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
+        grouped: dict[tuple[str, str, str], dict[str, Any]] = {}
         for fk in sorted(foreign_keys, key=lambda fk: (fk[1], fk[2], fk[0], fk[7])):
             name, schema, table, column_name, ref_schema, ref_table, ref_column = fk[:7]
             if (schema, table) not in tables:

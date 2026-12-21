@@ -9,7 +9,7 @@ Author: Json Rivera
 
 import re
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from scavengr.utils.exceptions import InvalidSchema
 
@@ -235,7 +235,7 @@ class DBMLFormatter:
     """
 
     def __init__(
-        self, schema: Optional[Any] = None, metadata: Optional[Dict[str, Any]] = None
+        self, schema: Any | None = None, metadata: dict[str, Any] | None = None
     ) -> None:
         """
         Inicializar el formateador con schema y/o metadata.
@@ -248,7 +248,7 @@ class DBMLFormatter:
         self.metadata = metadata or {}
         # Lo que la base tiene y no se pudo escribir tal cual en el DBML: va comentado
         # o en una nota, y aquí el aviso para el resultado de quien llama (N19–N25)
-        self.gaps: List[str] = []
+        self.gaps: list[str] = []
         self._table_names = (
             {_full_name(table) for table in schema.tables} if schema else set()
         )
@@ -355,7 +355,7 @@ class DBMLFormatter:
             and rel.to_table in self._table_names
         )
 
-    def _commented_relationships(self) -> List[str]:
+    def _commented_relationships(self) -> list[str]:
         """FK que DBML no puede escribir: hacia sus propias columnas (la base las acepta,
         DBML no) o desde/hacia una tabla que no está en este DBML (N19)."""
         to_itself, missing = [], []
@@ -387,7 +387,7 @@ class DBMLFormatter:
                     "fuera del alcance): va comentada al final del DBML."
                 )
 
-        lines: List[str] = []
+        lines: list[str] = []
         if to_itself:
             lines.append(
                 "// FK de una columna hacia sí misma: la base las acepta, DBML no "
@@ -410,10 +410,10 @@ class DBMLFormatter:
             lines.append("")
         return lines
 
-    def _commented_orphans(self) -> List[str]:
+    def _commented_orphans(self) -> list[str]:
         """PK e índices de tablas (o columnas) que no están en este DBML (N20)."""
-        lines: List[str] = []
-        orphan_pks: Dict[str, List[str]] = (
+        lines: list[str] = []
+        orphan_pks: dict[str, list[str]] = (
             self.metadata.get("orphan_primary_keys") or {}
         )
         for table_name, columns in orphan_pks.items():
@@ -436,7 +436,7 @@ class DBMLFormatter:
             lines.append("")
         return lines
 
-    def _format_table(self, table: Any) -> List[str]:
+    def _format_table(self, table: Any) -> list[str]:
         """
         Formatear una tabla desde entidad de dominio.
 
@@ -554,7 +554,7 @@ class DBMLFormatter:
         lines.append("}")
         return lines
 
-    def _get_table_foreign_keys(self, table: Any) -> Dict[str, tuple[Any, Any]]:
+    def _get_table_foreign_keys(self, table: Any) -> dict[str, tuple[Any, Any]]:
         """
         Obtener foreign keys que salen de esta tabla.
 
@@ -581,7 +581,7 @@ class DBMLFormatter:
 
         return fks
 
-    def _get_table_indexes(self, table: Any) -> List[Any]:
+    def _get_table_indexes(self, table: Any) -> list[Any]:
         """
         Obtener índices de esta tabla desde el schema.
 
@@ -603,7 +603,7 @@ class DBMLFormatter:
 
         return table_indexes
 
-    def _format_relationship(self, rel: Any, name: Optional[str] = None) -> str:
+    def _format_relationship(self, rel: Any, name: str | None = None) -> str:
         """
         Formatear relación desde entidad de dominio.
 

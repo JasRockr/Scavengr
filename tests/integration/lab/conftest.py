@@ -8,8 +8,9 @@ Si no está disponible, las pruebas se saltan en local y fallan en CI
 import os
 import shutil
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, Dict
+from typing import Any
 
 import pytest
 
@@ -177,13 +178,13 @@ def lab_env_file(
 
 
 @pytest.fixture
-def dbml_check(tmp_path: Path) -> Callable[[str], Dict[str, Any]]:
+def dbml_check(tmp_path: Path) -> Callable[[str], dict[str, Any]]:
     """Valida DBML con @dbml/core (tests/lab/dbmlcheck.js). Requiere `npm ci --prefix tests/lab`."""
     node = shutil.which("node")
     if not node or not (LAB_DIR / "node_modules" / "@dbml" / "core").is_dir():
         _lab_unavailable("falta node o @dbml/core (npm ci --prefix tests/lab)")
 
-    def check(dbml: str) -> Dict[str, Any]:
+    def check(dbml: str) -> dict[str, Any]:
         path = tmp_path / "check.dbml"
         path.write_text(dbml, encoding="utf-8")
         out = subprocess.run(

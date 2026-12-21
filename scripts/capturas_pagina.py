@@ -38,8 +38,8 @@ import os
 import re
 import sys
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Iterator, List, Tuple
 from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
@@ -179,7 +179,7 @@ def _entorno(
 
 
 def _ejecutar(
-    argv: List[str], carpeta: Path, ancho: int = ANCHO, bienvenida: bool = False
+    argv: list[str], carpeta: Path, ancho: int = ANCHO, bienvenida: bool = False
 ) -> str:
     """Ejecuta la CLI como en una terminal interactiva y devuelve su salida con color.
 
@@ -225,7 +225,7 @@ def _ejecutar(
     return crudo.getvalue().decode("utf-8")
 
 
-def _svg(comando: str, salida: str, titulo: str, ancho: int = ANCHO) -> Tuple[str, str]:
+def _svg(comando: str, salida: str, titulo: str, ancho: int = ANCHO) -> tuple[str, str]:
     """La captura en SVG y su transcripción en texto plano (para el atributo alt)."""
     from rich.console import Console
     from rich.text import Text
@@ -265,7 +265,7 @@ def _img(
     )
 
 
-def _filas_diccionario(entradas: List[dict]) -> str:
+def _filas_diccionario(entradas: list[dict]) -> str:
     por_columna = {(e["TABLA"], e["NOMBRE_DATO"]): e for e in entradas}
     lineas = []
     for tabla, columna in FILAS:
@@ -351,7 +351,7 @@ def _reemplazar(texto: str, nombre: str, contenido: str) -> str:
     return patron.sub(lambda m: f"{m.group(1)}\n{contenido}\n{m.group(3)}", texto)
 
 
-def main(argv: List[str] = None) -> int:
+def main(argv: list[str] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--raiz", type=Path, default=REPO, help="Copia del repositorio donde escribir"

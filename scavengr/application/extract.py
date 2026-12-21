@@ -16,9 +16,10 @@ Author: Json Rivera
 
 import logging
 import os
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any
 
 from scavengr.core.entities import Column, DatabaseSchema, Index, Relationship, Table
 from scavengr.infrastructure.cache import MetadataCache
@@ -45,9 +46,9 @@ _UNEXTRACTED_PLURALS = {
 }
 
 
-def _summarize_unextracted(objects: List[Any]) -> str:
+def _summarize_unextracted(objects: list[Any]) -> str:
     """``1 vista, 2 comentarios``: cuántos objetos hay de cada tipo."""
-    counts: Dict[str, int] = {}
+    counts: dict[str, int] = {}
     for kind, _name in objects:
         counts[kind] = counts.get(kind, 0) + 1
     order = list(_UNEXTRACTED_PLURALS) + sorted(set(counts) - set(_UNEXTRACTED_PLURALS))
@@ -89,11 +90,11 @@ class ExtractionResult:
     relationships_count: int = 0
     indexes_count: int = 0
     file_size: int = 0
-    error_message: Optional[str] = None
+    error_message: str | None = None
     from_cache: bool = False
-    warnings: List[str] = field(default_factory=list)
-    security_warnings: List[str] = field(default_factory=list)
-    read_only_session: Optional[bool] = None
+    warnings: list[str] = field(default_factory=list)
+    security_warnings: list[str] = field(default_factory=list)
+    read_only_session: bool | None = None
 
 
 class ExtractMetadata:
@@ -125,11 +126,11 @@ class ExtractMetadata:
 
     def __init__(
         self,
-        db_config: Dict[str, Any],
-        generation_config: Optional[Dict[str, Any]] = None,
+        db_config: dict[str, Any],
+        generation_config: dict[str, Any] | None = None,
         use_cache: bool = False,
         force_refresh: bool = False,
-        progress: Optional[Callable[[str], None]] = None,
+        progress: Callable[[str], None] | None = None,
     ) -> None:
         """Inicializa el caso de uso de extracción.
 
@@ -143,16 +144,16 @@ class ExtractMetadata:
         """
         self.db_config = db_config
         self.generation_config = generation_config or {}
-        self.connector: Optional[DatabaseConnector] = None
-        self.scanner: Optional[MetadataScanner] = None
+        self.connector: DatabaseConnector | None = None
+        self.scanner: MetadataScanner | None = None
         self.use_cache = use_cache
         self.force_refresh = force_refresh
         self._progress = progress
-        self.cache: Optional[MetadataCache] = None
+        self.cache: MetadataCache | None = None
         # Avisos de seguridad de la última conexión (ver _extract_raw_metadata)
-        self._security_warnings: List[str] = []
+        self._security_warnings: list[str] = []
         # Lo que el DBML no pudo representar tal cual (lo informa el formatter, N19–N25)
-        self._dbml_gaps: List[str] = []
+        self._dbml_gaps: list[str] = []
 
         # Inicializar cache si está habilitado
         if self.use_cache:
@@ -182,7 +183,7 @@ class ExtractMetadata:
             )
 
             # Paso 0: Intentar cargar desde cache
-            raw_metadata: Optional[Dict[str, Any]] = None
+            raw_metadata: dict[str, Any] | None = None
             if self.use_cache and self.cache:
                 self._step("Buscando en la caché…")
                 logger.debug("Paso 0: Verificando cache...")
@@ -293,7 +294,7 @@ class ExtractMetadata:
 
         logger.info("Conexión establecida exitosamente")
 
-    def _extract_raw_metadata(self) -> Dict[str, Any]:
+    def _extract_raw_metadata(self) -> dict[str, Any]:
         """Extrae metadatos raw de la base de datos.
 
         Returns:
@@ -305,7 +306,7 @@ class ExtractMetadata:
             raise ProcessingError("la extracción", "el escáner no se inicializó")
 
         # Extraer cada tipo de metadata
-        tables_data: List[Any] = (
+        tables_data: list[Any] = (
             self.scanner.get_tables() if hasattr(self.scanner, "get_tables") else []
         )
         self._step("Leyendo columnas…")
@@ -313,18 +314,18 @@ class ExtractMetadata:
         self._step("Leyendo llaves foráneas…")
         foreign_keys_data = self.scanner.get_foreign_keys()
         self._step("Leyendo llaves primarias…")
-        primary_keys_data: List[Any] = (
+        primary_keys_data: list[Any] = (
             self.scanner.get_primary_keys()
             if hasattr(self.scanner, "get_primary_keys")
             else []
         )
         self._step("Leyendo índices…")
-        indexes_data: List[Any] = (
+        indexes_data: list[Any] = (
             self.scanner.get_indexes() if hasattr(self.scanner, "get_indexes") else []
         )
         # Lo que la base tiene y esta versión no extrae: se avisa, nunca se calla (N26)
         self._step("Buscando lo que esta versión no extrae…")
-        unextracted_data: List[Any] = [
+        unextracted_data: list[Any] = [
             tuple(row) for row in self.scanner.get_unextracted_objects()
         ]
 
@@ -338,7 +339,7 @@ class ExtractMetadata:
 
         # Lo que el usuario no puede ver; se guarda con los metadatos para que también
         # se avise cuando salen de la caché
-        visibility_warnings: List[str] = list(self.scanner.get_visibility_warnings())
+        visibility_warnings: list[str] = list(self.scanner.get_visibility_warnings())
 
         # Avisos de seguridad de esta conexión: no se guardan en la caché, porque al
         # leer de la caché no hay conexión
@@ -360,8 +361,8 @@ class ExtractMetadata:
         }
 
     def _visibility_warnings(
-        self, raw_metadata: Dict[str, Any], schema: DatabaseSchema
-    ) -> List[str]:
+        self, raw_metadata: dict[str, Any], schema: DatabaseSchema
+    ) -> list[str]:
         """Avisos de visibilidad incompleta: nunca un éxito silencioso con datos a medias.
 
         Args:
@@ -382,8 +383,8 @@ class ExtractMetadata:
         return warnings
 
     def _scan_warnings(
-        self, raw_metadata: Dict[str, Any], schema: DatabaseSchema
-    ) -> List[str]:
+        self, raw_metadata: dict[str, Any], schema: DatabaseSchema
+    ) -> list[str]:
         """Lo que el usuario no pudo ver: sin tablas, sin PK o lo que avisa el escáner.
 
         Va en el resultado y, comentado, al inicio del DBML (N30).
@@ -395,7 +396,7 @@ class ExtractMetadata:
         Returns:
             List[str]: Avisos de visibilidad.
         """
-        warnings: List[str] = []
+        warnings: list[str] = []
         if not schema.tables:
             warnings.append(
                 "No se encontró ninguna tabla: la base está vacía o el usuario no "
@@ -414,7 +415,7 @@ class ExtractMetadata:
         return warnings
 
     def _normalize_to_domain_entities(
-        self, raw_metadata: Dict[str, Any]
+        self, raw_metadata: dict[str, Any]
     ) -> DatabaseSchema:
         """Normaliza metadatos raw a entidades de dominio.
 
@@ -427,7 +428,7 @@ class ExtractMetadata:
         logger.info("Normalizando metadatos a entidades de dominio...")
 
         # Agrupar columnas por tabla
-        tables_dict: Dict[str, Dict[str, Any]] = {}
+        tables_dict: dict[str, dict[str, Any]] = {}
         for col_data in raw_metadata["columns"]:
             schema_name = col_data[0]
             table_name = col_data[1]
@@ -457,7 +458,7 @@ class ExtractMetadata:
         # (schema, table), nunca solo por su nombre
         # Una PK cuya tabla o columna no es visible no se puede marcar: va al DBML como
         # comentario (N20)
-        orphan_primary_keys: Dict[str, List[str]] = {}
+        orphan_primary_keys: dict[str, list[str]] = {}
         for pk_data in sorted(
             raw_metadata["primary_keys"], key=lambda pk: (pk[0], pk[1], pk[3])
         ):
@@ -487,7 +488,7 @@ class ExtractMetadata:
         # Crear entidades Relationship: una por restricción, con sus columnas en orden.
         # Cada fila es (constraint, schema, table, column, ref_schema, ref_table,
         # ref_column, position); las tablas se identifican por (schema, table).
-        grouped: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
+        grouped: dict[tuple[str, str, str], dict[str, Any]] = {}
         for fk_data in raw_metadata["foreign_keys"]:
             constraint, schema_name, table_name, column_name = fk_data[:4]
             ref_schema, ref_table, ref_column, position = fk_data[4:8]

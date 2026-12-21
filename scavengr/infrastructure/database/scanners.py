@@ -28,7 +28,7 @@ Los tres devuelven los índices con la misma forma:
 Author: Json Rivera
 """
 
-from typing import Any, List, Tuple
+from typing import Any
 
 from scavengr.infrastructure.database.base_scanner import (
     MetadataScanner,
@@ -46,7 +46,7 @@ from scavengr.utils.exceptions import UnsupportedSource
 class MSSQLScanner(MetadataScanner):
     """Escáner de metadatos específico para SQL Server."""
 
-    def get_columns(self) -> List[Tuple[Any, ...]]:
+    def get_columns(self) -> list[tuple[Any, ...]]:
         """
         Obtener información de columnas en SQL Server.
 
@@ -102,7 +102,7 @@ class MSSQLScanner(MetadataScanner):
         """
         return self._execute_query(query)
 
-    def get_visibility_warnings(self) -> List[str]:
+    def get_visibility_warnings(self) -> list[str]:
         """
         Avisa de lo que el usuario no puede ver en SQL Server.
 
@@ -115,7 +115,7 @@ class MSSQLScanner(MetadataScanner):
         """
         return self._hidden_defaults_warnings()
 
-    def get_security_warnings(self) -> List[str]:
+    def get_security_warnings(self) -> list[str]:
         """
         SQL Server no tiene sesión de solo lectura: se avisa si el usuario puede
         escribir en la base (N15).
@@ -142,7 +142,7 @@ class MSSQLScanner(MetadataScanner):
             "(db_datareader)."
         ]
 
-    def _hidden_defaults_warnings(self) -> List[str]:
+    def _hidden_defaults_warnings(self) -> list[str]:
         """Aviso de las columnas cuyo ``default`` no se ve sin ``VIEW DEFINITION``."""
         query = """
         SELECT s.name, t.name, c.name
@@ -166,7 +166,7 @@ class MSSQLScanner(MetadataScanner):
             "falta el permiso VIEW DEFINITION. El DBML sale sin esos default."
         ]
 
-    def get_primary_keys(self) -> List[Tuple[Any, ...]]:
+    def get_primary_keys(self) -> list[tuple[Any, ...]]:
         """
         Obtener información de claves primarias en SQL Server.
 
@@ -199,7 +199,7 @@ class MSSQLScanner(MetadataScanner):
         """
         return self._execute_query(query)
 
-    def get_foreign_keys(self) -> List[Tuple[Any, ...]]:
+    def get_foreign_keys(self) -> list[tuple[Any, ...]]:
         """
         Obtener información de claves foráneas en SQL Server.
 
@@ -241,7 +241,7 @@ class MSSQLScanner(MetadataScanner):
         """
         return self._execute_query(query)
 
-    def get_indexes(self) -> List[Tuple[Any, ...]]:
+    def get_indexes(self) -> list[tuple[Any, ...]]:
         """
         Obtener información de índices en SQL Server.
 
@@ -284,7 +284,7 @@ class MSSQLScanner(MetadataScanner):
         # SQL Server no tiene índices por expresión: cada elemento es una columna
         return group_index_rows([(*row, None) for row in self._execute_query(query)])
 
-    def get_unextracted_objects(self) -> List[Tuple[Any, ...]]:
+    def get_unextracted_objects(self) -> list[tuple[Any, ...]]:
         """
         Vistas, descripciones (``MS_Description``), procedimientos, funciones y
         triggers: SQL Server los tiene y esta versión no los extrae (N26).
@@ -322,7 +322,7 @@ class MSSQLScanner(MetadataScanner):
         """
         return [tuple(row) for row in self._execute_query(query)]
 
-    def get_stored_procedures(self) -> List[Tuple[Any, ...]]:
+    def get_stored_procedures(self) -> list[tuple[Any, ...]]:
         """
         Obtener información de procedimientos almacenados en SQL Server.
 
@@ -345,7 +345,7 @@ class MSSQLScanner(MetadataScanner):
         """
         return self._execute_query(query)
 
-    def get_triggers(self) -> List[Tuple[Any, ...]]:
+    def get_triggers(self) -> list[tuple[Any, ...]]:
         """
         Obtener información de triggers en SQL Server.
 
@@ -369,7 +369,7 @@ class MSSQLScanner(MetadataScanner):
         """
         return self._execute_query(query)
 
-    def get_functions(self) -> List[Tuple[Any, ...]]:
+    def get_functions(self) -> list[tuple[Any, ...]]:
         """
         Obtener información de funciones definidas por el usuario en SQL Server.
 
@@ -397,7 +397,7 @@ class MSSQLScanner(MetadataScanner):
         """
         return self._execute_query(query)
 
-    def get_table_statistics(self) -> List[Tuple[Any, ...]]:
+    def get_table_statistics(self) -> list[tuple[Any, ...]]:
         """
         Obtener estadísticas de tablas en SQL Server.
 
@@ -434,7 +434,7 @@ class MSSQLScanner(MetadataScanner):
 class MySQLScanner(MetadataScanner):
     """Escáner de metadatos específico para MySQL."""
 
-    def get_columns(self) -> List[Tuple[Any, ...]]:
+    def get_columns(self) -> list[tuple[Any, ...]]:
         """
         Obtener información de columnas en MySQL.
 
@@ -464,7 +464,7 @@ class MySQLScanner(MetadataScanner):
         """
         return self._execute_query(query)
 
-    def get_primary_keys(self) -> List[Tuple[Any, ...]]:
+    def get_primary_keys(self) -> list[tuple[Any, ...]]:
         """
         Obtener información de claves primarias en MySQL.
 
@@ -489,7 +489,7 @@ class MySQLScanner(MetadataScanner):
         """
         return self._execute_query(query)
 
-    def get_foreign_keys(self) -> List[Tuple[Any, ...]]:
+    def get_foreign_keys(self) -> list[tuple[Any, ...]]:
         """
         Obtener información de claves foráneas en MySQL.
 
@@ -518,7 +518,7 @@ class MySQLScanner(MetadataScanner):
         """
         return self._execute_query(query)
 
-    def get_indexes(self) -> List[Tuple[Any, ...]]:
+    def get_indexes(self) -> list[tuple[Any, ...]]:
         """
         Obtener información de índices en MySQL y MariaDB.
 
@@ -575,7 +575,7 @@ class MySQLScanner(MetadataScanner):
             ]
         )
 
-    def get_unextracted_objects(self) -> List[Tuple[Any, ...]]:
+    def get_unextracted_objects(self) -> list[tuple[Any, ...]]:
         """
         Vistas, comentarios de tablas y columnas, rutinas y triggers: MySQL y MariaDB
         los tienen y esta versión no los extrae (N26).
@@ -612,7 +612,7 @@ class MySQLScanner(MetadataScanner):
 class PostgreSQLScanner(MetadataScanner):
     """Escáner de metadatos específico para PostgreSQL."""
 
-    def get_columns(self) -> List[Tuple[Any, ...]]:
+    def get_columns(self) -> list[tuple[Any, ...]]:
         """
         Obtener información de columnas en PostgreSQL.
 
@@ -658,7 +658,7 @@ class PostgreSQLScanner(MetadataScanner):
         """  # nosec B608
         return self._execute_query(query)
 
-    def get_primary_keys(self) -> List[Tuple[Any, ...]]:
+    def get_primary_keys(self) -> list[tuple[Any, ...]]:
         """
         Obtener información de claves primarias en PostgreSQL.
 
@@ -688,7 +688,7 @@ class PostgreSQLScanner(MetadataScanner):
         """
         return self._execute_query(query)
 
-    def get_foreign_keys(self) -> List[Tuple[Any, ...]]:
+    def get_foreign_keys(self) -> list[tuple[Any, ...]]:
         """
         Obtener información de claves foráneas en PostgreSQL.
 
@@ -725,7 +725,7 @@ class PostgreSQLScanner(MetadataScanner):
         """
         return self._execute_query(query)
 
-    def get_indexes(self) -> List[Tuple[Any, ...]]:
+    def get_indexes(self) -> list[tuple[Any, ...]]:
         """
         Obtener información de índices en PostgreSQL.
 
@@ -790,7 +790,7 @@ class PostgreSQLScanner(MetadataScanner):
             )
         ]
 
-    def get_unextracted_objects(self) -> List[Tuple[Any, ...]]:
+    def get_unextracted_objects(self) -> list[tuple[Any, ...]]:
         """
         Vistas (también materializadas), tablas particionadas padre, tablas foráneas,
         tablas sin columnas, comentarios, funciones, procedimientos y triggers:

@@ -12,7 +12,7 @@ import pickle
 import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 import pytest
 
@@ -29,7 +29,7 @@ class TestMetadataCache:
             yield Path(tmpdir)
 
     @pytest.fixture
-    def sample_db_config(self) -> Dict[str, Any]:
+    def sample_db_config(self) -> dict[str, Any]:
         """Configuración de BD de ejemplo."""
         return {
             "type": "postgresql",
@@ -39,7 +39,7 @@ class TestMetadataCache:
         }
 
     @pytest.fixture
-    def sample_metadata(self) -> Dict[str, Any]:
+    def sample_metadata(self) -> dict[str, Any]:
         """Metadatos de ejemplo."""
         return {
             "tables": [{"name": "users"}, {"name": "products"}],
@@ -80,7 +80,7 @@ class TestMetadataCache:
             MetadataCache(cache_dir=str(temp_cache_dir), serialization="xml")
 
     def test_generate_cache_key_consistency(
-        self, temp_cache_dir: Path, sample_db_config: Dict[str, Any]
+        self, temp_cache_dir: Path, sample_db_config: dict[str, Any]
     ) -> None:
         """Test que la clave de cache es consistente para misma configuración."""
         cache = MetadataCache(cache_dir=str(temp_cache_dir))
@@ -106,8 +106,8 @@ class TestMetadataCache:
     def test_save_and_load_pickle(
         self,
         temp_cache_dir: Path,
-        sample_db_config: Dict[str, Any],
-        sample_metadata: Dict[str, Any],
+        sample_db_config: dict[str, Any],
+        sample_metadata: dict[str, Any],
     ) -> None:
         """Test guardar y cargar con formato pickle."""
         with pytest.warns(DeprecationWarning, match="pickle"):
@@ -126,8 +126,8 @@ class TestMetadataCache:
     def test_save_and_load_json(
         self,
         temp_cache_dir: Path,
-        sample_db_config: Dict[str, Any],
-        sample_metadata: Dict[str, Any],
+        sample_db_config: dict[str, Any],
+        sample_metadata: dict[str, Any],
     ) -> None:
         """Test guardar y cargar con formato JSON."""
         cache = MetadataCache(cache_dir=str(temp_cache_dir), serialization="json")
@@ -142,7 +142,7 @@ class TestMetadataCache:
         assert loaded["tables"] == sample_metadata["tables"]
 
     def test_load_nonexistent_cache(
-        self, temp_cache_dir: Path, sample_db_config: Dict[str, Any]
+        self, temp_cache_dir: Path, sample_db_config: dict[str, Any]
     ) -> None:
         """Test cargar cache que no existe."""
         cache = MetadataCache(cache_dir=str(temp_cache_dir))
@@ -153,8 +153,8 @@ class TestMetadataCache:
     def test_load_with_force_refresh(
         self,
         temp_cache_dir: Path,
-        sample_db_config: Dict[str, Any],
-        sample_metadata: Dict[str, Any],
+        sample_db_config: dict[str, Any],
+        sample_metadata: dict[str, Any],
     ) -> None:
         """Test que force_refresh invalida cache existente."""
         cache = MetadataCache(cache_dir=str(temp_cache_dir))
@@ -169,8 +169,8 @@ class TestMetadataCache:
     def test_cache_expiration(
         self,
         temp_cache_dir: Path,
-        sample_db_config: Dict[str, Any],
-        sample_metadata: Dict[str, Any],
+        sample_db_config: dict[str, Any],
+        sample_metadata: dict[str, Any],
     ) -> None:
         """Test que cache expirado retorna None."""
         # Cache con TTL muy corto
@@ -186,8 +186,8 @@ class TestMetadataCache:
     def test_clear_specific_cache(
         self,
         temp_cache_dir: Path,
-        sample_db_config: Dict[str, Any],
-        sample_metadata: Dict[str, Any],
+        sample_db_config: dict[str, Any],
+        sample_metadata: dict[str, Any],
     ) -> None:
         """Test eliminar cache específico."""
         cache = MetadataCache(cache_dir=str(temp_cache_dir))
@@ -206,7 +206,7 @@ class TestMetadataCache:
         assert cache.load(sample_db_config) is None
 
     def test_clear_all_caches(
-        self, temp_cache_dir: Path, sample_metadata: Dict[str, Any]
+        self, temp_cache_dir: Path, sample_metadata: dict[str, Any]
     ) -> None:
         """Test eliminar todos los caches."""
         cache = MetadataCache(cache_dir=str(temp_cache_dir))
@@ -229,8 +229,8 @@ class TestMetadataCache:
     def test_get_cache_info_valid(
         self,
         temp_cache_dir: Path,
-        sample_db_config: Dict[str, Any],
-        sample_metadata: Dict[str, Any],
+        sample_db_config: dict[str, Any],
+        sample_metadata: dict[str, Any],
     ) -> None:
         """Test obtener información de cache válido."""
         cache = MetadataCache(cache_dir=str(temp_cache_dir))
@@ -249,7 +249,7 @@ class TestMetadataCache:
         assert info["size_bytes"] > 0
 
     def test_get_cache_info_nonexistent(
-        self, temp_cache_dir: Path, sample_db_config: Dict[str, Any]
+        self, temp_cache_dir: Path, sample_db_config: dict[str, Any]
     ) -> None:
         """Test obtener información de cache inexistente."""
         cache = MetadataCache(cache_dir=str(temp_cache_dir))
@@ -260,8 +260,8 @@ class TestMetadataCache:
     def test_cache_file_format_pickle(
         self,
         temp_cache_dir: Path,
-        sample_db_config: Dict[str, Any],
-        sample_metadata: Dict[str, Any],
+        sample_db_config: dict[str, Any],
+        sample_metadata: dict[str, Any],
     ) -> None:
         """Test que archivo pickle tiene estructura correcta."""
         with pytest.warns(DeprecationWarning, match="pickle"):
@@ -284,8 +284,8 @@ class TestMetadataCache:
     def test_cache_file_format_json(
         self,
         temp_cache_dir: Path,
-        sample_db_config: Dict[str, Any],
-        sample_metadata: Dict[str, Any],
+        sample_db_config: dict[str, Any],
+        sample_metadata: dict[str, Any],
     ) -> None:
         """Test que archivo JSON tiene estructura correcta."""
         cache = MetadataCache(cache_dir=str(temp_cache_dir), serialization="json")
@@ -307,8 +307,8 @@ class TestMetadataCache:
     def test_cache_timestamp_format(
         self,
         temp_cache_dir: Path,
-        sample_db_config: Dict[str, Any],
-        sample_metadata: Dict[str, Any],
+        sample_db_config: dict[str, Any],
+        sample_metadata: dict[str, Any],
     ) -> None:
         """Test que timestamp tiene formato ISO correcto."""
         cache = MetadataCache(cache_dir=str(temp_cache_dir))
@@ -325,8 +325,8 @@ class TestMetadataCache:
     def test_cache_db_config_storage(
         self,
         temp_cache_dir: Path,
-        sample_db_config: Dict[str, Any],
-        sample_metadata: Dict[str, Any],
+        sample_db_config: dict[str, Any],
+        sample_metadata: dict[str, Any],
     ) -> None:
         """Test que db_config se guarda correctamente (sin credenciales)."""
         cache = MetadataCache(cache_dir=str(temp_cache_dir))

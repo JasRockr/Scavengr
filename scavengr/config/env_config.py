@@ -11,7 +11,7 @@ Author: Json Rivera
 import logging
 import os
 import warnings
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from dotenv import dotenv_values
 
@@ -30,8 +30,8 @@ _NO = ("no", "false", "0", "off")
 
 
 def _odbc_flag(
-    env_var: str, value: Optional[str], extra: Tuple[str, ...] = ()
-) -> Optional[str]:
+    env_var: str, value: str | None, extra: tuple[str, ...] = ()
+) -> str | None:
     """Normaliza una opción sí/no de ODBC; `None` si no se configuró.
 
     Raises:
@@ -52,7 +52,7 @@ def _odbc_flag(
     )
 
 
-def _read_env_file(path: str) -> Dict[str, str]:
+def _read_env_file(path: str) -> dict[str, str]:
     """Lee un archivo .env sin tocar ``os.environ``; las claves sin valor se ignoran.
 
     Acepta UTF-8 (con o sin BOM) y UTF-16 con BOM, que es lo que escribe
@@ -80,7 +80,7 @@ class EnvConfigManager:
     dice cuáles se cargaron.
     """
 
-    def __init__(self, env_file: Optional[str] = None):
+    def __init__(self, env_file: str | None = None):
         """
         Inicializar el gestor de configuración.
 
@@ -97,10 +97,10 @@ class EnvConfigManager:
         Raises:
             ConfigError: Si ``env_file`` no existe.
         """
-        self.loaded_files: List[str] = []
-        self._values: Dict[str, str] = self._load_environment(env_file)
+        self.loaded_files: list[str] = []
+        self._values: dict[str, str] = self._load_environment(env_file)
 
-    def _load_environment(self, env_file: Optional[str] = None) -> Dict[str, str]:
+    def _load_environment(self, env_file: str | None = None) -> dict[str, str]:
         """Combina las variables del proceso y los archivos .env según la precedencia."""
         process = dict(os.environ)
 
@@ -119,7 +119,7 @@ class EnvConfigManager:
             os.path.join(home_dir, ".scavengr.env"),  # Global del usuario
         ]
 
-        values: Dict[str, str] = {}
+        values: dict[str, str] = {}
         # Del nivel más bajo al más alto, para que cada uno pise al anterior
         for path in reversed(candidates):
             if os.path.isfile(path):
@@ -157,7 +157,7 @@ class EnvConfigManager:
             )
         return value
 
-    def get_db_config(self, env_prefix: str = "DB") -> Dict[str, Any]:
+    def get_db_config(self, env_prefix: str = "DB") -> dict[str, Any]:
         """
         Obtener configuración de base de datos desde variables de entorno.
 
@@ -170,7 +170,7 @@ class EnvConfigManager:
         prefix: str = f"{env_prefix}_" if not env_prefix.endswith("_") else env_prefix
 
         # Variables requeridas
-        required_vars: Dict[str, str] = {
+        required_vars: dict[str, str] = {
             "type": f"{prefix}TYPE",
             "host": f"{prefix}HOST",
             "name": f"{prefix}NAME",
@@ -179,14 +179,14 @@ class EnvConfigManager:
         }
 
         # Variables opcionales con valores por defecto
-        optional_vars: Dict[str, Tuple[str, Optional[Any]]] = {
+        optional_vars: dict[str, tuple[str, Any | None]] = {
             "port": (f"{prefix}PORT", None),
             "driver": (f"{prefix}DRIVER", None),
             "encrypt": (f"{prefix}ENCRYPT", None),
             "trust_server_certificate": (f"{prefix}TRUST_SERVER_CERTIFICATE", None),
         }
 
-        config: Dict[str, Any] = {}
+        config: dict[str, Any] = {}
 
         # Validar y cargar variables requeridas
         for key, env_var in required_vars.items():
@@ -225,7 +225,7 @@ class EnvConfigManager:
 
         return config
 
-    def retired_warnings(self) -> List[str]:
+    def retired_warnings(self) -> list[str]:
         """Un aviso por cada variable retirada que esté definida (ver ``RETIRED_VARIABLES``)."""
         return [
             f"{variable} no tiene efecto: ninguna salida de Scavengr la usa y se "
@@ -234,7 +234,7 @@ class EnvConfigManager:
             if variable in self._values
         ]
 
-    def get_generation_config(self) -> Dict[str, Any]:
+    def get_generation_config(self) -> dict[str, Any]:
         """Obtener configuración para generación de diccionarios.
 
         ``source_system.version`` y ``source_system.environment`` siguen por
@@ -258,7 +258,7 @@ class EnvConfigManager:
             "file_prefix": self._get("OUTPUT_FILE_PREFIX", "diccionario_datos"),
         }
 
-    def _fixed_values(self, method: str, values: Dict[str, Any]) -> Dict[str, Any]:
+    def _fixed_values(self, method: str, values: dict[str, Any]) -> dict[str, Any]:
         """Valores fijos de un getter obsoleto, con su DeprecationWarning."""
         warnings.warn(
             f"{method}() está obsoleto: devuelve valores fijos que nada los aplica "
@@ -269,24 +269,24 @@ class EnvConfigManager:
         )
         return values
 
-    def get_logging_config(self) -> Dict[str, Any]:
+    def get_logging_config(self) -> dict[str, Any]:
         """Obsoleto: valores fijos que nada aplica. Se quitará tras dos versiones menores."""
         return self._fixed_values(
             "get_logging_config", {"level": "INFO", "debug_mode": False}
         )
 
-    def get_security_config(self) -> Dict[str, Any]:
+    def get_security_config(self) -> dict[str, Any]:
         """Obsoleto: ``connection_timeout`` y ``max_retries`` son valores fijos que
         ninguna conexión aplica. Se quitará tras dos versiones menores."""
         return self._fixed_values(
             "get_security_config", {"connection_timeout": 30, "max_retries": 3}
         )
 
-    def get_advanced_config(self) -> Dict[str, Any]:
+    def get_advanced_config(self) -> dict[str, Any]:
         """Obsoleto: devuelve un diccionario vacío. Se quitará tras dos versiones menores."""
         return self._fixed_values("get_advanced_config", {})
 
-    def get_all_config(self) -> Dict[str, Any]:
+    def get_all_config(self) -> dict[str, Any]:
         """Obsoleto: junta la configuración con los getters de valores fijos. Usa
         ``get_db_config()`` y ``get_generation_config()``. Se quitará tras dos
         versiones menores."""
@@ -306,21 +306,21 @@ class EnvConfigManager:
                 "advanced": self.get_advanced_config(),
             }
 
-    def validate_config(self) -> Dict[str, Any]:
+    def validate_config(self) -> dict[str, Any]:
         """
         Validar configuración esencial.
 
         Returns:
             Dict con resultado de validación
         """
-        issues: List[str] = []
-        warnings: List[str] = []
+        issues: list[str] = []
+        warnings: list[str] = []
 
         try:
-            db_config: Dict[str, Any] = self.get_db_config()
+            db_config: dict[str, Any] = self.get_db_config()
 
             # Contraseñas inseguras comunes
-            non_secured_pass: List[str] = ["", "password", "123456", "admin", "root"]
+            non_secured_pass: list[str] = ["", "password", "123456", "admin", "root"]
 
             #  == 'test_password' or db_config['password'] == ""
             # Validar configuración de BD
@@ -336,7 +336,7 @@ class EnvConfigManager:
 
 
 # Funciones de utilidad para compatibilidad
-def load_env_config(env_file: Optional[str] = None) -> EnvConfigManager:
+def load_env_config(env_file: str | None = None) -> EnvConfigManager:
     """
     Función de utilidad para crear gestor de configuración.
 
@@ -349,7 +349,7 @@ def load_env_config(env_file: Optional[str] = None) -> EnvConfigManager:
     return EnvConfigManager(env_file)
 
 
-def get_database_config(env_prefix: str = "DB") -> Dict[str, Any]:
+def get_database_config(env_prefix: str = "DB") -> dict[str, Any]:
     """
     Función rápida para obtener configuración de BD.
 

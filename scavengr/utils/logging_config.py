@@ -13,7 +13,7 @@ from __future__ import annotations
 import logging
 import os
 import sys
-from typing import Any, Optional
+from typing import Any
 
 __all__ = ["setup_logging", "ColorFormatter", "supports_color", "DEFAULT_LOG_FORMAT"]
 
@@ -42,8 +42,8 @@ class ColorFormatter(logging.Formatter):
 
     def __init__(
         self,
-        fmt: Optional[str] = None,
-        datefmt: Optional[str] = None,
+        fmt: str | None = None,
+        datefmt: str | None = None,
         use_color: bool = True,
     ):
         super().__init__(fmt=fmt, datefmt=datefmt)
@@ -83,7 +83,7 @@ def _enable_windows_vt(stream: Any) -> bool:
         return False
 
 
-def supports_color(stream: Optional[Any] = None) -> bool:
+def supports_color(stream: Any | None = None) -> bool:
     """Decide si conviene escribir colores ANSI en ``stream`` (``sys.stdout`` por defecto).
 
     En orden: ``NO_COLOR`` (cualquier valor no vacío) los apaga; ``SCAVENGR_FORCE_COLOR``
@@ -115,10 +115,10 @@ def supports_color(stream: Optional[Any] = None) -> bool:
 def setup_logging(
     verbose: bool = False,
     name: str = "scavengr",
-    log_file: Optional[str] = None,
+    log_file: str | None = None,
     file_level: int = logging.INFO,
-    force_color: Optional[bool] = None,
-    fmt: Optional[str] = None,
+    force_color: bool | None = None,
+    fmt: str | None = None,
 ) -> logging.Logger:
     """Configura un logger con salida a consola (``sys.stderr``) y, opcionalmente, a archivo.
 

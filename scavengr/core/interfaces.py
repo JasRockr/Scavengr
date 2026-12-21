@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any, List, Tuple, Union
+from typing import Any, Union
 
 from scavengr.core.entities import DatabaseSchema
 
@@ -39,7 +39,7 @@ class IMetadataScanner(ABC):
         pass
 
     @abstractmethod
-    def get_columns(self) -> List[Tuple[Any, ...]]:
+    def get_columns(self) -> list[tuple[Any, ...]]:
         """Obtiene información de columnas de las tablas.
 
         Returns:
@@ -49,7 +49,7 @@ class IMetadataScanner(ABC):
         pass
 
     @abstractmethod
-    def get_primary_keys(self) -> List[Tuple[Any, ...]]:
+    def get_primary_keys(self) -> list[tuple[Any, ...]]:
         """Obtiene información de claves primarias.
 
         Returns:
@@ -59,7 +59,7 @@ class IMetadataScanner(ABC):
         pass
 
     @abstractmethod
-    def get_foreign_keys(self) -> List[Tuple[Any, ...]]:
+    def get_foreign_keys(self) -> list[tuple[Any, ...]]:
         """Obtiene información de claves foráneas.
 
         Returns:

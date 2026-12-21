@@ -10,7 +10,7 @@ Author: Json Rivera
 import logging
 import re
 import warnings
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 # Importar conectores de bases de datos. Si falta un driver, el módulo queda en None y la
 # tupla de errores vacía, para que los nombres existan siempre (connect() lo valida antes).
@@ -58,7 +58,7 @@ logger = logging.getLogger(__name__)
 
 
 def _config_value(
-    config: Dict[str, Any], key: str, legacy_key: str, default: Any
+    config: dict[str, Any], key: str, legacy_key: str, default: Any
 ) -> Any:
     """Lee una opción de la configuración normalizada (la que arma EnvConfigManager).
 
@@ -131,7 +131,7 @@ class DatabaseConnector:
     Proporciona una interfaz común para diferentes tipos de bases de datos.
     """
 
-    def __init__(self, config: Dict[str, Any]) -> None:
+    def __init__(self, config: dict[str, Any]) -> None:
         """
         Inicializa el conector base con la configuración.
 
@@ -139,12 +139,12 @@ class DatabaseConnector:
             config: Diccionario con la configuración de conexión
         """
         self.config = config
-        self.connection: Optional[Any] = None
-        self.cursor: Optional[Any] = None
+        self.connection: Any | None = None
+        self.cursor: Any | None = None
         # True si la sesión quedó en modo de solo lectura (lo impone el motor)
         self.read_only: bool = False
         # Avisos de seguridad de la sesión (por ejemplo, si no se pudo abrir en solo lectura)
-        self.session_warnings: List[str] = []
+        self.session_warnings: list[str] = []
 
     def _read_only_failed(self, error: Exception) -> None:
         """Registra que la sesión no quedó en solo lectura, para avisarlo."""
@@ -153,7 +153,7 @@ class DatabaseConnector:
             f"No se pudo abrir la sesión en modo de solo lectura ({error}). Scavengr solo ejecuta consultas de lectura sobre el catálogo y no modifica datos; aun así, usa un usuario sin permisos de escritura."
         )
 
-    def connect(self) -> Optional[Any]:
+    def connect(self) -> Any | None:
         """
         Método abstracto para establecer la conexión.
         Debe ser implementado por las clases hijas.
@@ -189,7 +189,7 @@ class DatabaseConnector:
         """
         return self.connection is not None
 
-    def execute_query(self, query: str, params: Optional[List[Any]] = None) -> Any:
+    def execute_query(self, query: str, params: list[Any] | None = None) -> Any:
         """
         Ejecuta una consulta de lectura y devuelve sus filas.
 
@@ -238,7 +238,7 @@ class DatabaseConnector:
 class MSSQLConnector(DatabaseConnector):
     """Conector específico para SQL Server."""
 
-    def connect(self) -> Optional[Any]:
+    def connect(self) -> Any | None:
         """
         Establece una conexión a SQL Server.
 
@@ -297,7 +297,7 @@ class MSSQLConnector(DatabaseConnector):
 class MySQLConnector(DatabaseConnector):
     """Conector específico para MySQL."""
 
-    def connect(self) -> Optional[Any]:
+    def connect(self) -> Any | None:
         """
         Establece una conexión a MySQL.
 
@@ -344,7 +344,7 @@ class MySQLConnector(DatabaseConnector):
 class PostgreSQLConnector(DatabaseConnector):
     """Conector específico para PostgreSQL."""
 
-    def connect(self) -> Optional[Any]:
+    def connect(self) -> Any | None:
         """
         Establece una conexión a PostgreSQL.
 
@@ -386,7 +386,7 @@ class PostgreSQLConnector(DatabaseConnector):
         return self.connection
 
 
-def create_connector(config: Dict[str, Any]) -> DatabaseConnector:
+def create_connector(config: dict[str, Any]) -> DatabaseConnector:
     """
     Fábrica de conectores - crea el conector apropiado según el tipo de base de datos.
 
@@ -420,7 +420,7 @@ class ConnectionManager:
     Se quitará tras dos versiones menores.
     """
 
-    def __init__(self, config_path: Optional[str] = None) -> None:
+    def __init__(self, config_path: str | None = None) -> None:
         """
         Inicializa el gestor de conexiones.
 
@@ -437,7 +437,7 @@ class ConnectionManager:
             # El aviso de ConfigManager sobra: ya se avisó por ConnectionManager
             warnings.simplefilter("ignore", DeprecationWarning)
             self.config_manager = ConfigManager(config_path)
-        self.connections: Dict[str, DatabaseConnector] = {}
+        self.connections: dict[str, DatabaseConnector] = {}
 
     def get_connection(self, connection_name: str) -> Any:
         """

@@ -11,7 +11,6 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Optional
 
 from .constants import Formats
 from .exceptions import (
@@ -90,7 +89,7 @@ def validate_file_exists(filepath: str, file_type: str = "archivo") -> Path:
     return path_obj
 
 
-def validate_output_format(filepath: str, format_override: Optional[str] = None) -> str:
+def validate_output_format(filepath: str, format_override: str | None = None) -> str:
     """Valida y determina el formato de salida basado en extensión o parámetro.
 
     Args:

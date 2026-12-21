@@ -1,6 +1,6 @@
 """Configuración global y fixtures para tests."""
 
-from typing import Any, Dict, List, Tuple
+from typing import Any
 from unittest import mock
 
 import pytest
@@ -10,7 +10,7 @@ from scavengr.core.entities import Column, DatabaseSchema, Index, Relationship, 
 
 
 @pytest.fixture
-def mock_database_schema() -> Dict[str, Any]:
+def mock_database_schema() -> dict[str, Any]:
     """Fixture: Esquema de base de datos simulado para tests."""
     return {
         "tables": [
@@ -52,7 +52,7 @@ def mock_database_schema() -> Dict[str, Any]:
 
 
 @pytest.fixture
-def mock_simple_column() -> Dict[str, Any]:
+def mock_simple_column() -> dict[str, Any]:
     """Fixture: Columna simulada para tests de servicios."""
     return {
         "name": "email",
@@ -64,7 +64,7 @@ def mock_simple_column() -> Dict[str, Any]:
 
 
 @pytest.fixture
-def mock_sensitive_column() -> Dict[str, Any]:
+def mock_sensitive_column() -> dict[str, Any]:
     """Fixture: Columna sensible (PII) para tests."""
     return {
         "name": "ssn",
@@ -76,7 +76,7 @@ def mock_sensitive_column() -> Dict[str, Any]:
 
 
 @pytest.fixture
-def mock_payment_column() -> Dict[str, Any]:
+def mock_payment_column() -> dict[str, Any]:
     """Fixture: Columna de pago para tests de sensibilidad."""
     return {
         "name": "credit_card",
@@ -340,7 +340,7 @@ def mock_mssql_scanner():
 
 
 @pytest.fixture
-def mock_db_config_postgresql() -> Dict[str, Any]:
+def mock_db_config_postgresql() -> dict[str, Any]:
     """Fixture: Configuración de BD PostgreSQL para tests."""
     return {
         "db_type": "postgresql",
@@ -354,7 +354,7 @@ def mock_db_config_postgresql() -> Dict[str, Any]:
 
 
 @pytest.fixture
-def mock_db_config_mysql() -> Dict[str, Any]:
+def mock_db_config_mysql() -> dict[str, Any]:
     """Fixture: Configuración de BD MySQL para tests."""
     return {
         "db_type": "mysql",
@@ -367,7 +367,7 @@ def mock_db_config_mysql() -> Dict[str, Any]:
 
 
 @pytest.fixture
-def mock_db_config_mssql() -> Dict[str, Any]:
+def mock_db_config_mssql() -> dict[str, Any]:
     """Fixture: Configuración de BD SQL Server para tests."""
     return {
         "db_type": "mssql",
@@ -380,7 +380,7 @@ def mock_db_config_mssql() -> Dict[str, Any]:
 
 
 @pytest.fixture
-def mock_metadata_response_postgresql() -> List[Tuple]:
+def mock_metadata_response_postgresql() -> list[tuple]:
     """Fixture: Respuesta de metadatos cruda de PostgreSQL.
 
     Simula el resultado de queries directas a information_schema.
@@ -405,7 +405,7 @@ def mock_metadata_response_postgresql() -> List[Tuple]:
 
 
 @pytest.fixture
-def mock_metadata_response_mysql() -> List[Tuple]:
+def mock_metadata_response_mysql() -> list[tuple]:
     """Fixture: Respuesta de metadatos cruda de MySQL.
 
     Simula el resultado de queries directas a information_schema.
@@ -419,7 +419,7 @@ def mock_metadata_response_mysql() -> List[Tuple]:
 
 
 @pytest.fixture
-def mock_metadata_response_mssql() -> List[Tuple]:
+def mock_metadata_response_mssql() -> list[tuple]:
     """Fixture: Respuesta de metadatos cruda de SQL Server.
 
     Simula el resultado de queries directas a sys.columns.

@@ -16,7 +16,6 @@ Author: Json Rivera
 import logging
 import os
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Set
 
 from scavengr.core.entities import DatabaseSchema, Table
 
@@ -42,9 +41,9 @@ class ValidationIssue:
 
     severity: str
     message: str
-    line: Optional[int] = None
-    context: Optional[str] = None
-    column: Optional[int] = None
+    line: int | None = None
+    context: str | None = None
+    column: int | None = None
 
 
 @dataclass
@@ -62,8 +61,8 @@ class ValidationResult:
 
     is_valid: bool
     file_path: str
-    schema: Optional[DatabaseSchema] = None
-    issues: List[ValidationIssue] = field(default_factory=list)
+    schema: DatabaseSchema | None = None
+    issues: list[ValidationIssue] = field(default_factory=list)
     tables_count: int = 0
     relationships_count: int = 0
 
@@ -83,7 +82,7 @@ class ValidationResult:
         """
         return any(issue.severity == "warning" for issue in self.issues)
 
-    def get_errors(self) -> List[ValidationIssue]:
+    def get_errors(self) -> list[ValidationIssue]:
         """Obtiene solo los errores.
 
         Returns:
@@ -91,7 +90,7 @@ class ValidationResult:
         """
         return [issue for issue in self.issues if issue.severity == "error"]
 
-    def get_warnings(self) -> List[ValidationIssue]:
+    def get_warnings(self) -> list[ValidationIssue]:
         """Obtiene solo las advertencias.
 
         Returns:
@@ -142,7 +141,7 @@ class ValidateDBML:
         """
         logger.info(f"Validando archivo: {file_path}")
 
-        issues: List[ValidationIssue] = []
+        issues: list[ValidationIssue] = []
 
         # Validación 1: Existencia del archivo
         if not os.path.exists(file_path):
@@ -189,7 +188,7 @@ class ValidateDBML:
                 indexes=parsed.get("indexes", []),
                 metadata=parsed.get("metadata", {}),
             )
-            table_names: List[str] = parsed.get(
+            table_names: list[str] = parsed.get(
                 "table_names", [t.name for t in schema.tables]
             )
         except ValueError as e:
@@ -247,8 +246,8 @@ class ValidateDBML:
         )
 
     def _validate_schema_structure(
-        self, schema: DatabaseSchema, table_names: Optional[List[str]] = None
-    ) -> List[ValidationIssue]:
+        self, schema: DatabaseSchema, table_names: list[str] | None = None
+    ) -> list[ValidationIssue]:
         """Valida la estructura del esquema.
 
         Errores, porque el parser oficial de DBML los rechaza: tablas repetidas, tablas
@@ -273,7 +272,7 @@ class ValidateDBML:
                 )
             )
 
-        seen: Dict[str, int] = {}
+        seen: dict[str, int] = {}
         for name in (
             table_names if table_names is not None else [t.name for t in schema.tables]
         ):
@@ -353,8 +352,8 @@ class ValidateDBML:
 
     @staticmethod
     def _validate_indexes(
-        table: Table, table_name: str, column_names: Set[str]
-    ) -> List[ValidationIssue]:
+        table: Table, table_name: str, column_names: set[str]
+    ) -> list[ValidationIssue]:
         """Índices sin columnas o con columnas que la tabla no tiene (las expresiones no se revisan)."""
         issues = []
         for index in table.indexes:
@@ -383,7 +382,7 @@ class ValidateDBML:
                     )
         return issues
 
-    def _validate_relationships(self, schema: DatabaseSchema) -> List[ValidationIssue]:
+    def _validate_relationships(self, schema: DatabaseSchema) -> list[ValidationIssue]:
         """Valida la integridad de las relaciones.
 
         Cada tabla se busca por ``(schema, table)``; un nombre sin esquema es de

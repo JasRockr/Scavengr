@@ -9,7 +9,7 @@ Author: Json Rivera
 
 import os
 import re
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from scavengr.core.entities import Column, Relationship, Table
 from scavengr.utils.exceptions import FileNotFoundError, InvalidDBML
@@ -36,7 +36,7 @@ _UNREAD_BLOCKS = re.compile(
 )
 
 
-def _setting_value(attr: str, key: str) -> Optional[str]:
+def _setting_value(attr: str, key: str) -> str | None:
     """El valor de ``key: valor`` sin sus comillas, o None si el atributo es otro."""
     match = re.match(rf"(?is)\s*{key}\s*:\s*(.*)$", attr)
     if not match:
@@ -58,7 +58,7 @@ def _unquote(identifier: str) -> str:
     return identifier
 
 
-def _split_endpoint(endpoint: str) -> Tuple[str, List[str]]:
+def _split_endpoint(endpoint: str) -> tuple[str, list[str]]:
     """``ventas.items.(a, b)`` -> (``ventas.items``, [a, b]); ``t.c`` -> (``t``, [c])."""
     endpoint = endpoint.strip()
     if endpoint.endswith(")") and ".(" in endpoint:
@@ -133,7 +133,7 @@ def _closing(masked: str, start: int, open_char: str, close_char: str) -> int:
     return -1
 
 
-def _split_top_level(text: str, masked: str, sep: str = ",") -> List[str]:
+def _split_top_level(text: str, masked: str, sep: str = ",") -> list[str]:
     """Parte ``text`` por ``sep`` fuera de cadenas, paréntesis y corchetes."""
     parts, depth, last = [], 0, 0
     for pos, char in enumerate(masked):
@@ -154,7 +154,7 @@ _QUALIFIED = re.compile(rf"\s*({_IDENT}(?:\s*\.\s*{_IDENT})*)")
 _TABLE_START = re.compile(r"(?im)^[ \t]*Table[ \t]+")
 
 
-def _iter_tables(content: str) -> List[Tuple[str, str, str]]:
+def _iter_tables(content: str) -> list[tuple[str, str, str]]:
     """
     Las tablas del DBML: (nombre, cuerpo, cuerpo enmascarado).
 
@@ -181,7 +181,7 @@ def _iter_tables(content: str) -> List[Tuple[str, str, str]]:
     return tables
 
 
-def _logical_lines(body: str, masked: str) -> List[Tuple[str, str]]:
+def _logical_lines(body: str, masked: str) -> list[tuple[str, str]]:
     """Líneas del cuerpo (texto, enmascarado); una nota ``'''…'''`` cuenta como una sola."""
     lines, last = [], 0
     for pos, char in enumerate(masked + "\n"):
@@ -191,7 +191,7 @@ def _logical_lines(body: str, masked: str) -> List[Tuple[str, str]]:
     return lines
 
 
-def _read_column(line: str, masked: str) -> Optional[Tuple[str, str, List[str]]]:
+def _read_column(line: str, masked: str) -> tuple[str, str, list[str]] | None:
     """
     Separa la definición de una columna: (nombre, tipo, atributos).
 
@@ -230,7 +230,7 @@ def _read_column(line: str, masked: str) -> Optional[Tuple[str, str, List[str]]]
         data_type = line[start:pos].strip()
 
     rest = masked[pos:].lstrip()
-    attributes: List[str] = []
+    attributes: list[str] = []
     if rest.startswith("["):
         open_pos = masked.index("[", pos)
         close_pos = _closing(masked, open_pos, "[", "]")
@@ -245,7 +245,7 @@ def _read_column(line: str, masked: str) -> Optional[Tuple[str, str, List[str]]]
 _INDEX_TAIL = r"\s*(?:\[(.*)\])?\s*(?://.*)?$"
 
 
-def _split_index_line(line: str) -> Optional[Tuple[List[Tuple[str, bool]], str]]:
+def _split_index_line(line: str) -> tuple[list[tuple[str, bool]], str] | None:
     """
     Separa una línea del bloque ``indexes`` en sus elementos y sus atributos.
 
@@ -268,9 +268,9 @@ def _split_index_line(line: str) -> Optional[Tuple[List[Tuple[str, bool]], str]]
             return [(item[1:-1], True)], match.group(2) or ""
         return [(_unquote(item), False)], match.group(2) or ""
 
-    items: List[Tuple[str, bool]] = []
+    items: list[tuple[str, bool]] = []
     current = ""
-    quote: Optional[str] = None
+    quote: str | None = None
     is_expression = False
     for pos in range(1, len(line)):
         char = line[pos]
@@ -309,15 +309,15 @@ class DBMLParser:
             dbml_file_path: Ruta al archivo DBML
         """
         self.dbml_file_path = dbml_file_path
-        self.tables: Dict[str, Any] = {}
-        self.relationships: List[Any] = []
-        self.indexes: List[Any] = []
+        self.tables: dict[str, Any] = {}
+        self.relationships: list[Any] = []
+        self.indexes: list[Any] = []
         # Los nombres de tabla en orden, con repetidos: `tables` guarda solo la última
-        self.table_names: List[str] = []
+        self.table_names: list[str] = []
         # Lo que el DBML trae y Scavengr no lee (N24)
-        self.warnings: List[str] = []
+        self.warnings: list[str] = []
 
-    def parse(self) -> Dict[str, Any]:
+    def parse(self) -> dict[str, Any]:
         """
         Parsea el archivo DBML y devuelve un diccionario con la estructura del esquema.
 
@@ -385,7 +385,7 @@ class DBMLParser:
             self.tables[table_name] = table
 
     @staticmethod
-    def _split_body(body: str, masked: str) -> Tuple[List[Tuple[str, str]], List[str]]:
+    def _split_body(body: str, masked: str) -> tuple[list[tuple[str, str]], list[str]]:
         """
         Separa el cuerpo de una tabla en líneas de columnas y líneas del bloque ``indexes``.
 
@@ -394,8 +394,8 @@ class DBMLParser:
         Returns:
             Tuple: (líneas de columnas como (texto, enmascarado), líneas de índices).
         """
-        column_lines: List[Tuple[str, str]] = []
-        index_lines: List[str] = []
+        column_lines: list[tuple[str, str]] = []
+        index_lines: list[str] = []
         depth, in_indexes = 0, False
         for line, masked_line in _logical_lines(body, masked):
             opens, closes = masked_line.count("{"), masked_line.count("}")
@@ -409,8 +409,8 @@ class DBMLParser:
         return column_lines, index_lines
 
     def _parse_columns(
-        self, lines: List[Tuple[str, str]], table_name: str
-    ) -> List[Column]:
+        self, lines: list[tuple[str, str]], table_name: str
+    ) -> list[Column]:
         """
         Lee las columnas de la tabla, con nombres y tipos entre comillas (C4).
 
@@ -469,7 +469,7 @@ class DBMLParser:
 
         return columns
 
-    def _parse_indexes(self, lines: List[str], table_name: str) -> List[Any]:
+    def _parse_indexes(self, lines: list[str], table_name: str) -> list[Any]:
         """
         Lee las líneas del bloque ``indexes`` de una tabla.
 
@@ -526,7 +526,7 @@ class DBMLParser:
 
         return indexes
 
-    def _parse_table_note(self, table_content: str) -> Optional[str]:
+    def _parse_table_note(self, table_content: str) -> str | None:
         """
         Extraer comentarios de la tabla.
 
@@ -587,7 +587,7 @@ class DBMLParser:
     def _warn_unread_blocks(self, content: str) -> None:
         """Avisa de los bloques del DBML que Scavengr no lee (Enum, TableGroup...)."""
         masked = _mask(content)
-        found: Dict[str, List[str]] = {}
+        found: dict[str, list[str]] = {}
         for match in _UNREAD_BLOCKS.finditer(content):
             if masked[match.start("kind")] == _MASK:
                 continue
