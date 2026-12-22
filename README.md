@@ -209,7 +209,7 @@ La estructura sigue capas:
 scavengr/
 ├── core/             # entidades, interfaces y servicios (clasificación, descripciones, máscaras…)
 ├── application/      # casos de uso: extract, validate, dictionary, report
-├── infrastructure/   # conectores y escáneres de BD, caché, parser y formateador DBML, exportadores
+├── infrastructure/   # lectura de la base con SQLAlchemy, caché, parser y formateador DBML, exportadores
 ├── config/           # carga de la configuración desde .env
 ├── utils/            # constantes, excepciones, logging y validadores
 └── cli.py            # línea de comandos

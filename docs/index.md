@@ -33,7 +33,7 @@ cli.py
   └─ application: casos de uso
        ├─ core: entidades y servicios
        └─ infrastructure
-            ├─ conectores y escáneres
+            ├─ fuente: SQLAlchemy Inspector
             ├─ parser y formateador DBML
             └─ exportadores y caché
 ```
@@ -48,7 +48,7 @@ graph TD
     CLI[cli.py] --> APP[application: casos de uso]
     APP --> CORE[core: entidades y servicios]
     APP --> INFRA[infrastructure]
-    INFRA --> DB[conectores y escáneres]
+    INFRA --> DB[fuente: SQLAlchemy Inspector]
     INFRA --> DBML[parser y formateador DBML]
     INFRA --> OUT[exportadores y caché]
 ```
@@ -56,7 +56,7 @@ graph TD
 
 - **core:** entidades del esquema, interfaces y servicios (clasificación de sensibilidad, descripciones, máscaras, ejemplos).
 - **application:** un caso de uso por comando (`extract`, `validate`, `dictionary`, `report`), cada uno devuelve un resultado en vez de imprimir.
-- **infrastructure:** conexión y lectura de cada motor, caché de metadatos, parser y formateador DBML y escritura de Excel, CSV y JSON.
+- **infrastructure:** lectura de cada motor con SQLAlchemy Inspector (en solo lectura), caché de metadatos, parser y formateador DBML y escritura de Excel, CSV y JSON.
 - **cli.py:** la línea de comandos.
 
 ??? note "Privacidad de esta documentación"
