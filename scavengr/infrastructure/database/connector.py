@@ -190,11 +190,20 @@ def _require_odbc_driver(driver: str) -> None:
     )
 
 
+_DEPRECATED_SINCE = (
+    "está obsoleto y se quitará en la 0.7: usa create_engine_from_config y scan "
+    "de scavengr.infrastructure.source"
+)
+
+
 class DatabaseConnector:
     """
     Clase base para conectores de bases de datos.
     Proporciona una interfaz común para diferentes tipos de bases de datos.
     """
+
+    # Los conectores de cada motor quedan obsoletos desde la 0.5 (avisan al crearse)
+    _deprecated: bool = False
 
     def __init__(self, config: dict[str, Any]) -> None:
         """
@@ -203,6 +212,12 @@ class DatabaseConnector:
         Args:
             config: Diccionario con la configuración de conexión
         """
+        if self._deprecated:
+            warnings.warn(
+                f"{type(self).__name__} {_DEPRECATED_SINCE}.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
         self.config = config
         self.connection: Any | None = None
         self.cursor: Any | None = None
@@ -304,7 +319,13 @@ class DatabaseConnector:
 
 
 class MSSQLConnector(DatabaseConnector):
-    """Conector específico para SQL Server."""
+    """Conector específico para SQL Server.
+
+    Obsoleto desde la 0.5; se quita en la 0.7. La extracción usa
+    :func:`scavengr.infrastructure.source.create_engine_from_config`.
+    """
+
+    _deprecated = True
 
     def connect(self) -> Any | None:
         """
@@ -360,7 +381,13 @@ class MSSQLConnector(DatabaseConnector):
 
 
 class MySQLConnector(DatabaseConnector):
-    """Conector específico para MySQL."""
+    """Conector específico para MySQL.
+
+    Obsoleto desde la 0.5; se quita en la 0.7. La extracción usa
+    :func:`scavengr.infrastructure.source.create_engine_from_config`.
+    """
+
+    _deprecated = True
 
     def connect(self) -> Any | None:
         """
@@ -404,7 +431,13 @@ class MySQLConnector(DatabaseConnector):
 
 
 class PostgreSQLConnector(DatabaseConnector):
-    """Conector específico para PostgreSQL."""
+    """Conector específico para PostgreSQL.
+
+    Obsoleto desde la 0.5; se quita en la 0.7. La extracción usa
+    :func:`scavengr.infrastructure.source.create_engine_from_config`.
+    """
+
+    _deprecated = True
 
     def connect(self) -> Any | None:
         """
@@ -449,6 +482,10 @@ def create_connector(config: dict[str, Any]) -> DatabaseConnector:
     """
     Fábrica de conectores - crea el conector apropiado según el tipo de base de datos.
 
+    Obsoleta desde la 0.5; se quita en la 0.7. La extracción usa
+    :func:`scavengr.infrastructure.source.create_engine_from_config` y
+    :func:`scavengr.infrastructure.source.scan`.
+
     Args:
         config: Configuración normalizada de la conexión (la de
             ``EnvConfigManager.get_db_config()``); el motor sale de ``type``.
@@ -459,16 +496,26 @@ def create_connector(config: dict[str, Any]) -> DatabaseConnector:
     Raises:
         UnsupportedSource: Si el tipo de base de datos no es soportado
     """
-    db_type = config.get("type", "").upper()
+    warnings.warn(
+        f"create_connector {_DEPRECATED_SINCE}.", DeprecationWarning, stacklevel=2
+    )
+    return _create_connector(config)
 
-    if db_type == "MSSQL":
-        return MSSQLConnector(config)
-    elif db_type == "MYSQL":
-        return MySQLConnector(config)
-    elif db_type == "POSTGRESQL":
-        return PostgreSQLConnector(config)
-    else:
+
+def _create_connector(config: dict[str, Any]) -> DatabaseConnector:
+    """:func:`create_connector` sin el aviso, para quien ya avisó."""
+    db_type = config.get("type", "").upper()
+    connectors: dict[str, type[DatabaseConnector]] = {
+        "MSSQL": MSSQLConnector,
+        "MYSQL": MySQLConnector,
+        "POSTGRESQL": PostgreSQLConnector,
+    }
+    if db_type not in connectors:
         raise UnsupportedSource(f"Tipo de base de datos no soportado: {db_type}")
+    with warnings.catch_warnings():
+        # Ya avisó quien llamó
+        warnings.simplefilter("ignore", DeprecationWarning)
+        return connectors[db_type](config)
 
 
 class ConnectionManager:
@@ -522,7 +569,7 @@ class ConnectionManager:
 
         # Obtiene la configuración y crea el conector
         db_config = self.config_manager.get_db_config(connection_name)
-        connector = create_connector(db_config)
+        connector = _create_connector(db_config)
 
         # Establece la conexión y la guarda
         connection = connector.connect()

@@ -29,6 +29,7 @@ Los tres devuelven los índices con la misma forma:
 Author: Json Rivera
 """
 
+import warnings
 from typing import Any
 
 from scavengr.catalog import CatalogWarning
@@ -902,6 +903,9 @@ def create_scanner(connector: Any) -> MetadataScanner:
     """
     Crea el escáner apropiado según el tipo de conector.
 
+    Obsoleta desde la 0.5; se quita en la 0.7. La extracción usa
+    :func:`scavengr.infrastructure.source.scan`.
+
     Args:
         connector: Instancia de un conector de base de datos
 
@@ -911,6 +915,12 @@ def create_scanner(connector: Any) -> MetadataScanner:
     Raises:
         UnsupportedSource: Si el tipo de conector no es soportado
     """
+    warnings.warn(
+        "create_scanner está obsoleto y se quitará en la 0.7: usa scan de "
+        "scavengr.infrastructure.source.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     if isinstance(connector, MSSQLConnector):
         return MSSQLScanner(connector)
     elif isinstance(connector, MySQLConnector):
