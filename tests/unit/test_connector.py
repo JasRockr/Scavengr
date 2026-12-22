@@ -271,6 +271,9 @@ class TestPostgreSQLConnector:
         call_kwargs = mock_pgsql.connect.call_args[1]
         assert call_kwargs["port"] == 5432
 
+    # Sin el error del import: el driver no está instalado (con el error real, en un
+    # runner sin la biblioteca del sistema el mensaje diría que no carga)
+    @mock.patch("scavengr.infrastructure.database.connector.PGSQL_IMPORT_ERROR", None)
     @mock.patch("scavengr.infrastructure.database.connector.PGSQL_AVAILABLE", False)
     def test_connect_raises_import_error(self, postgresql_config):
         """Debe lanzar ImportError si psycopg2 no está disponible."""
@@ -336,6 +339,9 @@ class TestMySQLConnector:
         call_kwargs = mock_mysql.connect.call_args[1]
         assert call_kwargs["port"] == 3306
 
+    # Sin el error del import: el driver no está instalado (con el error real, en un
+    # runner sin la biblioteca del sistema el mensaje diría que no carga)
+    @mock.patch("scavengr.infrastructure.database.connector.MYSQL_IMPORT_ERROR", None)
     @mock.patch("scavengr.infrastructure.database.connector.MYSQL_AVAILABLE", False)
     def test_connect_raises_import_error(self, mysql_config):
         """Debe lanzar ImportError si mysql-connector no está disponible."""
@@ -402,6 +408,9 @@ class TestMSSQLConnector:
         conn_str = mock_mssql.connect.call_args[0][0]
         assert "DRIVER={SQL Server}" in conn_str
 
+    # Sin el error del import: el driver no está instalado (con el error real, en un
+    # runner sin la biblioteca del sistema el mensaje diría que no carga)
+    @mock.patch("scavengr.infrastructure.database.connector.MSSQL_IMPORT_ERROR", None)
     @mock.patch("scavengr.infrastructure.database.connector.MSSQL_AVAILABLE", False)
     def test_connect_raises_import_error(self, mssql_config):
         """Debe lanzar ImportError si pyodbc no está disponible."""

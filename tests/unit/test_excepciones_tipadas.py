@@ -157,6 +157,7 @@ def test_driver_que_falta(monkeypatch):
     from scavengr.infrastructure.database import connector as modulo
 
     monkeypatch.setattr(modulo, "PGSQL_AVAILABLE", False)
+    monkeypatch.setattr(modulo, "PGSQL_IMPORT_ERROR", None)
     c = modulo.PostgreSQLConnector(
         {"type": "postgresql", "host": "h", "name": "n", "user": "u", "password": "p"}
     )
