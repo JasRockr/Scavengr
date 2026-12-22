@@ -79,7 +79,8 @@ class TestURLPorPartes:
         assert CLAVE not in str(url)
 
     def test_mssql_escapa_la_contrasena_en_la_cadena_odbc(self):
-        pytest.importorskip("pyodbc")
+        # Sin unixODBC (runner de macOS) pyodbc da ImportError, no ModuleNotFoundError
+        pytest.importorskip("pyodbc", exc_type=ImportError)
         from sqlalchemy.dialects.mssql.pyodbc import MSDialect_pyodbc
 
         url = build_url(_config("mssql", port=14333, driver="ODBC Driver 18"))
@@ -113,8 +114,39 @@ class TestCrearEngine:
         with pytest.raises(MissingDependency, match=r"scavengr\[postgres\]"):
             create_engine_from_config(_config("postgresql"))
 
+    def test_driver_instalado_que_no_carga(self, monkeypatch):
+        # pyodbc instalado sin unixODBC: pedir que se instale el paquete sería falso
+        import importlib
+
+        def sin_libodbc(name, *args, **kwargs):
+            raise ImportError(
+                "dlopen(/x/pyodbc.so, 0x0002): Library not loaded: "
+                "/opt/homebrew/opt/unixodbc/lib/libodbc.2.dylib\n"
+                "  Referenced from: /x/pyodbc.so",
+                name=name,
+            )
+
+        monkeypatch.setattr(importlib, "import_module", sin_libodbc)
+        with pytest.raises(MissingDependency) as exc:
+            create_engine_from_config(_config("mssql"))
+        mensaje = str(exc.value)
+        assert "instalado, pero no carga" in mensaje
+        assert "libodbc.2.dylib Referenced from" in mensaje
+        assert "unixODBC" in mensaje
+        assert "pip install" not in mensaje
+
+    def test_falta_un_modulo_del_que_depende_el_driver(self, monkeypatch):
+        import importlib
+
+        def sin_dependencia(name, *args, **kwargs):
+            raise ModuleNotFoundError("No module named 'otro'", name="otro")
+
+        monkeypatch.setattr(importlib, "import_module", sin_dependencia)
+        with pytest.raises(MissingDependency, match="falta el módulo otro"):
+            create_engine_from_config(_config("postgresql"))
+
     def test_falta_el_driver_odbc(self, monkeypatch):
-        pyodbc = pytest.importorskip("pyodbc")
+        pyodbc = pytest.importorskip("pyodbc", exc_type=ImportError)
         monkeypatch.setattr(pyodbc, "drivers", lambda: ["SQL Server"])
         with pytest.raises(ConnectionFailed, match="no está instalado"):
             create_engine_from_config(
