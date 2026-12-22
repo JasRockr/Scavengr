@@ -154,7 +154,10 @@ def test_defaults_sobreviven(lab_env_file, tmp_path):
     assert saldo.default == "0"
 
 
-@pytest.mark.xfail(strict=True, reason="M2 y A5 → Fase 1: no se leen los COMMENT ON")
+@pytest.mark.xfail(
+    strict=True,
+    reason="M2 y A5: el catálogo ya trae los comentarios, pero el DBML no (PR 1d y 1e)",
+)
 def test_comentarios_sobreviven(lab_env_file, tmp_path):
     dbml = _extraer(lab_env_file, tmp_path, "postgres")
     (email,) = [

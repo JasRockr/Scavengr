@@ -6,7 +6,7 @@ El JSON Schema está publicado en <https://scavengr.jsonrivera.dev/schemas/catal
 
 ## Cómo obtenerlo
 
-Hoy se obtiene desde Python: `extract` lo deja en `result.catalog`. La CLI todavía no lo escribe.
+Hoy se obtiene desde Python: `extract` lee la base con SQLAlchemy Inspector, arma el catálogo y lo deja en `result.catalog`; el DBML sale de ese mismo catálogo. La CLI todavía no lo escribe.
 
 ```python
 from scavengr.application import ExtractMetadata
@@ -29,7 +29,6 @@ Contra el SQL Server del laboratorio, con un usuario sin el permiso `VIEW DEFINI
 ```text
 scavengr.catalog/v1 mssql 6
 hidden_defaults ['dbo.clientes.saldo', 'ventas.pedidos.estado']
-unextracted ['dbo.clientes']
 ```
 
 Para leer un catálogo, `scavengr.catalog.parse_catalog(texto)` lo valida y devuelve el objeto; si no cumple el contrato, lanza `InvalidCatalog` con el campo que falla.
@@ -64,7 +63,7 @@ Cada tabla se identifica por su esquema y su nombre, y lleva dentro sus columnas
     }
   ],
   "primary_key": {
-    "name": null,
+    "name": "PK__pedidos__3213E83F3F1E699B",
     "columns": [
       "id"
     ]
@@ -111,10 +110,40 @@ Las reglas:
 - Las columnas de una llave primaria, una llave foránea, una restricción UNIQUE o un índice van en el orden de la restricción. En una llave foránea, `columns` y `referred_columns` se emparejan por posición.
 - El tipo de cada columna es el que da el motor, con longitud y precisión (`character varying(100)`, `decimal(12,2)`).
 - Un elemento de un índice es una columna o una expresión (`lower(estado::text)`), nunca las dos. Las columnas `INCLUDE` van aparte, en `include`.
-- `source` dice el motor, el nombre de la base y la versión del servidor. Nunca lleva host, puerto, usuario ni contraseña: un catálogo se comparte. Tampoco lleva valores de las filas.
+- `source` dice el motor, el nombre de la base y la versión del servidor (`16.0.4295.3` en el SQL Server del laboratorio). Nunca lleva host, puerto, usuario ni contraseña: un catálogo se comparte. Tampoco lleva valores de las filas.
 - `extracted_at` es la fecha de la extracción en UTC. Si los metadatos salieron de la caché (`--cache`), es la de la extracción que se guardó.
 
-Hoy el catálogo no trae el nombre de la llave primaria ni la versión del servidor, y las restricciones UNIQUE van como índices únicos: llegan cuando la extracción pase a SQLAlchemy.
+- `name` es el nombre de la restricción en la base. Si quien creó la tabla no le dio uno, SQL Server lo genera con un sufijo aleatorio (`PK__pedidos__3213E83F3F1E699B`) que cambia de una instancia a otra; MySQL y MariaDB no dan nombre a la llave primaria (`null`).
+- Los comentarios de tablas y columnas van en `comment`.
+
+## Vistas y tablas particionadas
+
+`kind` dice qué es cada tabla: `table`, `view`, `partitioned_table` (la tabla padre de PostgreSQL, sin datos propios), `partition` (con su padre en `partition_of`) o `foreign_table`. Contra el PostgreSQL del laboratorio, con el usuario de solo lectura:
+
+```python
+config = EnvConfigManager("pg.env").get_db_config()
+catalogo = ExtractMetadata(config).execute("esquema.dbml").catalog
+
+print(catalogo.source.engine, catalogo.source.server_version)
+for tabla in catalogo.tables:
+    datos = [tabla.kind, tabla.partition_of, tabla.comment]
+    print(f"{tabla.schema_name}.{tabla.name}:", ", ".join(d for d in datos if d))
+```
+
+```text
+postgresql 16.15
+public.clientes: table, Maestro de clientes
+public.eventos: partitioned_table
+public.eventos_2026: partition, public.eventos
+rrhh.clientes: table
+rrhh.empleados: table
+ventas.items: table
+ventas.items_hist: table
+ventas.pedidos: table
+ventas.v_resumen: view
+```
+
+El DBML todavía no tiene lugar para las vistas, las tablas particionadas padre ni los comentarios: los lista al inicio como objetos que esta versión no extrae, igual que la 0.0.5, aunque el catálogo sí los trae.
 
 ## Avisos y objetos no extraídos
 
@@ -125,7 +154,7 @@ Lo que no se pudo ver va en `warnings`, con un código estable, el mensaje de la
 | `no_tables` | No se encontró ninguna tabla: la base está vacía o el usuario no tiene permiso para verlas |
 | `no_primary_keys` | Ninguna tabla tiene llave primaria visible |
 | `hidden_defaults` | Hay valores por defecto que el usuario no puede ver (en SQL Server, sin `VIEW DEFINITION`) |
-| `limited_visibility` | Otro aviso de visibilidad del escáner, sin código propio |
+| `limited_visibility` | Otra parte que no se pudo leer: el tipo propio del motor de una columna (va el de SQLAlchemy) o los elementos de un índice (el índice no va) |
 | `unextracted` | La base tiene objetos que esta versión no extrae; van listados en `unextracted` |
 | `fk_outside_catalog` | Una llave foránea apunta desde o hacia una tabla que no está en el catálogo |
 

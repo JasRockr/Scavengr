@@ -267,3 +267,46 @@ def test_sqlalchemy_es_dependencia_con_rango():
     datos = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))
     deps = datos["project"]["dependencies"]
     assert "sqlalchemy>=2.0,<3" in deps
+
+
+class TestConsultasDeLectura:
+    """[N15] La primera barrera también en la fuente nueva: solo ``SELECT``."""
+
+    @pytest.mark.parametrize(
+        "consulta",
+        [
+            "UPDATE public.clientes SET id = id WHERE 1 = 0",
+            "  -- comentario\n DELETE FROM t",
+            "",
+        ],
+    )
+    def test_rechaza_lo_que_no_es_select_sin_enviarlo(self, consulta):
+        from scavengr.infrastructure.source.native import ConnectionQueries
+        from scavengr.utils.exceptions import ProcessingError
+
+        conexion = MagicMock()
+        with pytest.raises(ProcessingError, match="solo ejecuta consultas de lectura"):
+            ConnectionQueries(conexion).execute_query(consulta)
+        conexion.exec_driver_sql.assert_not_called()
+
+    def test_select_con_parametros_devuelve_tuplas(self):
+        from scavengr.infrastructure.source.native import ConnectionQueries
+
+        conexion = MagicMock()
+        conexion.exec_driver_sql.return_value.fetchall.return_value = [["a", 1]]
+        filas = ConnectionQueries(conexion).execute_query("SELECT ?, ?", ["x", 2])
+        assert filas == [("a", 1)]
+        conexion.exec_driver_sql.assert_called_once_with("SELECT ?, ?", ("x", 2))
+
+    def test_error_del_motor_es_processing_error(self):
+        from sqlalchemy.exc import DBAPIError
+
+        from scavengr.infrastructure.source.native import ConnectionQueries
+        from scavengr.utils.exceptions import ProcessingError
+
+        conexion = MagicMock()
+        conexion.exec_driver_sql.side_effect = DBAPIError(
+            "SELECT 1", None, Exception("permission denied")
+        )
+        with pytest.raises(ProcessingError, match="permission denied"):
+            ConnectionQueries(conexion).execute_query("SELECT 1")

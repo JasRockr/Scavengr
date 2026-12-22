@@ -123,6 +123,7 @@ nav:
           - Dictionary: api/application/dictionary.md
           - Report: api/application/report.md
       - Infrastructure:
+          - Source (SQLAlchemy): api/infrastructure/source.md
           - Database:
               - Connector: api/infrastructure/database/connector.md
               - Scanners: api/infrastructure/database/scanners.md

@@ -13,6 +13,7 @@ import pytest
 
 from scavengr.application import ExtractMetadata
 from scavengr.config.env_config import EnvConfigManager
+from scavengr.core.catalog_projection import to_database_schema
 
 from .expected import FKS, PKS
 
@@ -24,17 +25,9 @@ ENGINES = list(PKS)
 def _extraer(env_file, tmp_path):
     """Esquema de dominio y resultado de `execute` para la misma configuración."""
     config = EnvConfigManager(str(env_file)).get_db_config()
-    use_case = ExtractMetadata(config)
-    use_case._connect()
-    try:
-        schema = use_case._normalize_to_domain_entities(
-            use_case._extract_raw_metadata()
-        )
-    finally:
-        use_case._disconnect()
     result = ExtractMetadata(config).execute(str(tmp_path / f"{env_file.stem}.dbml"))
     assert result.success, result.error_message
-    return schema, result
+    return to_database_schema(result.catalog, name=config["name"]), result
 
 
 def _pks(schema):

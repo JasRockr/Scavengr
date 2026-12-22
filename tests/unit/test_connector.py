@@ -30,6 +30,11 @@ from scavengr.infrastructure.database.connector import (
 )
 from scavengr.utils.exceptions import ConnectionFailed, ProcessingError, ScavengrError
 
+# Prueban a propósito los conectores y fábricas de la 0.0.5, obsoletos hasta la 0.7
+pytestmark = pytest.mark.filterwarnings(
+    "ignore:.*se quitará en la 0.7:DeprecationWarning"
+)
+
 
 class DriverError(Exception):
     """Error de driver simulado; evita depender de que el driver esté instalado."""
@@ -266,6 +271,9 @@ class TestPostgreSQLConnector:
         call_kwargs = mock_pgsql.connect.call_args[1]
         assert call_kwargs["port"] == 5432
 
+    # Sin el error del import: el driver no está instalado (con el error real, en un
+    # runner sin la biblioteca del sistema el mensaje diría que no carga)
+    @mock.patch("scavengr.infrastructure.database.connector.PGSQL_IMPORT_ERROR", None)
     @mock.patch("scavengr.infrastructure.database.connector.PGSQL_AVAILABLE", False)
     def test_connect_raises_import_error(self, postgresql_config):
         """Debe lanzar ImportError si psycopg2 no está disponible."""
@@ -331,6 +339,9 @@ class TestMySQLConnector:
         call_kwargs = mock_mysql.connect.call_args[1]
         assert call_kwargs["port"] == 3306
 
+    # Sin el error del import: el driver no está instalado (con el error real, en un
+    # runner sin la biblioteca del sistema el mensaje diría que no carga)
+    @mock.patch("scavengr.infrastructure.database.connector.MYSQL_IMPORT_ERROR", None)
     @mock.patch("scavengr.infrastructure.database.connector.MYSQL_AVAILABLE", False)
     def test_connect_raises_import_error(self, mysql_config):
         """Debe lanzar ImportError si mysql-connector no está disponible."""
@@ -397,6 +408,9 @@ class TestMSSQLConnector:
         conn_str = mock_mssql.connect.call_args[0][0]
         assert "DRIVER={SQL Server}" in conn_str
 
+    # Sin el error del import: el driver no está instalado (con el error real, en un
+    # runner sin la biblioteca del sistema el mensaje diría que no carga)
+    @mock.patch("scavengr.infrastructure.database.connector.MSSQL_IMPORT_ERROR", None)
     @mock.patch("scavengr.infrastructure.database.connector.MSSQL_AVAILABLE", False)
     def test_connect_raises_import_error(self, mssql_config):
         """Debe lanzar ImportError si pyodbc no está disponible."""
@@ -820,3 +834,51 @@ class TestSesionSoloLectura:
         connector = MSSQLConnector(mssql_config)
         assert connector.session_warnings == []
         assert connector.read_only is False
+
+
+class TestDriverQueNoCarga:
+    """El driver instalado sin su biblioteca del sistema (pyodbc sin unixODBC) no es
+    un driver que falta: pedir ``pip install`` sería falso."""
+
+    SIN_LIBODBC = ImportError(
+        "dlopen(/x/pyodbc.so, 0x0002): Library not loaded: "
+        "/opt/homebrew/opt/unixodbc/lib/libodbc.2.dylib\n  Referenced from: /x",
+        name="pyodbc",
+    )
+
+    def test_mssql_instalado_sin_unixodbc(self):
+        from scavengr.utils.exceptions import MissingDependency
+
+        with (
+            mock.patch(
+                "scavengr.infrastructure.database.connector.MSSQL_AVAILABLE", False
+            ),
+            mock.patch(
+                "scavengr.infrastructure.database.connector.MSSQL_IMPORT_ERROR",
+                self.SIN_LIBODBC,
+            ),
+            pytest.raises(MissingDependency) as exc,
+        ):
+            MSSQLConnector({"type": "mssql", "host": "h", "name": "d"}).connect()
+        mensaje = str(exc.value)
+        assert "instalado, pero no carga" in mensaje
+        assert "libodbc.2.dylib Referenced from" in mensaje
+        assert "unixODBC" in mensaje and "pip install" not in mensaje
+
+    def test_driver_que_no_esta_instalado(self):
+        from scavengr.infrastructure.database.connector import driver_unavailable
+
+        error = ModuleNotFoundError("No module named 'psycopg2'", name="psycopg2")
+        mensaje = str(driver_unavailable("postgresql", error))
+        assert mensaje.startswith("Falta el driver de PostgreSQL (psycopg2)")
+        assert 'pip install "scavengr[postgres]"' in mensaje
+
+    def test_falta_un_modulo_del_que_depende(self):
+        from scavengr.infrastructure.database.connector import driver_unavailable
+
+        error = ModuleNotFoundError("No module named 'otro'", name="otro")
+        mensaje = str(driver_unavailable("mysql", error))
+        assert mensaje == (
+            "El driver de MySQL/MariaDB está instalado, pero no carga: "
+            "falta el módulo otro"
+        )

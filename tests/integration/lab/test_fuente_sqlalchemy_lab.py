@@ -1,18 +1,16 @@
 """La fuente con SQLAlchemy Inspector contra el laboratorio (PR 1c).
 
-Paridad con la 0.0.5: el catálogo de la fuente nueva es el mismo que arma ``extract``
-con los escáneres viejos, salvo las mejoras conocidas, que se listan una por una en
-:func:`_como_la_005`. Además: F1 (FK al esquema por defecto), F2 (sin secretos), F3
-(defaults ocultos), F4 y F5 (M2: particiones, vistas y comentarios), F11 (``NULL`` de
-MariaDB), F12 (UNIQUE de SQL Server) y la sesión de solo lectura (N15).
+F1 (FK al esquema por defecto), F2 (sin secretos), F3 (defaults ocultos), F4 y F5 (M2:
+particiones, vistas y comentarios), F11 (``NULL`` de MariaDB), F12 (UNIQUE de SQL
+Server) y la sesión de solo lectura (N15). La paridad con la 0.0.5 la fijan, desde el
+PR 1c2, los DBML dorados grabados con la 0.0.5 (``test_dbml_dorado_lab.py``) y los
+catálogos dorados (``test_catalogo_lab.py``).
 """
 
-import json
 import logging
 
 import pytest
 
-from scavengr.application import ExtractMetadata
 from scavengr.config.env_config import EnvConfigManager
 from scavengr.infrastructure.source import create_engine_from_config, scan
 from scavengr.utils.exceptions import ConnectionFailed
@@ -28,18 +26,16 @@ ESCRITURA = {
     "postgres": "UPDATE public.clientes SET id = id WHERE 1 = 0",
     "mariadb": "UPDATE clientes SET id = id WHERE 1 = 0",
 }
-# Lo que la 0.0.5 llama "no extraído" y la fuente nueva pone en el catálogo
-_KIND_NO_EXTRAIDO = {"view": "view", "partitioned_table": "partitioned_table"}
 
 
 def _config(lab_env_file, motor, usuario):
     return EnvConfigManager(str(lab_env_file(motor, usuario))).get_db_config()
 
 
-def _scan(lab_env_file, motor, usuario):
+def _scan(lab_env_file, motor, usuario, progress=None):
     engine = create_engine_from_config(_config(lab_env_file, motor, usuario))
     try:
-        return scan(engine)
+        return scan(engine, progress=progress)
     finally:
         engine.dispose()
 
@@ -51,91 +47,18 @@ def _tabla(catalog, nombre):
     )
 
 
-def _como_la_005(catalog) -> dict:
-    """El catálogo nuevo sin las mejoras de la fuente nueva, para compararlo con el de
-    la 0.0.5. Cada línea es una diferencia conocida y documentada.
-    """
-    datos = catalog.model_dump(by_alias=True, mode="json")
-    datos["source"]["server_version"] = None  # la 0.0.5 no la lee
-    no_extraidos = list(datos["unextracted"])
-    tablas = []
-    for tabla in datos["tables"]:
-        nombre = f"{tabla['schema']}.{tabla['name']}"
-        # M2: la 0.0.5 lista vistas y tablas padre particionadas como no extraídas
-        if tabla["kind"] in _KIND_NO_EXTRAIDO:
-            no_extraidos.append(
-                {"kind": _KIND_NO_EXTRAIDO[tabla["kind"]], "name": nombre}
-            )
-            if tabla["comment"]:
-                no_extraidos.append({"kind": "comment", "name": nombre})
-            no_extraidos += [
-                {"kind": "comment", "name": f"{nombre}.{c['name']}"}
-                for c in tabla["columns"]
-                if c["comment"]
-            ]
-            continue
-        # M2: la 0.0.5 no relaciona la partición con su tabla padre
-        tabla["kind"], tabla["partition_of"] = "table", None
-        # M2: la 0.0.5 lista los comentarios como no extraídos
-        if tabla["comment"]:
-            no_extraidos.append({"kind": "comment", "name": nombre})
-            tabla["comment"] = None
-        for columna in tabla["columns"]:
-            if columna["comment"]:
-                no_extraidos.append(
-                    {"kind": "comment", "name": f"{nombre}.{columna['name']}"}
-                )
-                columna["comment"] = None
-        # La 0.0.5 no lee el nombre de la PK ni las UNIQUE (salen como índice único)
-        if tabla["primary_key"]:
-            tabla["primary_key"]["name"] = None
-        tabla["unique_constraints"] = []
-        tablas.append(tabla)
-    datos["tables"] = tablas
-    datos["unextracted"] = no_extraidos
-    return datos
-
-
-def _normalizar(datos: dict) -> dict:
-    """Lo que no se compara: fecha, versión y el orden de las listas sin orden propio;
-    el aviso de no extraídos se compara por sus objetos (su texto cuenta otras cosas).
-    """
-    datos = json.loads(json.dumps(datos))
-    datos["extracted_at"] = None
-    datos["generator"]["version"] = None
-    datos["tables"].sort(key=lambda t: (t["schema"], t["name"]))
-    datos["unextracted"].sort(key=lambda u: (u["kind"], u["name"]))
-    for aviso in datos["warnings"]:
-        if aviso["code"] == "unextracted":
-            aviso["message"] = None
-            aviso["objects"] = sorted(aviso["objects"])
-    datos["warnings"].sort(key=lambda w: w["code"])
-    return datos
-
-
-@pytest.mark.parametrize("motor, usuario", CASOS, ids=IDS)
-def test_paridad_con_la_005(lab_env_file, tmp_path, motor, usuario):
-    viejo = ExtractMetadata(_config(lab_env_file, motor, usuario)).execute(
-        str(tmp_path / "v.dbml")
-    )
-    assert viejo.success, viejo.error_message
-    esperado = viejo.catalog.model_dump(by_alias=True, mode="json")
-    if motor == "mariadb":
-        # F11: la 0.0.5 guarda el texto NULL de MariaDB como valor por defecto
-        for tabla in esperado["tables"]:
-            for columna in tabla["columns"]:
-                if columna["default"] == "NULL":
-                    columna["default"] = None
-    nuevo = _scan(lab_env_file, motor, usuario).catalog
-    resto_esperado = _normalizar(esperado)
-    resto_nuevo = _normalizar(_como_la_005(nuevo))
-    # El aviso de no extraídos cambia de objetos: se compara aparte
-    avisos_nuevos = {w["code"]: w for w in resto_nuevo.pop("warnings")}
-    avisos_viejos = {w["code"]: w for w in resto_esperado.pop("warnings")}
-    assert resto_nuevo == resto_esperado
-    assert set(avisos_nuevos) - {"unextracted"} == set(avisos_viejos) - {"unextracted"}
-    for codigo in set(avisos_viejos) - {"unextracted"}:
-        assert avisos_nuevos[codigo] == avisos_viejos[codigo]
+@pytest.mark.parametrize("motor", ["postgres", "mariadb", "mssql"])
+def test_scan_informa_cada_paso(lab_env_file, motor):
+    """Los mismos pasos que mostraba la 0.0.5, para que la CLI los siga mostrando."""
+    pasos: list[str] = []
+    _scan(lab_env_file, motor, "lector", progress=pasos.append)
+    assert pasos == [
+        "Leyendo columnas…",
+        "Leyendo llaves foráneas…",
+        "Leyendo llaves primarias…",
+        "Leyendo índices…",
+        "Buscando lo que esta versión no extrae…",
+    ]
 
 
 @pytest.mark.parametrize("motor, usuario", CASOS, ids=IDS)

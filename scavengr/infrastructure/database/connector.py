@@ -24,7 +24,9 @@ try:
     from mysql.connector import Error as mysql_errors
 
     MYSQL_AVAILABLE = True
-except ImportError:
+    MYSQL_IMPORT_ERROR: ImportError | None = None
+except ImportError as _error:
+    MYSQL_IMPORT_ERROR = _error
     mysql = None  # type: ignore[assignment,unused-ignore]
     mysql_errors = ()  # type: ignore[assignment,misc,unused-ignore]
     MYSQL_AVAILABLE = False
@@ -34,7 +36,9 @@ try:
     from psycopg2 import Error as pgsql_errors
 
     PGSQL_AVAILABLE = True
-except ImportError:
+    PGSQL_IMPORT_ERROR: ImportError | None = None
+except ImportError as _error:
+    PGSQL_IMPORT_ERROR = _error
     pgsql = None  # type: ignore[assignment,unused-ignore]
     pgsql_errors = ()  # type: ignore[assignment,misc,unused-ignore]
     PGSQL_AVAILABLE = False
@@ -44,7 +48,9 @@ try:
     from pyodbc import Error as mssql_errors
 
     MSSQL_AVAILABLE = True
-except ImportError:
+    MSSQL_IMPORT_ERROR: ImportError | None = None
+except ImportError as _error:
+    MSSQL_IMPORT_ERROR = _error
     mssql = None  # type: ignore[assignment,unused-ignore]
     mssql_errors = ()  # type: ignore[assignment,misc,unused-ignore]
     MSSQL_AVAILABLE = False
@@ -59,6 +65,58 @@ from scavengr.utils.exceptions import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+# Motor → (nombre para el usuario, módulo, paquete de PyPI, extra de Scavengr)
+_DRIVERS = {
+    "postgresql": ("PostgreSQL", "psycopg2", "psycopg2", "postgres"),
+    "mysql": ("MySQL/MariaDB", "mysql.connector", "mysql-connector-python", "mysql"),
+    "mssql": ("SQL Server", "pyodbc", "pyodbc", "mssql"),
+}
+_ODBC_HINT = (
+    " (instala unixODBC y el driver ODBC de Microsoft: "
+    "https://learn.microsoft.com/sql/connect/odbc/download-odbc-driver-for-sql-server)"
+)
+
+
+def driver_unavailable(
+    engine_type: str, error: ImportError | None
+) -> MissingDependency:
+    """El error para un driver de Python que no se pudo importar, según por qué.
+
+    Si el paquete no está instalado, dice cómo instalarlo. Si está pero no carga
+    (pyodbc sin unixODBC, por ejemplo), lo dice con el error en una línea: pedir
+    ``pip install`` sería falso.
+
+    Args:
+        engine_type: ``postgresql``, ``mysql`` o ``mssql``.
+        error: El ``ImportError`` del import; None si solo se sabe que falta.
+
+    Returns:
+        MissingDependency: Para lanzar.
+    """
+    label, module, package, extra = _DRIVERS[engine_type]
+    if error is None or (
+        isinstance(error, ModuleNotFoundError)
+        and error.name in (module, module.split(".")[0])
+    ):
+        return MissingDependency(
+            f"Falta el driver de {label} ({package}). Instálalo con: "
+            f'pip install "scavengr[{extra}]"; scavengr info da la orden según cómo '
+            "instalaste Scavengr"
+        )
+    if isinstance(error, ModuleNotFoundError):
+        return MissingDependency(
+            f"El driver de {label} está instalado, pero no carga: falta el módulo "
+            f"{error.name}"
+        )
+    # Le falta una biblioteca del sistema. En una línea: en macOS el error de dlopen
+    # trae varias
+    detail = " ".join(str(error).split())
+    hint = _ODBC_HINT if engine_type == "mssql" else ""
+    return MissingDependency(
+        f"El driver de {label} está instalado, pero no carga: {detail}{hint}"
+    )
 
 
 def _config_value(
@@ -132,11 +190,20 @@ def _require_odbc_driver(driver: str) -> None:
     )
 
 
+_DEPRECATED_SINCE = (
+    "está obsoleto y se quitará en la 0.7: usa create_engine_from_config y scan "
+    "de scavengr.infrastructure.source"
+)
+
+
 class DatabaseConnector:
     """
     Clase base para conectores de bases de datos.
     Proporciona una interfaz común para diferentes tipos de bases de datos.
     """
+
+    # Los conectores de cada motor quedan obsoletos desde la 0.5 (avisan al crearse)
+    _deprecated: bool = False
 
     def __init__(self, config: dict[str, Any]) -> None:
         """
@@ -145,6 +212,12 @@ class DatabaseConnector:
         Args:
             config: Diccionario con la configuración de conexión
         """
+        if self._deprecated:
+            warnings.warn(
+                f"{type(self).__name__} {_DEPRECATED_SINCE}.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
         self.config = config
         self.connection: Any | None = None
         self.cursor: Any | None = None
@@ -246,7 +319,13 @@ class DatabaseConnector:
 
 
 class MSSQLConnector(DatabaseConnector):
-    """Conector específico para SQL Server."""
+    """Conector específico para SQL Server.
+
+    Obsoleto desde la 0.5; se quita en la 0.7. La extracción usa
+    :func:`scavengr.infrastructure.source.create_engine_from_config`.
+    """
+
+    _deprecated = True
 
     def connect(self) -> Any | None:
         """
@@ -260,11 +339,7 @@ class MSSQLConnector(DatabaseConnector):
             ConnectionFailed: Si hay un error al conectar
         """
         if not MSSQL_AVAILABLE:
-            raise MissingDependency(
-                "Falta el driver de SQL Server (pyodbc). Instálalo con: "
-                'pip install "scavengr[mssql]"; scavengr info da la orden según cómo '
-                "instalaste Scavengr"
-            )
+            raise driver_unavailable("mssql", MSSQL_IMPORT_ERROR)
 
         try:
             driver = _config_value(
@@ -306,7 +381,13 @@ class MSSQLConnector(DatabaseConnector):
 
 
 class MySQLConnector(DatabaseConnector):
-    """Conector específico para MySQL."""
+    """Conector específico para MySQL.
+
+    Obsoleto desde la 0.5; se quita en la 0.7. La extracción usa
+    :func:`scavengr.infrastructure.source.create_engine_from_config`.
+    """
+
+    _deprecated = True
 
     def connect(self) -> Any | None:
         """
@@ -320,12 +401,7 @@ class MySQLConnector(DatabaseConnector):
             ConnectionFailed: Si hay un error al conectar
         """
         if not MYSQL_AVAILABLE:
-            raise MissingDependency(
-                "Falta el driver de MySQL/MariaDB (mysql-connector-python). Instálalo "
-                "con: "
-                'pip install "scavengr[mysql]"; scavengr info da la orden según cómo '
-                "instalaste Scavengr"
-            )
+            raise driver_unavailable("mysql", MYSQL_IMPORT_ERROR)
 
         try:
             port = _config_value(
@@ -355,7 +431,13 @@ class MySQLConnector(DatabaseConnector):
 
 
 class PostgreSQLConnector(DatabaseConnector):
-    """Conector específico para PostgreSQL."""
+    """Conector específico para PostgreSQL.
+
+    Obsoleto desde la 0.5; se quita en la 0.7. La extracción usa
+    :func:`scavengr.infrastructure.source.create_engine_from_config`.
+    """
+
+    _deprecated = True
 
     def connect(self) -> Any | None:
         """
@@ -369,12 +451,7 @@ class PostgreSQLConnector(DatabaseConnector):
             ConnectionFailed: Si hay un error al conectar
         """
         if not PGSQL_AVAILABLE:
-            raise MissingDependency(
-                "Falta el driver de PostgreSQL (psycopg2). Instálalo con: "
-                'pip install "scavengr[postgres]"; scavengr info da la orden según '
-                "cómo "
-                "instalaste Scavengr"
-            )
+            raise driver_unavailable("postgresql", PGSQL_IMPORT_ERROR)
 
         try:
             port = _config_value(
@@ -405,6 +482,10 @@ def create_connector(config: dict[str, Any]) -> DatabaseConnector:
     """
     Fábrica de conectores - crea el conector apropiado según el tipo de base de datos.
 
+    Obsoleta desde la 0.5; se quita en la 0.7. La extracción usa
+    :func:`scavengr.infrastructure.source.create_engine_from_config` y
+    :func:`scavengr.infrastructure.source.scan`.
+
     Args:
         config: Configuración normalizada de la conexión (la de
             ``EnvConfigManager.get_db_config()``); el motor sale de ``type``.
@@ -415,16 +496,26 @@ def create_connector(config: dict[str, Any]) -> DatabaseConnector:
     Raises:
         UnsupportedSource: Si el tipo de base de datos no es soportado
     """
-    db_type = config.get("type", "").upper()
+    warnings.warn(
+        f"create_connector {_DEPRECATED_SINCE}.", DeprecationWarning, stacklevel=2
+    )
+    return _create_connector(config)
 
-    if db_type == "MSSQL":
-        return MSSQLConnector(config)
-    elif db_type == "MYSQL":
-        return MySQLConnector(config)
-    elif db_type == "POSTGRESQL":
-        return PostgreSQLConnector(config)
-    else:
+
+def _create_connector(config: dict[str, Any]) -> DatabaseConnector:
+    """:func:`create_connector` sin el aviso, para quien ya avisó."""
+    db_type = config.get("type", "").upper()
+    connectors: dict[str, type[DatabaseConnector]] = {
+        "MSSQL": MSSQLConnector,
+        "MYSQL": MySQLConnector,
+        "POSTGRESQL": PostgreSQLConnector,
+    }
+    if db_type not in connectors:
         raise UnsupportedSource(f"Tipo de base de datos no soportado: {db_type}")
+    with warnings.catch_warnings():
+        # Ya avisó quien llamó
+        warnings.simplefilter("ignore", DeprecationWarning)
+        return connectors[db_type](config)
 
 
 class ConnectionManager:
@@ -478,7 +569,7 @@ class ConnectionManager:
 
         # Obtiene la configuración y crea el conector
         db_config = self.config_manager.get_db_config(connection_name)
-        connector = create_connector(db_config)
+        connector = _create_connector(db_config)
 
         # Establece la conexión y la guarda
         connection = connector.connect()

@@ -15,6 +15,11 @@ import pytest
 
 from scavengr.utils import exceptions as E
 
+# Prueban a propósito los conectores y fábricas de la 0.0.5, obsoletos hasta la 0.7
+pytestmark = pytest.mark.filterwarnings(
+    "ignore:.*se quitará en la 0.7:DeprecationWarning"
+)
+
 RAIZ = Path(__file__).resolve().parents[2]
 
 # Las únicas excepciones de Python que el paquete lanza a propósito
@@ -152,6 +157,7 @@ def test_driver_que_falta(monkeypatch):
     from scavengr.infrastructure.database import connector as modulo
 
     monkeypatch.setattr(modulo, "PGSQL_AVAILABLE", False)
+    monkeypatch.setattr(modulo, "PGSQL_IMPORT_ERROR", None)
     c = modulo.PostgreSQLConnector(
         {"type": "postgresql", "host": "h", "name": "n", "user": "u", "password": "p"}
     )

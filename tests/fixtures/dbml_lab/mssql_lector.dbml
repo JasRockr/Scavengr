@@ -1,0 +1,69 @@
+// DBML generado por Scavengr
+// Fecha: <fecha>
+
+Project "Sistema de Base de Datos" {
+  database_type: "mssql"
+  note: '''
+    # "scv" Base de Datos
+    * 6 Tablas
+    * 21 Campos
+    * Relaciones: 4
+    * Índices: 2
+    * Escaneado por Scavengr - <fecha>
+  '''
+}
+
+// Avisos de visibilidad: este DBML puede estar incompleto.
+//   No se ven los valores por defecto de 2 columnas (dbo.clientes.saldo, ventas.pedidos.estado): falta el permiso VIEW DEFINITION. El DBML sale sin esos default.
+
+// Objetos de la base que esta versión no extrae:
+//   comentario: dbo.clientes
+
+Table dbo.clientes {
+  id int [pk, not null]
+  nombre varchar(100) [not null]
+  email varchar(255) [not null]
+  "NumeroDocumento" varchar(20)
+  "FechaNacimiento" date
+  saldo decimal(12,2)
+
+  indexes {
+    (email) [unique, name: '<generado por SQL Server>', note: 'tipo en la base: nonclustered']
+  }
+}
+
+Table rrhh.clientes {
+  codigo int [pk, not null]
+  salario decimal(12,2)
+  Religion varchar(30)
+}
+
+Table rrhh.empleados {
+  id int [pk, not null]
+  "CorreoElectronico" varchar(120)
+  cliente_codigo int [ref: > rrhh.clientes.codigo]
+}
+
+Table ventas.items {
+  pedido_id bigint [pk, not null, ref: > ventas.pedidos.id]
+  linea int [pk, not null]
+  producto varchar(50)
+}
+
+Table ventas.items_hist {
+  pedido_id bigint
+  linea int
+  nota nvarchar(max)
+}
+
+Table ventas.pedidos {
+  id bigint [pk, not null]
+  cliente_id int [not null, ref: > dbo.clientes.id]
+  estado varchar(20)
+
+  indexes {
+    (cliente_id, estado) [name: 'idx_ped_estado', note: 'tipo en la base: nonclustered']
+  }
+}
+
+Ref: ventas.items_hist.(pedido_id, linea) > ventas.items.(pedido_id, linea)

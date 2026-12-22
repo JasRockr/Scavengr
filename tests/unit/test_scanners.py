@@ -29,6 +29,12 @@ from scavengr.infrastructure.database.scanners import (
 # ===================================================================
 
 
+# Prueban a propósito los conectores y fábricas de la 0.0.5, obsoletos hasta la 0.7
+pytestmark = pytest.mark.filterwarnings(
+    "ignore:.*se quitará en la 0.7:DeprecationWarning"
+)
+
+
 @pytest.fixture
 def mock_mssql_connector():
     """Mock de conector SQL Server."""

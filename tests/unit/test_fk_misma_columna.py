@@ -7,27 +7,10 @@ jerárquicas
 (`jefe_id -> id`) se mantienen.
 """
 
-from unittest import mock
-
 from scavengr.application import ExtractMetadata, ValidateDBML
 from scavengr.core.entities import Column, DatabaseSchema, Relationship, Table
 from scavengr.infrastructure.formatters import DBMLFormatter
-
-
-def _scanner(foreign_keys):
-    scanner = mock.MagicMock()
-    scanner.get_tables.return_value = []
-    scanner.get_columns.return_value = [
-        ("public", "emp", "id", "int", None, None, "NO", None),
-        ("public", "emp", "jefe_id", "int", None, None, "YES", None),
-        ("public", "emp", "Id", "int", None, None, "YES", None),
-    ]
-    scanner.get_primary_keys.return_value = [("public", "emp", "id", 1)]
-    scanner.get_foreign_keys.return_value = foreign_keys
-    scanner.get_indexes.return_value = []
-    scanner.get_visibility_warnings.return_value = []
-    scanner.get_security_warnings.return_value = []
-    return scanner
+from tests.unit.fuente_falsa import catalogo, col, fk, fuente, tabla
 
 
 def _extraer(tmp_path, foreign_keys):
@@ -38,14 +21,15 @@ def _extraer(tmp_path, foreign_keys):
         "user": "u",
         "password": "p",
     }
+    emp = tabla(
+        "public",
+        "emp",
+        [col("id", "int", nullable=False), col("jefe_id", "int"), col("Id", "int")],
+        pk=["id"],
+        fks=foreign_keys,
+    )
     salida = tmp_path / "e.dbml"
-    with (
-        mock.patch("scavengr.application.extract.create_connector"),
-        mock.patch(
-            "scavengr.application.extract.create_scanner",
-            return_value=_scanner(foreign_keys),
-        ),
-    ):
+    with fuente(catalogo(emp)):
         result = ExtractMetadata(config).execute(str(salida))
     assert result.success, result.error_message
     return result, salida
@@ -55,8 +39,8 @@ def test_extract_omite_la_fk_y_lo_avisa(tmp_path):
     result, salida = _extraer(
         tmp_path,
         [
-            ("fk_misma", "public", "emp", "id", "public", "emp", "id", 1),
-            ("fk_jefe", "public", "emp", "jefe_id", "public", "emp", "id", 1),
+            fk(["id"], "public", "emp", ["id"], "fk_misma"),
+            fk(["jefe_id"], "public", "emp", ["id"], "fk_jefe"),
         ],
     )
     dbml = salida.read_text(encoding="utf-8")
@@ -75,9 +59,7 @@ def test_extract_omite_la_fk_y_lo_avisa(tmp_path):
 def test_distingue_mayusculas(tmp_path):
     """En PostgreSQL `"Id"` e `id` son columnas distintas: esa FK no es hacia sí
     misma."""
-    result, _ = _extraer(
-        tmp_path, [("fk_id", "public", "emp", "Id", "public", "emp", "id", 1)]
-    )
+    result, _ = _extraer(tmp_path, [fk(["Id"], "public", "emp", ["id"], "fk_id")])
     assert result.relationships_count == 1
     assert not [w for w in result.warnings if "fk_id" in w]
 

@@ -7,7 +7,7 @@
   "source": {
     "engine": "postgresql",
     "database": "scv",
-    "server_version": null
+    "server_version": "<versión del servidor>"
   },
   "extracted_at": "2026-01-01T00:00:00Z",
   "tables": [
@@ -16,7 +16,7 @@
       "name": "clientes",
       "kind": "table",
       "partition_of": null,
-      "comment": null,
+      "comment": "Maestro de clientes",
       "columns": [
         {
           "name": "id",
@@ -48,7 +48,7 @@
           "type": "character varying(255)",
           "nullable": false,
           "default": null,
-          "comment": null
+          "comment": "Correo de contacto"
         },
         {
           "name": "telefono",
@@ -108,13 +108,20 @@
         }
       ],
       "primary_key": {
-        "name": null,
+        "name": "clientes_pkey",
         "columns": [
           "id"
         ]
       },
       "foreign_keys": [],
-      "unique_constraints": [],
+      "unique_constraints": [
+        {
+          "name": "clientes_email_key",
+          "columns": [
+            "email"
+          ]
+        }
+      ],
       "indexes": [
         {
           "name": "clientes_email_key",
@@ -132,9 +139,46 @@
     },
     {
       "schema": "public",
-      "name": "eventos_2026",
-      "kind": "table",
+      "name": "eventos",
+      "kind": "partitioned_table",
       "partition_of": null,
+      "comment": null,
+      "columns": [
+        {
+          "name": "id",
+          "position": 1,
+          "type": "bigint",
+          "nullable": true,
+          "default": null,
+          "comment": null
+        },
+        {
+          "name": "fecha",
+          "position": 2,
+          "type": "date",
+          "nullable": true,
+          "default": null,
+          "comment": null
+        },
+        {
+          "name": "payload",
+          "position": 3,
+          "type": "jsonb",
+          "nullable": true,
+          "default": null,
+          "comment": null
+        }
+      ],
+      "primary_key": null,
+      "foreign_keys": [],
+      "unique_constraints": [],
+      "indexes": []
+    },
+    {
+      "schema": "public",
+      "name": "eventos_2026",
+      "kind": "partition",
+      "partition_of": "public.eventos",
       "comment": null,
       "columns": [
         {
@@ -208,7 +252,7 @@
         }
       ],
       "primary_key": {
-        "name": null,
+        "name": "clientes_pkey",
         "columns": [
           "codigo"
         ]
@@ -258,7 +302,7 @@
         }
       ],
       "primary_key": {
-        "name": null,
+        "name": "empleados_pkey",
         "columns": [
           "id"
         ]
@@ -320,7 +364,7 @@
         }
       ],
       "primary_key": {
-        "name": null,
+        "name": "items_pkey",
         "columns": [
           "pedido_id",
           "linea"
@@ -434,7 +478,7 @@
         }
       ],
       "primary_key": {
-        "name": null,
+        "name": "pedidos_pkey",
         "columns": [
           "id"
         ]
@@ -467,36 +511,37 @@
           "include": []
         }
       ]
-    }
-  ],
-  "unextracted": [
-    {
-      "kind": "comment",
-      "name": "public.clientes"
     },
     {
-      "kind": "comment",
-      "name": "public.clientes.email"
-    },
-    {
-      "kind": "partitioned_table",
-      "name": "public.eventos"
-    },
-    {
+      "schema": "ventas",
+      "name": "v_resumen",
       "kind": "view",
-      "name": "ventas.v_resumen"
+      "partition_of": null,
+      "comment": null,
+      "columns": [
+        {
+          "name": "cliente_id",
+          "position": 1,
+          "type": "integer",
+          "nullable": true,
+          "default": null,
+          "comment": null
+        },
+        {
+          "name": "t",
+          "position": 2,
+          "type": "double precision",
+          "nullable": true,
+          "default": null,
+          "comment": null
+        }
+      ],
+      "primary_key": null,
+      "foreign_keys": [],
+      "unique_constraints": [],
+      "indexes": []
     }
   ],
-  "warnings": [
-    {
-      "code": "unextracted",
-      "message": "La base tiene objetos que esta versión no extrae: 1 tabla particionada, 1 vista, 2 comentarios.",
-      "objects": [
-        "public.clientes",
-        "public.clientes.email",
-        "public.eventos",
-        "ventas.v_resumen"
-      ]
-    }
-  ]
+  "unextracted": [],
+  "warnings": []
 }

@@ -8,8 +8,11 @@ import pytest
 from scavengr import cli
 from scavengr.application import ExtractMetadata
 from scavengr.application.extract import ExtractionResult
+from scavengr.catalog import CatalogWarning
+from scavengr.core.catalog_projection import to_database_schema
 from scavengr.infrastructure.database.base_scanner import MetadataScanner
 from scavengr.infrastructure.database.scanners import MSSQLScanner
+from tests.unit.fuente_falsa import catalogo, col, fuente, tabla
 
 CONFIG = {
     "type": "postgresql",
@@ -53,29 +56,29 @@ class _Escaner(MetadataScanner):
         return self.filas["indices"]
 
 
-def _scanner(columnas=COLUMNAS, pks=(), avisos=()):
-    scanner = mock.MagicMock()
-    scanner.get_tables.return_value = []
-    scanner.get_columns.return_value = list(columnas)
-    scanner.get_primary_keys.return_value = list(pks)
-    scanner.get_foreign_keys.return_value = []
-    scanner.get_indexes.return_value = []
-    scanner.get_visibility_warnings.return_value = list(avisos)
-    return scanner
+def _catalogo(pks=(), avisos=(), sin_tablas=False):
+    """``public.clientes`` y ``rrhh.clientes``; ``pks``: ``{(schema, tabla): cols}``."""
+    pks = dict(pks)
+    tablas = [
+        tabla("public", "clientes", [col("id")], pk=pks.get(("public", "clientes"))),
+        tabla(
+            "rrhh",
+            "clientes",
+            [col("id"), col("codigo")],
+            pk=pks.get(("rrhh", "clientes")),
+        ),
+    ]
+    problemas = [CatalogWarning(code="limited_visibility", message=a) for a in avisos]
+    return catalogo(*([] if sin_tablas else tablas), avisos=problemas)
 
 
-def _ejecutar(scanner, tmp_path):
-    with (
-        mock.patch("scavengr.application.extract.create_connector"),
-        mock.patch("scavengr.application.extract.create_scanner", return_value=scanner),
-    ):
-        use_case = ExtractMetadata(CONFIG)
-        result = use_case.execute(str(tmp_path / "e.dbml"))
-        use_case._connect()
-        schema = use_case._normalize_to_domain_entities(
-            use_case._extract_raw_metadata()
-        )
-    return result, schema
+def _ejecutar(cat, tmp_path):
+    with fuente(cat):
+        result = ExtractMetadata(CONFIG).execute(str(tmp_path / "e.dbml"))
+    return result, to_database_schema(cat, name="scv")
+
+
+CON_PK = {("public", "clientes"): ["id"]}
 
 
 class TestPkPorEsquema:
@@ -83,7 +86,7 @@ class TestPkPorEsquema:
 
     def test_pk_de_rrhh_no_marca_public(self, tmp_path):
         result, schema = _ejecutar(
-            _scanner(pks=[("rrhh", "clientes", "codigo", 1)]), tmp_path
+            _catalogo(pks={("rrhh", "clientes"): ["codigo"]}), tmp_path
         )
 
         pks = {(t.schema, c.name) for t in schema.tables for c in t.columns if c.is_pk}
@@ -95,13 +98,13 @@ class TestAvisos:
         assert ExtractionResult(success=True).warnings == []
 
     def test_tablas_sin_ninguna_pk_visible(self, tmp_path):
-        result, _ = _ejecutar(_scanner(pks=[]), tmp_path)
+        result, _ = _ejecutar(_catalogo(), tmp_path)
 
         assert result.success is True
         assert any("llave primaria" in w for w in result.warnings), result.warnings
 
     def test_ninguna_tabla_visible(self, tmp_path):
-        result, _ = _ejecutar(_scanner(columnas=[]), tmp_path)
+        result, _ = _ejecutar(_catalogo(sin_tablas=True), tmp_path)
 
         assert any("ninguna tabla" in w for w in result.warnings), result.warnings
 
@@ -110,14 +113,12 @@ class TestAvisos:
             "No se ven los valores por defecto de 1 columna (dbo.t.c): "
             "falta el permiso VIEW DEFINITION."
         )
-        result, _ = _ejecutar(
-            _scanner(pks=[("public", "clientes", "id", 1)], avisos=[aviso]), tmp_path
-        )
+        result, _ = _ejecutar(_catalogo(pks=CON_PK, avisos=[aviso]), tmp_path)
 
         assert aviso in result.warnings
 
     def test_sin_avisos_cuando_todo_se_ve(self, tmp_path):
-        result, _ = _ejecutar(_scanner(pks=[("public", "clientes", "id", 1)]), tmp_path)
+        result, _ = _ejecutar(_catalogo(pks=CON_PK), tmp_path)
 
         assert result.warnings == []
 
@@ -140,25 +141,21 @@ class TestAvisosEnElDbml:
             "No se ven los valores por defecto de 1 columna (dbo.t.c): "
             "falta el permiso VIEW DEFINITION."
         )
-        _ejecutar(
-            _scanner(pks=[("public", "clientes", "id", 1)], avisos=[aviso]), tmp_path
-        )
+        _ejecutar(_catalogo(pks=CON_PK, avisos=[aviso]), tmp_path)
 
         lineas = self._dbml(tmp_path).splitlines()
         assert self.ENCABEZADO in lineas
         assert f"//   {aviso}" in lineas
 
     def test_sin_pk_visible_va_comentado(self, tmp_path):
-        result, _ = _ejecutar(_scanner(pks=[]), tmp_path)
+        result, _ = _ejecutar(_catalogo(), tmp_path)
 
         aviso = next(w for w in result.warnings if "llave primaria" in w)
         assert f"//   {aviso}" in self._dbml(tmp_path).splitlines()
 
     def test_aviso_de_varias_lineas_queda_comentado_entero(self, tmp_path):
         _ejecutar(
-            _scanner(
-                pks=[("public", "clientes", "id", 1)], avisos=["primera\nsegunda"]
-            ),
+            _catalogo(pks=CON_PK, avisos=["primera\nsegunda"]),
             tmp_path,
         )
 
@@ -167,7 +164,7 @@ class TestAvisosEnElDbml:
         assert "segunda" not in [linea.strip() for linea in lineas]
 
     def test_sin_avisos_no_hay_bloque(self, tmp_path):
-        _ejecutar(_scanner(pks=[("public", "clientes", "id", 1)]), tmp_path)
+        _ejecutar(_catalogo(pks=CON_PK), tmp_path)
 
         assert "Avisos de visibilidad" not in self._dbml(tmp_path)
 
