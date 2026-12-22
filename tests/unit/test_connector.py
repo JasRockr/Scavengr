@@ -820,3 +820,51 @@ class TestSesionSoloLectura:
         connector = MSSQLConnector(mssql_config)
         assert connector.session_warnings == []
         assert connector.read_only is False
+
+
+class TestDriverQueNoCarga:
+    """El driver instalado sin su biblioteca del sistema (pyodbc sin unixODBC) no es
+    un driver que falta: pedir ``pip install`` sería falso."""
+
+    SIN_LIBODBC = ImportError(
+        "dlopen(/x/pyodbc.so, 0x0002): Library not loaded: "
+        "/opt/homebrew/opt/unixodbc/lib/libodbc.2.dylib\n  Referenced from: /x",
+        name="pyodbc",
+    )
+
+    def test_mssql_instalado_sin_unixodbc(self):
+        from scavengr.utils.exceptions import MissingDependency
+
+        with (
+            mock.patch(
+                "scavengr.infrastructure.database.connector.MSSQL_AVAILABLE", False
+            ),
+            mock.patch(
+                "scavengr.infrastructure.database.connector.MSSQL_IMPORT_ERROR",
+                self.SIN_LIBODBC,
+            ),
+            pytest.raises(MissingDependency) as exc,
+        ):
+            MSSQLConnector({"type": "mssql", "host": "h", "name": "d"}).connect()
+        mensaje = str(exc.value)
+        assert "instalado, pero no carga" in mensaje
+        assert "libodbc.2.dylib Referenced from" in mensaje
+        assert "unixODBC" in mensaje and "pip install" not in mensaje
+
+    def test_driver_que_no_esta_instalado(self):
+        from scavengr.infrastructure.database.connector import driver_unavailable
+
+        error = ModuleNotFoundError("No module named 'psycopg2'", name="psycopg2")
+        mensaje = str(driver_unavailable("postgresql", error))
+        assert mensaje.startswith("Falta el driver de PostgreSQL (psycopg2)")
+        assert 'pip install "scavengr[postgres]"' in mensaje
+
+    def test_falta_un_modulo_del_que_depende(self):
+        from scavengr.infrastructure.database.connector import driver_unavailable
+
+        error = ModuleNotFoundError("No module named 'otro'", name="otro")
+        mensaje = str(driver_unavailable("mysql", error))
+        assert mensaje == (
+            "El driver de MySQL/MariaDB está instalado, pero no carga: "
+            "falta el módulo otro"
+        )
