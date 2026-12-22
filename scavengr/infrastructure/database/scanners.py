@@ -44,6 +44,26 @@ from scavengr.infrastructure.database.connector import (
 from scavengr.utils.constants import PostgreSQLOIDs
 from scavengr.utils.exceptions import UnsupportedSource
 
+# El tipo de una columna de SQL Server, completo como en el DDL (N18): lo usan el
+# escáner y la fuente con SQLAlchemy (F9). Alias: c = sys.columns, ty = sys.types
+MSSQL_TYPE_SQL = """
+            CASE
+                WHEN ty.is_user_defined = 1 THEN ty.name
+                WHEN ty.name IN ('varchar', 'char', 'varbinary', 'binary')
+                    THEN ty.name + '(' + CASE WHEN c.max_length = -1 THEN 'max'
+                        ELSE CAST(c.max_length AS varchar(10)) END + ')'
+                WHEN ty.name IN ('nvarchar', 'nchar')
+                    THEN ty.name + '(' + CASE WHEN c.max_length = -1 THEN 'max'
+                        ELSE CAST(c.max_length / 2 AS varchar(10)) END + ')'
+                WHEN ty.name IN ('decimal', 'numeric')
+                    THEN ty.name + '(' + CAST(c.precision AS varchar(10)) + ','
+                        + CAST(c.scale AS varchar(10)) + ')'
+                WHEN ty.name IN ('datetime2', 'time', 'datetimeoffset')
+                    THEN ty.name + '(' + CAST(c.scale AS varchar(10)) + ')'
+                ELSE ty.name
+            END
+"""
+
 
 class MSSQLScanner(MetadataScanner):
     """Escáner de metadatos específico para SQL Server."""
@@ -59,26 +79,13 @@ class MSSQLScanner(MetadataScanner):
         Returns:
             List[Tuple[Any, ...]]: Lista de columnas con sus propiedades
         """
-        query = """
+        # El f-string solo interpola la constante MSSQL_TYPE_SQL
+        query = f"""
         SELECT
             s.name AS schema_name,
             t.name AS table_name,
             c.name AS column_name,
-            CASE
-                WHEN ty.is_user_defined = 1 THEN ty.name
-                WHEN ty.name IN ('varchar', 'char', 'varbinary', 'binary')
-                    THEN ty.name + '(' + CASE WHEN c.max_length = -1 THEN 'max'
-                        ELSE CAST(c.max_length AS varchar(10)) END + ')'
-                WHEN ty.name IN ('nvarchar', 'nchar')
-                    THEN ty.name + '(' + CASE WHEN c.max_length = -1 THEN 'max'
-                        ELSE CAST(c.max_length / 2 AS varchar(10)) END + ')'
-                WHEN ty.name IN ('decimal', 'numeric')
-                    THEN ty.name + '(' + CAST(c.precision AS varchar(10)) + ','
-                        + CAST(c.scale AS varchar(10)) + ')'
-                WHEN ty.name IN ('datetime2', 'time', 'datetimeoffset')
-                    THEN ty.name + '(' + CAST(c.scale AS varchar(10)) + ')'
-                ELSE ty.name
-            END AS data_type,
+            {MSSQL_TYPE_SQL} AS data_type,
             CASE WHEN ty.name IN ('varchar', 'nvarchar', 'char', 'nchar')
                 THEN c.max_length
                 ELSE NULL
@@ -101,7 +108,7 @@ class MSSQLScanner(MetadataScanner):
             s.name NOT IN ('sys', 'INFORMATION_SCHEMA')
         ORDER BY
             s.name, t.name, c.column_id
-        """
+        """  # nosec B608
         return self._execute_query(query)
 
     def get_visibility_issues(self) -> list[CatalogWarning]:
