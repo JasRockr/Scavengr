@@ -6,10 +6,14 @@ escribe
 (validado con @dbml/core) y lo que leen después `validate` y `dictionary`.
 """
 
+import tempfile
+from pathlib import Path
+
 import pytest
 
 from scavengr.application import ExtractMetadata, GenerateDictionary, ValidateDBML
 from scavengr.config.env_config import EnvConfigManager
+from scavengr.core.catalog_projection import to_database_schema
 from scavengr.core.entities import DatabaseSchema
 from scavengr.infrastructure.formatters import DBMLFormatter
 from scavengr.infrastructure.parsers import DBMLParser
@@ -34,14 +38,13 @@ def _fk_set(relationships):
 
 
 def _extraer(env_file):
-    """Esquema de dominio tal como lo arma `extract`, sin pasar por el DBML."""
+    """Esquema de dominio del que `extract` escribe el DBML, sin pasar por el DBML:
+    la proyección del catálogo de la extracción."""
     config = EnvConfigManager(str(env_file)).get_db_config()
-    use_case = ExtractMetadata(config)
-    use_case._connect()
-    try:
-        return use_case._normalize_to_domain_entities(use_case._extract_raw_metadata())
-    finally:
-        use_case._disconnect()
+    with tempfile.TemporaryDirectory() as tmp:
+        result = ExtractMetadata(config).execute(str(Path(tmp) / "e.dbml"))
+    assert result.success, result.error_message
+    return to_database_schema(result.catalog, name=config["name"])
 
 
 @pytest.mark.parametrize("engine", ENGINES)

@@ -7,7 +7,7 @@
   "source": {
     "engine": "mssql",
     "database": "scv",
-    "server_version": null
+    "server_version": "<versión del servidor>"
   },
   "extracted_at": "2026-01-01T00:00:00Z",
   "tables": [
@@ -16,7 +16,7 @@
       "name": "clientes",
       "kind": "table",
       "partition_of": null,
-      "comment": null,
+      "comment": "Maestro de clientes",
       "columns": [
         {
           "name": "id",
@@ -68,13 +68,20 @@
         }
       ],
       "primary_key": {
-        "name": null,
+        "name": "<generado por SQL Server>",
         "columns": [
           "id"
         ]
       },
       "foreign_keys": [],
-      "unique_constraints": [],
+      "unique_constraints": [
+        {
+          "name": "<generado por SQL Server>",
+          "columns": [
+            "email"
+          ]
+        }
+      ],
       "indexes": [
         {
           "name": "<generado por SQL Server>",
@@ -123,7 +130,7 @@
         }
       ],
       "primary_key": {
-        "name": null,
+        "name": "<generado por SQL Server>",
         "columns": [
           "codigo"
         ]
@@ -165,7 +172,7 @@
         }
       ],
       "primary_key": {
-        "name": null,
+        "name": "<generado por SQL Server>",
         "columns": [
           "id"
         ]
@@ -219,7 +226,7 @@
         }
       ],
       "primary_key": {
-        "name": null,
+        "name": "pk_items",
         "columns": [
           "pedido_id",
           "linea"
@@ -325,7 +332,7 @@
         }
       ],
       "primary_key": {
-        "name": null,
+        "name": "<generado por SQL Server>",
         "columns": [
           "id"
         ]
@@ -364,19 +371,6 @@
       ]
     }
   ],
-  "unextracted": [
-    {
-      "kind": "comment",
-      "name": "dbo.clientes"
-    }
-  ],
-  "warnings": [
-    {
-      "code": "unextracted",
-      "message": "La base tiene objetos que esta versión no extrae: 1 comentario.",
-      "objects": [
-        "dbo.clientes"
-      ]
-    }
-  ]
+  "unextracted": [],
+  "warnings": []
 }

@@ -22,21 +22,10 @@ from scavengr.infrastructure.database.scanners import (
 )
 from scavengr.infrastructure.formatters import DBMLFormatter
 from scavengr.infrastructure.parsers import DBMLParser
+from tests.unit.fuente_falsa import catalogo, col, fk, fuente, indice, tabla
 
 
-def _col(table, name, dtype="int", default=None, schema="public"):
-    return (schema, table, name, dtype, None, None, "YES", default)
-
-
-def _extraer(tmp_path, columns, pks=(), fks=(), indexes=(), unextracted=()):
-    scanner = mock.MagicMock()
-    scanner.get_columns.return_value = list(columns)
-    scanner.get_primary_keys.return_value = list(pks)
-    scanner.get_foreign_keys.return_value = list(fks)
-    scanner.get_indexes.return_value = list(indexes)
-    scanner.get_visibility_warnings.return_value = []
-    scanner.get_security_warnings.return_value = []
-    scanner.get_unextracted_objects.return_value = list(unextracted)
+def _extraer(tmp_path, *tablas, no_extraidos=()):
     config = {
         "type": "postgresql",
         "host": "h",
@@ -45,10 +34,7 @@ def _extraer(tmp_path, columns, pks=(), fks=(), indexes=(), unextracted=()):
         "password": "p",
     }
     salida = tmp_path / "e.dbml"
-    with (
-        mock.patch("scavengr.application.extract.create_connector"),
-        mock.patch("scavengr.application.extract.create_scanner", return_value=scanner),
-    ):
+    with fuente(catalogo(*tablas, no_extraidos=no_extraidos)):
         result = ExtractMetadata(config).execute(str(salida))
     assert result.success, result.error_message
     assert ValidateDBML().execute(str(salida)).get_errors() == [], (
@@ -66,25 +52,37 @@ def _aviso(result, *partes):
 def test_n19_fk_hacia_tabla_no_extraida(tmp_path):
     result, dbml = _extraer(
         tmp_path,
-        [_col("a", "id"), _col("a", "b_id")],
-        fks=[("fk_ab", "public", "a", "b_id", "otro", "b", "id", 1)],
+        tabla(
+            "public",
+            "a",
+            [col("id", "int"), col("b_id", "int")],
+            fks=[fk(["b_id"], "otro", "b", ["id"], "fk_ab")],
+        ),
     )
     assert "// Ref fk_ab: public.a.b_id > otro.b.id" in dbml
     assert "[ref:" not in dbml
     _aviso(result, "fk_ab", "otro.b")
 
 
-def test_n20_pk_e_indice_de_tabla_sin_columnas_visibles(tmp_path):
+def test_n20_pk_con_columnas_que_la_tabla_no_muestra(tmp_path):
     result, dbml = _extraer(
         tmp_path,
-        [_col("a", "id")],
-        pks=[("otro", "z", "id", 1)],
-        indexes=[("otro", "z", "ix_z", "btree", True, ["id"], [False])],
+        tabla("public", "a", [col("id", "int")]),
+        tabla("otro", "z", [col("nombre", "text")], pk=["id"]),
     )
     assert "// PK de otro.z: (id)" in dbml
-    assert "// Índice de otro.z: (id) [type: btree, unique, name: 'ix_z']" in dbml
     _aviso(result, "otro.z", "PK")
-    _aviso(result, "otro.z", "ix_z")
+
+
+def test_n20_indice_de_tabla_que_no_esta_en_el_dbml():
+    """El formatter comenta el índice de una tabla que el DBML no tiene."""
+    indice = Index(table="z", schema="otro", columns=["id"], name="ix_z", unique=True)
+    formatter = DBMLFormatter(
+        schema=DatabaseSchema(name="x", tables=[], indexes=[indice]), metadata={}
+    )
+    dbml = formatter.format()
+    assert "// Índice de otro.z: (id) [unique, name: 'ix_z']" in dbml
+    assert any("ix_z" in gap and "otro.z" in gap for gap in formatter.gaps)
 
 
 def test_n21_tipo_de_indice_que_dbml_no_admite():
@@ -100,7 +98,10 @@ def test_n21_tipo_de_indice_que_dbml_no_admite():
 
 def test_n22_default_con_comilla_invertida(tmp_path):
     result, dbml = _extraer(
-        tmp_path, [_col("a", "id"), _col("a", "s", "text", "'a`b'::text")]
+        tmp_path,
+        tabla(
+            "public", "a", [col("id", "int"), col("s", "text", default="'a`b'::text")]
+        ),
     )
     assert (
         "  s text // default en la base: 'a`b'::text (DBML no admite ` dentro de una "
@@ -112,8 +113,12 @@ def test_n22_default_con_comilla_invertida(tmp_path):
 def test_n23_nombre_con_comillas_dobles(tmp_path):
     result, dbml = _extraer(
         tmp_path,
-        [_col("a", "id"), _col("a", 'raro"nombre')],
-        indexes=[("public", "a", "ix_raro", "btree", False, ['raro"nombre'], [False])],
+        tabla(
+            "public",
+            "a",
+            [col("id", "int"), col('raro"nombre', "int")],
+            indices=[indice("ix_raro", ['raro"nombre'], method="btree")],
+        ),
     )
     assert "\"raro'nombre\" int [note: 'nombre en la base: raro\"nombre']" in dbml
     assert "(\"raro'nombre\") [type: btree, name: 'ix_raro']" in dbml
@@ -142,16 +147,19 @@ def test_n25_expresion_de_mysql_conserva_el_original():
 
 
 def test_n26_objetos_no_extraidos(tmp_path):
+    """La vista, la tabla particionada y los comentarios están en el catálogo, pero
+    el DBML del 1c2 (el de la 0.0.5) los sigue listando como no extraídos."""
     result, dbml = _extraer(
         tmp_path,
-        [_col("clientes", "id")],
-        unextracted=[
-            ("vista", "ventas.v_resumen"),
-            ("tabla particionada", "public.eventos"),
-            ("comentario", "public.clientes"),
-            ("comentario", "public.clientes.email"),
-            ("tabla sin columnas", "public.vacia"),
-        ],
+        tabla(
+            "public",
+            "clientes",
+            [col("id", "int"), col("email", "text", comment="Correo")],
+            comment="Maestro",
+        ),
+        tabla("public", "eventos", [col("id", "int")], kind="partitioned_table"),
+        tabla("ventas", "v_resumen", [col("total", "numeric")], kind="view"),
+        no_extraidos=[("tabla sin columnas", "public.vacia")],
     )
     aviso = _aviso(result, "no extrae")
     for parte in (

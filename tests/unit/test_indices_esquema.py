@@ -2,10 +2,11 @@
 
 from unittest import mock
 
-from scavengr.application import ExtractMetadata
+from scavengr.core.catalog_projection import to_database_schema
 from scavengr.core.entities import Column, DatabaseSchema, Index, Table
 from scavengr.infrastructure.database.scanners import MSSQLScanner
 from scavengr.infrastructure.formatters import DBMLFormatter
+from tests.unit.fuente_falsa import catalogo, col, indice, tabla
 
 
 def _schema(indexes):
@@ -57,43 +58,31 @@ def test_indice_del_parser_con_tabla_completa():
     assert "idx_codigo" not in _bloque(dbml, "public.clientes")
 
 
-def test_extract_guarda_el_esquema_del_indice(tmp_path):
-    scanner = mock.MagicMock()
-    scanner.get_tables.return_value = []
-    scanner.get_columns.return_value = [
-        ("public", "clientes", "email", "varchar", None, None, "YES", None),
-        ("rrhh", "clientes", "codigo", "int", None, None, "NO", None),
-    ]
-    scanner.get_primary_keys.return_value = [("rrhh", "clientes", "codigo", 1)]
-    scanner.get_foreign_keys.return_value = []
-    scanner.get_indexes.return_value = [
-        ("public", "clientes", "clientes_email_key", "btree", True, ["email"], [False])
-    ]
-    scanner.get_visibility_warnings.return_value = []
-    scanner.get_security_warnings.return_value = []
-    config = {
-        "type": "postgresql",
-        "host": "h",
-        "name": "scv",
-        "user": "u",
-        "password": "p",
-    }
-    with (
-        mock.patch("scavengr.application.extract.create_connector"),
-        mock.patch("scavengr.application.extract.create_scanner", return_value=scanner),
-    ):
-        use_case = ExtractMetadata(config)
-        use_case._connect()
-        schema = use_case._normalize_to_domain_entities(
-            use_case._extract_raw_metadata()
-        )
+def test_extract_guarda_el_esquema_del_indice():
+    """El índice de ``public.clientes`` llega al DBML con su esquema, no solo con el
+    nombre de la tabla (hay otra ``clientes`` en ``rrhh``)."""
+    cat = catalogo(
+        tabla(
+            "public",
+            "clientes",
+            [col("email", "varchar")],
+            indices=[indice("clientes_email_key", ["email"], unique=True)],
+        ),
+        tabla(
+            "rrhh", "clientes", [col("codigo", "int", nullable=False)], pk=["codigo"]
+        ),
+    )
+    schema = to_database_schema(cat, name="scv")
 
-    (indice,) = schema.indexes
-    assert (indice.schema, indice.table, indice.name) == (
+    (ix,) = schema.indexes
+    assert (ix.schema, ix.table, ix.name) == (
         "public",
         "clientes",
         "clientes_email_key",
     )
+    dbml = DBMLFormatter(schema=schema, metadata=schema.metadata).format()
+    assert "clientes_email_key" in _bloque(dbml, "public.clientes")
+    assert "clientes_email_key" not in _bloque(dbml, "rrhh.clientes")
 
 
 def test_mssql_no_lista_la_pk_como_indice():

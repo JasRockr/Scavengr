@@ -28,6 +28,9 @@ CASOS = [(m, u) for m in ("postgres", "mariadb", "mssql") for u in ("lector", "a
 # (PK__clientes__3213E83F...): cambia en cada instancia, no es parte del esquema
 NOMBRE_GENERADO = re.compile(r"^(PK|FK|UQ|DF|CK)__.+__[0-9A-F]{8,16}$")
 GENERADO = "<generado por SQL Server>"
+# Las imágenes del laboratorio tienen etiquetas flotantes (postgres:16, mariadb:10.11,
+# 2022-latest): el dorado fija la versión mayor, no la de parche
+VERSION_MAYOR = {"postgres": "16.", "mariadb": "10.11.", "mssql": "16."}
 
 
 def _textos(valor):
@@ -66,6 +69,11 @@ def _estable(datos: dict, motor: str) -> dict:
     datos = dict(datos)
     datos["extracted_at"] = "2026-01-01T00:00:00Z"
     datos["generator"] = {"name": "scavengr", "version": "0.0.0"}
+    if datos["source"].get("server_version"):
+        datos["source"] = {
+            **datos["source"],
+            "server_version": "<versión del servidor>",
+        }
     if motor == "mssql":
         datos = _sin_nombres_generados(datos)
     return datos
@@ -90,6 +98,7 @@ def test_catalogo_del_laboratorio(lab_env_file, tmp_path, motor, usuario):
             "la contraseña está en el catálogo"
         )
     jsonschema.validate(datos, json.loads(ESQUEMA.read_text(encoding="utf-8")))
+    assert datos["source"]["server_version"].startswith(VERSION_MAYOR[motor])
 
     dorado = DORADOS / f"{MOTOR[motor]}_{usuario}.json"
     if os.environ.get("SCAVENGR_REGENERAR_DORADOS") == "1":

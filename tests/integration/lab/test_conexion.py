@@ -13,6 +13,7 @@ import pytest
 
 from scavengr.config.env_config import EnvConfigManager
 from scavengr.infrastructure.database import create_connector
+from scavengr.infrastructure.source import create_engine_from_config
 
 pytestmark = pytest.mark.lab
 
@@ -42,6 +43,30 @@ def _identidad(env_file, engine):
     finally:
         connector.close()
     return base, bool(tiene_tabla)
+
+
+def _identidad_fuente(env_file, engine):
+    """La misma consulta con el Engine de la fuente de SQLAlchemy (la de extract)."""
+    config = EnvConfigManager(str(env_file)).get_db_config()
+    sa_engine = create_engine_from_config(config)
+    try:
+        with sa_engine.connect() as connection:
+            base, tiene_tabla = connection.exec_driver_sql(IDENTIDAD[engine]).one()
+    finally:
+        sa_engine.dispose()
+    return base, bool(tiene_tabla)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_la_fuente_respeta_db_port(lab_env_file, engine):
+    """[C1] DB_PORT (y DB_DRIVER en SQL Server) llegan al Engine de la fuente."""
+    assert _identidad_fuente(lab_env_file(engine), engine) == ("scv", True)
+
+
+@pytest.mark.parametrize("engine", ["postgres", "mssql"])
+def test_la_fuente_con_punto_y_coma_en_la_contrasena(lab_env_file, engine):
+    """[A6][F2] El `;` de `Lect0r!;x=1` no corta la cadena: la URL va por partes."""
+    assert _identidad_fuente(lab_env_file(engine, "lector"), engine) == ("scv", True)
 
 
 @pytest.mark.parametrize("engine", ENGINES)

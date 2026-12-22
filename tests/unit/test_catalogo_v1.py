@@ -9,7 +9,6 @@ en español y los objetos afectados), y v1 solo admite campos opcionales nuevos.
 import json
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
-from unittest import mock
 
 import pytest
 
@@ -199,135 +198,68 @@ class TestModelo:
             _catalogo().parse_catalog(json.dumps(datos))
 
 
-# --- Lo que produce extract (escáner simulado) ---------------------------------------
-
-COLUMNAS = [
-    ("ventas", "items", "pedido_id", "bigint", None, None, "NO", None),
-    ("ventas", "items", "linea", "integer", None, None, "NO", None),
-    ("ventas", "items_hist", "pedido_id", "bigint", None, None, "NO", None),
-    ("ventas", "items_hist", "linea", "integer", None, None, "NO", None),
-    ("ventas", "pedidos", "id", "bigint", None, None, "NO", None),
-    ("ventas", "pedidos", "estado", "varchar", 20, None, "YES", "'nuevo'"),
-]
-
-
-def _scanner(pks=None, fks=None, avisos=(), problemas=(), no_extraidos=()):
-    scanner = mock.MagicMock()
-    scanner.get_tables.return_value = []
-    scanner.get_columns.return_value = list(COLUMNAS)
-    # La PK compuesta llega desordenada: el catálogo la ordena por posición
-    scanner.get_primary_keys.return_value = (
-        list(pks)
-        if pks is not None
-        else [
-            ("ventas", "items", "linea", 2),
-            ("ventas", "items", "pedido_id", 1),
-            ("ventas", "pedidos", "id", 1),
-        ]
-    )
-    scanner.get_foreign_keys.return_value = (
-        list(fks)
-        if fks is not None
-        else [
-            (
-                "fk_hist",
-                "ventas",
-                "items_hist",
-                "pedido_id",
-                "ventas",
-                "items",
-                "pedido_id",
-                1,
-            ),
-            ("fk_hist", "ventas", "items_hist", "linea", "ventas", "items", "linea", 2),
-        ]
-    )
-    scanner.get_indexes.return_value = [
-        ("ventas", "pedidos", "idx_lower", "btree", False, ["lower(estado)"], [True])
-    ]
-    scanner.get_visibility_warnings.return_value = list(avisos)
-    scanner.get_visibility_issues.return_value = list(problemas)
-    scanner.get_unextracted_objects.return_value = list(no_extraidos)
-    scanner.get_security_warnings.return_value = []
-    return scanner
-
-
-def _extraer(scanner, tmp_path):
-    from scavengr.application import ExtractMetadata
-
-    with (
-        mock.patch("scavengr.application.extract.create_connector"),
-        mock.patch("scavengr.application.extract.create_scanner", return_value=scanner),
-    ):
-        result = ExtractMetadata(dict(CONFIG)).execute(str(tmp_path / "e.dbml"))
-    assert result.success, result.error_message
-    return result
+# --- Lo que arma la fuente y lo que extract saca de él para el DBML -------------------
 
 
 def _tabla(catalogo, schema, name):
     return next(t for t in catalogo.tables if (t.schema_name, t.name) == (schema, name))
 
 
-class TestExtractProduceElCatalogo:
-    def test_el_resultado_trae_el_catalogo(self, tmp_path):
-        catalogo = _extraer(_scanner(), tmp_path).catalog
-        assert catalogo is not None
-        assert catalogo.schema_version == "scavengr.catalog/v1"
-        assert catalogo.source.engine == "postgresql"
-        assert catalogo.source.database == "scv"
-        assert catalogo.extracted_at.tzinfo is not None
+def _ventas():
+    """Tablas de ventas del laboratorio, con la FK compuesta y la vista."""
+    from tests.unit.fuente_falsa import catalogo, col, fk, indice, tabla
 
-    def test_pk_compuesta_en_el_orden_de_la_restriccion(self, tmp_path):
-        catalogo = _extraer(_scanner(), tmp_path).catalog
-        assert _tabla(catalogo, "ventas", "items").primary_key.columns == [
-            "pedido_id",
-            "linea",
-        ]
-
-    def test_fk_compuesta_en_orden(self, tmp_path):
-        catalogo = _extraer(_scanner(), tmp_path).catalog
-        (fk,) = _tabla(catalogo, "ventas", "items_hist").foreign_keys
-        assert (fk.name, fk.columns, fk.referred_schema, fk.referred_table) == (
-            "fk_hist",
-            ["pedido_id", "linea"],
+    return catalogo(
+        tabla(
             "ventas",
             "items",
+            [col("pedido_id", "bigint", nullable=False), col("linea", nullable=False)],
+            pk=["pedido_id", "linea"],
+        ),
+        tabla(
+            "ventas",
+            "items_hist",
+            [col("pedido_id", "bigint", nullable=False), col("linea", nullable=False)],
+            fks=[
+                fk(
+                    ["pedido_id", "linea"],
+                    "ventas",
+                    "items",
+                    ["pedido_id", "linea"],
+                    "fk_hist",
+                )
+            ],
+        ),
+        tabla(
+            "ventas",
+            "pedidos",
+            [
+                col("id", "bigint", nullable=False),
+                col(
+                    "estado", "character varying(20)", default="'nuevo'", comment="Fase"
+                ),
+            ],
+            pk=["id"],
+            pk_nombre="pedidos_pkey",
+            indices=[indice("idx_lower", [("expr", "lower(estado)")], method="btree")],
+            comment="Pedidos",
+        ),
+        tabla("ventas", "v_resumen", [col("total", "numeric")], kind="view"),
+        no_extraidos=[("trigger", "ventas.pedidos.tg_auditoria")],
+    )
+
+
+class TestAvisosDeLaFuente:
+    """Los avisos con código que arma la fuente (``inspector._warnings``)."""
+
+    def _avisos(self, tablas=(), problemas=(), no_extraidos=()):
+        from scavengr.infrastructure.source import inspector
+
+        return inspector._warnings(
+            list(tablas), list(problemas), list(no_extraidos), [], []
         )
-        assert fk.referred_columns == ["pedido_id", "linea"]
 
-    def test_indice_por_expresion(self, tmp_path):
-        catalogo = _extraer(_scanner(), tmp_path).catalog
-        (indice,) = _tabla(catalogo, "ventas", "pedidos").indexes
-        assert indice.elements[0].expression == "lower(estado)"
-        assert indice.elements[0].column is None
-
-    def test_columna_con_tipo_completo_y_default(self, tmp_path):
-        catalogo = _extraer(_scanner(), tmp_path).catalog
-        estado = _tabla(catalogo, "ventas", "pedidos").columns[1]
-        assert (estado.name, estado.position, estado.nullable) == ("estado", 2, True)
-        assert estado.default == "'nuevo'"
-
-    def test_sin_host_puerto_usuario_ni_contrasena(self, tmp_path):
-        texto = _extraer(_scanner(), tmp_path).catalog.to_json()
-        for secreto in ("db.interna", "5433", "lector", "Secreto"):
-            assert secreto not in texto, secreto
-
-    def test_no_extraidos_con_codigo_estable(self, tmp_path):
-        scanner = _scanner(
-            no_extraidos=[
-                ("vista", "ventas.v_resumen"),
-                ("tabla particionada", "public.e"),
-            ]
-        )
-        catalogo = _extraer(scanner, tmp_path).catalog
-        assert [(u.kind, u.name) for u in catalogo.unextracted] == [
-            ("view", "ventas.v_resumen"),
-            ("partitioned_table", "public.e"),
-        ]
-        (aviso,) = [w for w in catalogo.warnings if w.code == "unextracted"]
-        assert aviso.objects == ["ventas.v_resumen", "public.e"]
-
-    def test_aviso_estructurado_del_escaner(self, tmp_path):
+    def test_aviso_estructurado_del_escaner(self):
         from scavengr.catalog import CatalogWarning
 
         problema = CatalogWarning(
@@ -337,35 +269,55 @@ class TestExtractProduceElCatalogo:
             ),
             objects=["ventas.pedidos.estado"],
         )
-        scanner = _scanner(avisos=[problema.message], problemas=[problema])
-        result = _extraer(scanner, tmp_path)
-        assert problema.message in result.warnings
-        assert problema in result.catalog.warnings
+        assert problema in self._avisos(_ventas().tables, [problema])
 
-    def test_aviso_de_texto_sin_codigo_no_se_pierde(self, tmp_path):
-        """Un escáner que solo da texto (uno propio, por ejemplo): el aviso llega
-        igual."""
-        scanner = _scanner(avisos=["No veo la tabla x"])
-        (aviso,) = [
-            w
-            for w in _extraer(scanner, tmp_path).catalog.warnings
-            if w.message == "No veo la tabla x"
+    def test_sin_pk_visible(self):
+        from tests.unit.fuente_falsa import col, tabla
+
+        avisos = self._avisos([tabla("public", "t", [col("id")])])
+        assert [a.code for a in avisos] == ["no_primary_keys"]
+        assert avisos[0].objects == ["public.t"]
+
+    def test_una_vista_sin_pk_no_cuenta(self):
+        """Una vista no tiene PK: el aviso mira solo las tablas."""
+        from tests.unit.fuente_falsa import col, tabla
+
+        avisos = self._avisos([tabla("public", "v", [col("id")], kind="view")])
+        assert [a.code for a in avisos] == ["no_tables"]
+
+    def test_no_extraidos_con_codigo_estable(self):
+        from scavengr.infrastructure.source import inspector
+
+        pares = [("vista", "ventas.v_resumen"), ("tabla particionada", "public.e")]
+        assert [(u.kind, u.name) for u in inspector.catalog_unextracted(pares)] == [
+            ("view", "ventas.v_resumen"),
+            ("partitioned_table", "public.e"),
         ]
-        assert aviso.code == "limited_visibility"
+        (aviso,) = [
+            a for a in self._avisos(no_extraidos=pares) if a.code == "unextracted"
+        ]
+        assert aviso.objects == ["ventas.v_resumen", "public.e"]
 
-    def test_sin_pk_visible(self, tmp_path):
-        catalogo = _extraer(_scanner(pks=[]), tmp_path).catalog
-        assert "no_primary_keys" in {w.code for w in catalogo.warnings}
+    def test_etiqueta_desconocida_no_corta_ni_se_pierde(self):
+        from scavengr.infrastructure.source import inspector
 
-    def test_fk_hacia_una_tabla_fuera_del_catalogo(self, tmp_path):
-        fks = [("fk_x", "ventas", "pedidos", "id", "rrhh", "clientes", "id", 1)]
-        catalogo = _extraer(_scanner(fks=fks), tmp_path).catalog
-        (aviso,) = [w for w in catalogo.warnings if w.code == "fk_outside_catalog"]
-        assert aviso.objects == ["ventas.pedidos -> rrhh.clientes"]
-        # La FK es real: sigue en el catálogo
-        assert _tabla(catalogo, "ventas", "pedidos").foreign_keys[0].referred_table == (
-            "clientes"
+        (item,) = inspector.catalog_unextracted([("secuencia", "public.s")])
+        assert (item.kind, item.name) == ("other", "public.s")
+
+    def test_fk_hacia_una_tabla_fuera_del_catalogo(self):
+        from tests.unit.fuente_falsa import col, fk, tabla
+
+        pedidos = tabla(
+            "ventas",
+            "pedidos",
+            [col("id")],
+            pk=["id"],
+            fks=[fk(["id"], "rrhh", "clientes", ["id"], "fk_x")],
         )
+        (aviso,) = [
+            a for a in self._avisos([pedidos]) if a.code == "fk_outside_catalog"
+        ]
+        assert aviso.objects == ["ventas.pedidos -> rrhh.clientes"]
 
     def test_todas_las_etiquetas_de_los_escaneres_tienen_codigo(self):
         """Cada etiqueta de objeto no extraído (la lista que usa la consola) tiene su
@@ -375,9 +327,130 @@ class TestExtractProduceElCatalogo:
 
         assert set(UNEXTRACTED_PLURALS) == set(UNEXTRACTED_KINDS)
 
-    def test_etiqueta_desconocida_no_corta_ni_se_pierde(self, tmp_path):
-        scanner = _scanner(no_extraidos=[("secuencia", "public.s")])
-        catalogo = _extraer(scanner, tmp_path).catalog
-        assert [(u.kind, u.name) for u in catalogo.unextracted] == [
-            ("other", "public.s")
+
+class TestDelCatalogoAlDbml:
+    """``core.catalog_projection``: el DBML de la 0.0.5 a partir del catálogo."""
+
+    def _esquema(self, catalogo=None):
+        from scavengr.core.catalog_projection import to_database_schema
+
+        return to_database_schema(catalogo or _ventas(), name="scv")
+
+    def test_la_vista_no_va_como_tabla_y_se_lista(self):
+        esquema = self._esquema()
+        assert [(t.schema, t.name) for t in esquema.tables] == [
+            ("ventas", "items"),
+            ("ventas", "items_hist"),
+            ("ventas", "pedidos"),
         ]
+        assert ("vista", "ventas.v_resumen") in esquema.metadata["unextracted"]
+
+    def test_comentarios_y_no_extraidos_ordenados_como_la_005(self):
+        assert self._esquema().metadata["unextracted"] == [
+            ("comentario", "ventas.pedidos"),
+            ("comentario", "ventas.pedidos.estado"),
+            ("trigger", "ventas.pedidos.tg_auditoria"),
+            ("vista", "ventas.v_resumen"),
+        ]
+
+    def test_tabla_particionada_y_su_particion(self):
+        from tests.unit.fuente_falsa import catalogo, col, tabla
+
+        esquema = self._esquema(
+            catalogo(
+                tabla("public", "eventos", [col("id")], kind="partitioned_table"),
+                tabla(
+                    "public",
+                    "eventos_2026",
+                    [col("id")],
+                    kind="partition",
+                    partition_of="public.eventos",
+                ),
+            )
+        )
+        assert [t.name for t in esquema.tables] == ["eventos_2026"]
+        assert esquema.metadata["unextracted"] == [
+            ("tabla particionada", "public.eventos")
+        ]
+
+    def test_pk_compuesta_en_el_orden_de_la_restriccion(self):
+        items = next(t for t in self._esquema().tables if t.name == "items")
+        assert [c.name for c in items.columns if c.is_pk] == ["pedido_id", "linea"]
+
+    def test_fk_compuesta_en_orden(self):
+        (rel,) = self._esquema().relationships
+        assert (rel.from_table, rel.to_table, rel.constraint_name) == (
+            "ventas.items_hist",
+            "ventas.items",
+            "fk_hist",
+        )
+        assert rel.column_pairs() == [("pedido_id", "pedido_id"), ("linea", "linea")]
+
+    def test_indice_por_expresion(self):
+        (ix,) = self._esquema().indexes
+        assert (ix.schema, ix.table, ix.name, ix.index_type) == (
+            "ventas",
+            "pedidos",
+            "idx_lower",
+            "btree",
+        )
+        assert (ix.columns, ix.expressions) == (["lower(estado)"], [True])
+
+    def test_columna_con_tipo_y_default_sin_comentario(self):
+        """El DBML del 1c2 es el de la 0.0.5: el comentario va en la lista, no en la
+        columna (llega al DBML en el 1d)."""
+        pedidos = next(t for t in self._esquema().tables if t.name == "pedidos")
+        estado = pedidos.columns[1]
+        assert (estado.type, estado.default, estado.is_nullable) == (
+            "character varying(20)",
+            "'nuevo'",
+            True,
+        )
+        assert estado.note is None and pedidos.note is None
+
+    def test_columna_de_pk_que_la_tabla_no_muestra(self):
+        from tests.unit.fuente_falsa import catalogo, col, tabla
+
+        esquema = self._esquema(
+            catalogo(tabla("rrhh", "z", [col("nombre", "text")], pk=["id"]))
+        )
+        assert esquema.metadata["orphan_primary_keys"] == {"rrhh.z": ["id"]}
+
+    def test_etiqueta_desconocida_en_el_dbml(self):
+        from tests.unit.fuente_falsa import catalogo
+
+        esquema = self._esquema(catalogo(no_extraidos=[("secuencia", "public.s")]))
+        assert esquema.metadata["unextracted"] == [("otro objeto", "public.s")]
+
+    def test_avisos_del_encabezado(self):
+        """Los no extraídos y las FK hacia fuera los dice el DBML a su manera."""
+        from scavengr.core.catalog_projection import dbml_warnings
+
+        assert [w.code for w in _ventas().warnings] == ["unextracted"]
+        assert dbml_warnings(_ventas()) == []
+
+
+class TestExtractConElCatalogo:
+    def test_el_resultado_trae_el_catalogo(self, tmp_path):
+        from scavengr.application import ExtractMetadata
+        from tests.unit.fuente_falsa import fuente
+
+        catalogo = _ventas()
+        with fuente(catalogo):
+            result = ExtractMetadata(dict(CONFIG)).execute(str(tmp_path / "e.dbml"))
+        assert result.success, result.error_message
+        assert result.catalog is catalogo
+        assert result.warnings == [
+            "La base tiene objetos que esta versión no extrae: 1 vista, "
+            "2 comentarios, 1 trigger. Van listados al inicio del DBML."
+        ]
+
+    def test_sin_host_puerto_usuario_ni_contrasena(self, tmp_path):
+        from scavengr.application import ExtractMetadata
+        from tests.unit.fuente_falsa import fuente
+
+        with fuente(_ventas()):
+            result = ExtractMetadata(dict(CONFIG)).execute(str(tmp_path / "e.dbml"))
+        texto = result.catalog.to_json()
+        for secreto in ("db.interna", "5433", "lector", "Secreto"):
+            assert secreto not in texto, secreto

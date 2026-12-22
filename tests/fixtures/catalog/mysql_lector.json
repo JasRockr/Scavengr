@@ -7,7 +7,7 @@
   "source": {
     "engine": "mysql",
     "database": "scv",
-    "server_version": null
+    "server_version": "<versión del servidor>"
   },
   "extracted_at": "2026-01-01T00:00:00Z",
   "tables": [
@@ -16,7 +16,7 @@
       "name": "clientes",
       "kind": "table",
       "partition_of": null,
-      "comment": null,
+      "comment": "Maestro de clientes",
       "columns": [
         {
           "name": "id",
@@ -39,7 +39,7 @@
           "position": 3,
           "type": "varchar(100)",
           "nullable": true,
-          "default": "NULL",
+          "default": null,
           "comment": null
         },
         {
@@ -47,7 +47,7 @@
           "position": 4,
           "type": "date",
           "nullable": true,
-          "default": "NULL",
+          "default": null,
           "comment": null
         },
         {
@@ -66,7 +66,14 @@
         ]
       },
       "foreign_keys": [],
-      "unique_constraints": [],
+      "unique_constraints": [
+        {
+          "name": "email",
+          "columns": [
+            "email"
+          ]
+        }
+      ],
       "indexes": [
         {
           "name": "email",
@@ -110,7 +117,7 @@
           "position": 3,
           "type": "varchar(50)",
           "nullable": true,
-          "default": "NULL",
+          "default": null,
           "comment": null
         }
       ],
@@ -149,7 +156,7 @@
           "position": 1,
           "type": "bigint(20)",
           "nullable": true,
-          "default": "NULL",
+          "default": null,
           "comment": null
         },
         {
@@ -157,7 +164,7 @@
           "position": 2,
           "type": "int(11)",
           "nullable": true,
-          "default": "NULL",
+          "default": null,
           "comment": null
         },
         {
@@ -165,7 +172,7 @@
           "position": 3,
           "type": "text",
           "nullable": true,
-          "default": "NULL",
+          "default": null,
           "comment": null
         }
       ],
@@ -277,19 +284,6 @@
       ]
     }
   ],
-  "unextracted": [
-    {
-      "kind": "comment",
-      "name": "scv.clientes"
-    }
-  ],
-  "warnings": [
-    {
-      "code": "unextracted",
-      "message": "La base tiene objetos que esta versión no extrae: 1 comentario.",
-      "objects": [
-        "scv.clientes"
-      ]
-    }
-  ]
+  "unextracted": [],
+  "warnings": []
 }

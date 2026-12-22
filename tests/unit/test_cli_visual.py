@@ -188,17 +188,8 @@ class TestTerminalInteractiva:
 def test_extract_informa_cada_paso(tmp_path):
     """La librería no escribe en la consola: avisa el paso a quien llama (la CLI)."""
     from scavengr.application import ExtractMetadata
+    from tests.unit.fuente_falsa import catalogo, col, fuente, tabla
 
-    scanner = mock.MagicMock()
-    scanner.get_columns.return_value = [
-        ("public", "t", "id", "int", None, None, "NO", None)
-    ]
-    scanner.get_primary_keys.return_value = []
-    scanner.get_foreign_keys.return_value = []
-    scanner.get_indexes.return_value = []
-    scanner.get_visibility_warnings.return_value = []
-    scanner.get_security_warnings.return_value = []
-    scanner.get_unextracted_objects.return_value = []
     pasos = []
     config = {
         "type": "postgresql",
@@ -207,16 +198,18 @@ def test_extract_informa_cada_paso(tmp_path):
         "user": "u",
         "password": "p",
     }
-    with (
-        mock.patch("scavengr.application.extract.create_connector"),
-        mock.patch("scavengr.application.extract.create_scanner", return_value=scanner),
-    ):
+    with fuente(catalogo(tabla("public", "t", [col("id", "int")]))) as llamadas:
         result = ExtractMetadata(config, progress=pasos.append).execute(
             str(tmp_path / "e.dbml")
         )
     assert result.success
-    assert pasos[0].startswith("Conectando") and "Leyendo columnas…" in pasos
-    assert pasos[-1] == "Escribiendo el DBML…"
+    # Los pasos de la lectura los da la fuente con el mismo progress
+    assert llamadas["scan"].call_args.kwargs["progress"] == pasos.append
+    assert pasos == [
+        "Conectando a postgresql en h…",
+        "Armando el esquema…",
+        "Escribiendo el DBML…",
+    ]
 
 
 def test_diccionario_cuenta_la_sensibilidad(tmp_path):

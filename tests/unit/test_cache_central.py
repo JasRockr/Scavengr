@@ -244,34 +244,78 @@ class TestComandoCache:
         assert (antigua / "otro.txt").exists()
 
 
-def test_extract_con_cache_usa_la_carpeta_central(cache_dir, tmp_path, monkeypatch):
-    from unittest import mock
-
+def _extraer_con_cache(tmp_path, cat=None, **kw):
     from scavengr.application import ExtractMetadata
+    from tests.unit.fuente_falsa import catalogo, col, fuente, tabla
 
-    scanner = mock.MagicMock()
-    scanner.get_tables.return_value = []
-    scanner.get_columns.return_value = [
-        ("public", "t", "id", "int", None, None, "NO", None)
-    ]
-    scanner.get_primary_keys.return_value = [("public", "t", "id", 1)]
-    scanner.get_foreign_keys.return_value = []
-    scanner.get_indexes.return_value = []
-    scanner.get_visibility_warnings.return_value = []
-    scanner.get_security_warnings.return_value = []
-    monkeypatch.chdir(tmp_path)
-    with (
-        mock.patch("scavengr.application.extract.create_connector"),
-        mock.patch("scavengr.application.extract.create_scanner", return_value=scanner),
-    ):
+    cat = cat or catalogo(tabla("public", "t", [col("id", "int")], pk=["id"]))
+    with fuente(cat, **kw) as llamadas:
         result = ExtractMetadata(CONFIG, use_cache=True).execute(
             str(tmp_path / "e.dbml")
         )
+    assert result.success, result.error_message
+    return result, llamadas
 
-    assert result.success
+
+def test_extract_con_cache_usa_la_carpeta_central(cache_dir, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    _extraer_con_cache(tmp_path)
+
     assert len(list(cache_dir.glob("*.json"))) == 1
     assert not (tmp_path / ".scavengr_cache").exists()
     assert os.environ["SCAVENGR_CACHE_DIR"] == str(cache_dir)
+
+
+class TestCatalogoEnLaCache:
+    """Formato 8: la caché guarda el catálogo scavengr.catalog/v1 entero."""
+
+    def test_la_segunda_vez_no_se_conecta(self, cache_dir, tmp_path):
+        primero, _ = _extraer_con_cache(
+            tmp_path, read_only=False, seguridad=["puede escribir"]
+        )
+        segundo, llamadas = _extraer_con_cache(tmp_path)
+
+        llamadas["scan"].assert_not_called()
+        assert segundo.from_cache is True
+        assert segundo.catalog == primero.catalog
+        # Sin conexión no hay sesión ni avisos de seguridad que dar
+        assert segundo.read_only_session is None
+        assert segundo.security_warnings == []
+        assert (tmp_path / "e.dbml").read_text(encoding="utf-8").count("Table ") == 1
+
+    def test_guarda_el_catalogo_sin_la_contrasena(self, cache_dir, tmp_path):
+        result, _ = _extraer_con_cache(tmp_path)
+        (archivo,) = cache_dir.glob("*.json")
+        datos = json.loads(archivo.read_text(encoding="utf-8"))
+
+        assert datos["format_version"] == 8
+        assert datos["metadata"]["catalog"]["schema_version"] == "scavengr.catalog/v1"
+        assert datos["metadata"]["catalog"]["tables"][0]["name"] == "t"
+        assert "secreto" not in archivo.read_text(encoding="utf-8")
+
+    def test_entrada_danada_vuelve_a_leer_la_base(self, cache_dir, tmp_path):
+        _extraer_con_cache(tmp_path)
+        (archivo,) = cache_dir.glob("*.json")
+        datos = json.loads(archivo.read_text(encoding="utf-8"))
+        datos["metadata"]["catalog"]["tables"] = "no es una lista"
+        archivo.write_text(json.dumps(datos), encoding="utf-8")
+
+        result, llamadas = _extraer_con_cache(tmp_path)
+
+        llamadas["scan"].assert_called_once()
+        assert result.from_cache is False
+
+    def test_entrada_del_formato_anterior_no_se_usa(self, cache_dir, tmp_path):
+        MetadataCache().save(CONFIG, DATOS)
+        (archivo,) = cache_dir.glob("*.json")
+        datos = json.loads(archivo.read_text(encoding="utf-8"))
+        datos["format_version"] = 7
+        archivo.write_text(json.dumps(datos), encoding="utf-8")
+
+        result, llamadas = _extraer_con_cache(tmp_path)
+
+        llamadas["scan"].assert_called_once()
+        assert result.from_cache is False
 
 
 class _Fila:

@@ -7,12 +7,12 @@ del diccionario sigue con CRLF en todos, como pide el estándar CSV (RFC 4180).
 """
 
 import argparse
-from unittest import mock
 
 from scavengr.application import ExtractMetadata, GenerateDictionary, GenerateReport
 from scavengr.core.entities import Column, DatabaseSchema, Table
 from scavengr.infrastructure.cache import MetadataCache
 from scavengr.infrastructure.formatters import DBMLFormatter
+from tests.unit.fuente_falsa import catalogo, col, fuente, tabla
 
 DBML = "Table s.t {\n  id int [pk]\n  email varchar(100)\n}\n"
 
@@ -24,14 +24,6 @@ def _sin_crlf(path, varias_lineas=True):
 
 
 def test_extract_escribe_el_dbml_con_lf(tmp_path):
-    scanner = mock.MagicMock()
-    scanner.get_columns.return_value = [("s", "t", "id", "int", None, None, "NO", None)]
-    scanner.get_primary_keys.return_value = [("s", "t", "id", 1)]
-    scanner.get_foreign_keys.return_value = []
-    scanner.get_indexes.return_value = []
-    scanner.get_visibility_warnings.return_value = []
-    scanner.get_security_warnings.return_value = []
-    scanner.get_unextracted_objects.return_value = []
     config = {
         "type": "postgresql",
         "host": "h",
@@ -39,10 +31,8 @@ def test_extract_escribe_el_dbml_con_lf(tmp_path):
         "user": "u",
         "password": "p",
     }
-    with (
-        mock.patch("scavengr.application.extract.create_connector"),
-        mock.patch("scavengr.application.extract.create_scanner", return_value=scanner),
-    ):
+    cat = catalogo(tabla("s", "t", [col("id", "int", nullable=False)], pk=["id"]))
+    with fuente(cat):
         assert ExtractMetadata(config).execute(str(tmp_path / "e.dbml")).success
     _sin_crlf(tmp_path / "e.dbml")
 
