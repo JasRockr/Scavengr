@@ -370,10 +370,10 @@ class TestExtractProduceElCatalogo:
     def test_todas_las_etiquetas_de_los_escaneres_tienen_codigo(self):
         """Cada etiqueta de objeto no extraído (la lista que usa la consola) tiene su
         código estable."""
-        from scavengr.application.extract import _UNEXTRACTED_PLURALS
         from scavengr.catalog import UNEXTRACTED_KINDS
+        from scavengr.core.catalog_warnings import UNEXTRACTED_PLURALS
 
-        assert set(_UNEXTRACTED_PLURALS) == set(UNEXTRACTED_KINDS)
+        assert set(UNEXTRACTED_PLURALS) == set(UNEXTRACTED_KINDS)
 
     def test_etiqueta_desconocida_no_corta_ni_se_pierde(self, tmp_path):
         scanner = _scanner(no_extraidos=[("secuencia", "public.s")])

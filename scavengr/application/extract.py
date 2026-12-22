@@ -37,6 +37,7 @@ from scavengr.catalog import (
 from scavengr.catalog import Column as CatalogColumn
 from scavengr.catalog import Index as CatalogIndex
 from scavengr.catalog import Table as CatalogTable
+from scavengr.core import catalog_warnings
 from scavengr.core.entities import Column, DatabaseSchema, Index, Relationship, Table
 from scavengr.infrastructure.cache import MetadataCache
 from scavengr.infrastructure.database import create_connector, create_scanner
@@ -46,34 +47,6 @@ from scavengr.infrastructure.formatters import DBMLFormatter
 from scavengr.utils.exceptions import ProcessingError
 
 logger = logging.getLogger(__name__)
-
-
-# Plural de cada tipo de objeto no extraído, en el orden en que se resumen
-_UNEXTRACTED_PLURALS = {
-    "tabla particionada": "tablas particionadas",
-    "tabla foránea": "tablas foráneas",
-    "tabla sin columnas": "tablas sin columnas",
-    "vista": "vistas",
-    "vista materializada": "vistas materializadas",
-    "comentario": "comentarios",
-    "función": "funciones",
-    "procedimiento": "procedimientos",
-    "trigger": "triggers",
-}
-
-
-def _summarize_unextracted(objects: list[Any]) -> str:
-    """``1 vista, 2 comentarios``: cuántos objetos hay de cada tipo."""
-    counts: dict[str, int] = {}
-    for kind, _name in objects:
-        counts[kind] = counts.get(kind, 0) + 1
-    order = list(_UNEXTRACTED_PLURALS) + sorted(set(counts) - set(_UNEXTRACTED_PLURALS))
-    return ", ".join(
-        f"{counts[kind]} "
-        f"{kind if counts[kind] == 1 else _UNEXTRACTED_PLURALS.get(kind, kind)}"
-        for kind in order
-        if kind in counts
-    )
 
 
 @dataclass
@@ -407,7 +380,9 @@ class ExtractMetadata:
             List[str]: Avisos para ``ExtractionResult.warnings``.
         """
         warnings = self._scan_warnings(raw_metadata, schema)
-        unextracted = _summarize_unextracted(raw_metadata.get("unextracted", []))
+        unextracted = catalog_warnings.summarize_unextracted(
+            raw_metadata.get("unextracted", [])
+        )
         if unextracted:
             warnings.append(
                 f"La base tiene objetos que esta versión no extrae: {unextracted}. "
@@ -448,29 +423,11 @@ class ExtractMetadata:
         """
         issues: list[CatalogWarning] = []
         if not schema.tables:
-            issues.append(
-                CatalogWarning(
-                    code="no_tables",
-                    message=(
-                        "No se encontró ninguna tabla: la base está vacía o el usuario "
-                        "no tiene permiso para ver sus tablas."
-                    ),
-                )
-            )
+            issues.append(catalog_warnings.no_tables())
         elif not raw_metadata.get("primary_keys"):
-            n = len(schema.tables)
-            sujeto = (
-                "La tabla no tiene" if n == 1 else f"Ninguna de las {n} tablas tiene"
-            )
             issues.append(
-                CatalogWarning(
-                    code="no_primary_keys",
-                    message=(
-                        f"{sujeto} llave primaria visible: puede que el usuario no "
-                        "tenga permiso para ver las restricciones o que la base no "
-                        "las defina."
-                    ),
-                    objects=[f"{t.schema}.{t.name}" for t in schema.tables],
+                catalog_warnings.no_primary_keys(
+                    [f"{t.schema}.{t.name}" for t in schema.tables]
                 )
             )
         structured = {
@@ -571,29 +528,14 @@ class ExtractMetadata:
             for label, name in raw_metadata.get("unextracted", [])
         ]
         warnings = self._scan_issues(raw_metadata, schema)
-        summary = _summarize_unextracted(raw_metadata.get("unextracted", []))
-        if summary:
-            warnings.append(
-                CatalogWarning(
-                    code="unextracted",
-                    message=(
-                        f"La base tiene objetos que esta versión no extrae: {summary}."
-                    ),
-                    objects=[item.name for item in unextracted],
-                )
-            )
-        if outside:
-            warnings.append(
-                CatalogWarning(
-                    code="fk_outside_catalog",
-                    message=(
-                        f"{len(outside)} FK desde o hacia tablas que no "
-                        "están en la extracción (sin permiso para verlas o fuera del "
-                        f"alcance): {', '.join(outside)}."
-                    ),
-                    objects=outside,
-                )
-            )
+        for warning in (
+            catalog_warnings.unextracted(
+                [tuple(row) for row in raw_metadata.get("unextracted", [])]
+            ),
+            catalog_warnings.fk_outside_catalog(outside),
+        ):
+            if warning:
+                warnings.append(warning)
 
         extracted_at = raw_metadata.get("extracted_at")
         return Catalog(

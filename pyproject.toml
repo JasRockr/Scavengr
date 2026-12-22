@@ -48,7 +48,9 @@ dependencies = [
   # pydbml 1.2 usa los nombres camelCase de pyparsing, que la 4 anuncia que va a retirar
   "pyparsing>=3.0,<4",
   "rich>=13.7,<16",
-  "rich-argparse>=1.5,<2"
+  "rich-argparse>=1.5,<2",
+  # Reflexión de esquemas con Inspector (fuente de la Fase 1)
+  "sqlalchemy>=2.0,<3"
 ]
 
 [project.urls]

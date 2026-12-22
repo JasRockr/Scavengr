@@ -9,7 +9,7 @@ Fuente de verdad: `docs/auditoria-tecnica/README.md`. Si este archivo la contrad
 - Ramas `feat/*`, `fix/*` y `chore/*` desde `main`.
 - Licencia: Apache-2.0 desde la 0.0.5 (las versiones hasta la 0.0.4.post1 siguen MIT).
 - SQL Server: pyodbc vía SQLAlchemy por defecto; pymssql como extra opcional.
-- Reflexión de esquemas: SQLAlchemy 2.x Inspector. SQL nativo solo para extras (procedimientos, triggers, estadísticas).
+- Reflexión de esquemas: SQLAlchemy 2.x Inspector. SQL nativo solo para extras (procedimientos, triggers, estadísticas) y para el texto propio del motor que Inspector no da tal cual (tipo, valor por defecto y método de índice).
 - DBML: pydbml para leer y escribir; `@dbml/core` como validador en CI.
 - Modelo canónico: Pydantic v2, contrato versionado `scavengr.catalog/v1`. El DBML deja de ser formato intermedio.
 - Python `>=3.11`: solo versiones con soporte de seguridad (la 3.10 dejó de tenerlo el 1 oct 2026; esto reemplaza el `>=3.10` de la auditoría). Dependencias con rangos (`>=x,<y`), nunca pines exactos.
