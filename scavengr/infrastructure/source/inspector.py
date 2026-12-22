@@ -11,7 +11,7 @@ apunta al esquema por defecto de la conexión, nunca al de la tabla de origen (F
 """
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Literal, cast
@@ -162,7 +162,7 @@ def _uniques(insp: Inspector, schema: str | None) -> dict[Any, Any] | None:
         return None  # SQL Server: van por la consulta propia (F12)
 
 
-def scan(engine: Engine) -> ScanResult:
+def scan(engine: Engine, progress: Callable[[str], None] | None = None) -> ScanResult:
     """Escanea la base del ``engine`` y arma su catálogo.
 
     Abre una sola conexión (en solo lectura si el motor lo permite, ver
@@ -170,6 +170,8 @@ def scan(engine: Engine) -> ScanResult:
 
     Args:
         engine: El de :func:`create_engine_from_config`.
+        progress: Opcional. Se llama con el paso en curso ("Leyendo columnas…") para
+            que quien llama lo muestre; la librería no escribe en la consola.
 
     Returns:
         ScanResult: El catálogo, si la sesión quedó en solo lectura y los avisos de
@@ -190,9 +192,15 @@ def scan(engine: Engine) -> ScanResult:
         ) from e
     try:
         with connection:
-            return _scan(connection, engine, engine_type, extracted_at)
+            return _scan(
+                connection, engine, engine_type, extracted_at, progress or _no_progress
+            )
     except DBAPIError as e:
         raise ProcessingError("la extracción", str(e.orig)) from e
+
+
+def _no_progress(_message: str) -> None:
+    """Sin nadie que muestre el paso en curso."""
 
 
 def _scan(
@@ -200,43 +208,50 @@ def _scan(
     engine: Engine,
     engine_type: EngineType,
     extracted_at: datetime,
+    step: Callable[[str], None],
 ) -> ScanResult:
     insp = inspect(connection)
     default_schema = str(insp.default_schema_name or "")
     queries = native.ConnectionQueries(connection)
     scanner = native.scanner_for(engine_type, queries)
     mariadb = bool(getattr(connection.dialect, "is_mariadb", False))
+    schemas = _schemas(insp, engine_type)
 
+    # Por fases, como la 0.0.5, para que quien llama vea el mismo progreso
+    step("Leyendo columnas…")
     texts = native.column_texts(engine_type, queries, mariadb=mariadb)
-    methods = native.index_methods(scanner)
+    kind = ObjectKind.TABLE | ObjectKind.VIEW
+    columns = {s: insp.get_multi_columns(schema=s, kind=kind) for s in schemas}
+    views = {s: set(insp.get_view_names(schema=s)) for s in schemas}
+    foreign = {
+        s: set(getattr(insp, "get_foreign_table_names", lambda **_kw: [])(schema=s))
+        for s in schemas
+    }
+    comments = {s: _comments(insp, s) for s in schemas}
     parents: set[native.Key] = set()
     partition_of: dict[native.Key, str] = {}
     if engine_type == "postgresql":
         parents, partition_of = native.postgresql_partitions(queries)
+    step("Leyendo llaves foráneas…")
+    fks = {s: insp.get_multi_foreign_keys(schema=s) for s in schemas}
+    step("Leyendo llaves primarias…")
+    pks = {s: insp.get_multi_pk_constraint(schema=s) for s in schemas}
+    uniques = {s: _uniques(insp, s) for s in schemas}
     mssql_uniques = (
         native.mssql_unique_constraints(queries) if engine_type == "mssql" else {}
     )
+    step("Leyendo índices…")
+    indexes = {s: insp.get_multi_indexes(schema=s) for s in schemas}
+    methods = native.index_methods(scanner)
 
     tables: list[Table] = []
     sqlalchemy_types: list[str] = []
     skipped_indexes: list[str] = []
-    for schema in _schemas(insp, engine_type):
+    for schema in schemas:
         schema_name = schema if schema is not None else default_schema
-        views = set(insp.get_view_names(schema=schema))
-        foreign = set(
-            getattr(insp, "get_foreign_table_names", lambda **_kw: [])(schema=schema)
-        )
-        kind = ObjectKind.TABLE | ObjectKind.VIEW
-        columns = insp.get_multi_columns(schema=schema, kind=kind)
-        pks = insp.get_multi_pk_constraint(schema=schema)
-        fks = insp.get_multi_foreign_keys(schema=schema)
-        indexes = insp.get_multi_indexes(schema=schema)
-        uniques = _uniques(insp, schema)
-        comments = _comments(insp, schema)
-
-        for (_schema, name), reflected in columns.items():
+        for (_schema, name), reflected in columns[schema].items():
             # Tablas foráneas y tablas sin columnas: siguen como no extraídas (N26)
-            if name in foreign or not reflected:
+            if name in foreign[schema] or not reflected:
                 continue
             key = (schema_name, name)
             catalog_columns = []
@@ -258,9 +273,9 @@ def _scan(
                         comment=column.get("comment"),
                     )
                 )
-            pk: dict[str, Any] = dict(pks.get((_schema, name)) or {})
+            pk: dict[str, Any] = dict(pks[schema].get((_schema, name)) or {})
             table_indexes = []
-            for ix in indexes.get((_schema, name), []):
+            for ix in indexes[schema].get((_schema, name), []):
                 index = _index(
                     cast(dict[str, Any], ix),
                     methods.get((schema_name, name, str(ix.get("name")))),
@@ -269,7 +284,8 @@ def _scan(
                     skipped_indexes.append(f"{schema_name}.{name}.{ix.get('name')}")
                 else:
                     table_indexes.append(index)
-            if uniques is None:
+            schema_uniques = uniques[schema]
+            if schema_uniques is None:
                 table_uniques = [
                     UniqueConstraint(name=uq_name, columns=uq_columns)
                     for uq_name, uq_columns in mssql_uniques.get(key, [])
@@ -277,9 +293,9 @@ def _scan(
             else:
                 table_uniques = [
                     UniqueConstraint(name=uq.get("name"), columns=uq["column_names"])
-                    for uq in uniques.get((_schema, name), [])
+                    for uq in schema_uniques.get((_schema, name), [])
                 ]
-            if name in views:
+            if name in views[schema]:
                 table_kind: Any = "view"
             elif key in parents:
                 table_kind = "partitioned_table"
@@ -293,7 +309,7 @@ def _scan(
                     name=name,
                     kind=table_kind,
                     partition_of=partition_of.get(key),
-                    comment=(comments.get((_schema, name)) or {}).get("text"),
+                    comment=(comments[schema].get((_schema, name)) or {}).get("text"),
                     columns=catalog_columns,
                     primary_key=(
                         PrimaryKey(
@@ -305,7 +321,7 @@ def _scan(
                     ),
                     foreign_keys=[
                         _foreign_key(fk, default_schema=default_schema)
-                        for fk in fks.get((_schema, name), [])
+                        for fk in fks[schema].get((_schema, name), [])
                     ],
                     unique_constraints=table_uniques,
                     indexes=table_indexes,
@@ -313,6 +329,7 @@ def _scan(
             )
     tables.sort(key=lambda t: (t.schema_name, t.name))
 
+    step("Buscando lo que esta versión no extrae…")
     unextracted = _unextracted(scanner.get_unextracted_objects(), tables)
     warnings = _warnings(
         tables,
@@ -335,10 +352,7 @@ def _scan(
         ),
         extracted_at=extracted_at,
         tables=tables,
-        unextracted=[
-            Unextracted(kind=UNEXTRACTED_KINDS.get(label, "other"), name=name)
-            for label, name in unextracted
-        ],
+        unextracted=catalog_unextracted(unextracted),
         warnings=warnings,
     )
     logger.debug(
@@ -352,6 +366,18 @@ def _scan(
         read_only=connection.info.get(READ_ONLY_KEY) is True,
         security_warnings=security,
     )
+
+
+def catalog_unextracted(objects: Sequence[Sequence[str]]) -> list[Unextracted]:
+    """Los pares ``(etiqueta, nombre)`` de los escáneres, con su código estable.
+
+    Una etiqueta sin código (de una versión más nueva del escáner, por ejemplo) va
+    como ``other``: no se pierde.
+    """
+    return [
+        Unextracted(kind=UNEXTRACTED_KINDS.get(str(label), "other"), name=str(name))
+        for label, name in objects
+    ]
 
 
 def _unextracted(
