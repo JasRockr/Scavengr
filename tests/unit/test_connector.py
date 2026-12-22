@@ -30,6 +30,11 @@ from scavengr.infrastructure.database.connector import (
 )
 from scavengr.utils.exceptions import ConnectionFailed, ProcessingError, ScavengrError
 
+# Prueban a propósito los conectores y fábricas de la 0.0.5, obsoletos hasta la 0.7
+pytestmark = pytest.mark.filterwarnings(
+    "ignore:.*se quitará en la 0.7:DeprecationWarning"
+)
+
 
 class DriverError(Exception):
     """Error de driver simulado; evita depender de que el driver esté instalado."""

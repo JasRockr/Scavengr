@@ -15,7 +15,11 @@ from scavengr.config.env_config import EnvConfigManager
 from scavengr.infrastructure.database import create_connector
 from scavengr.infrastructure.source import create_engine_from_config
 
-pytestmark = pytest.mark.lab
+pytestmark = [
+    pytest.mark.lab,
+    # Los conectores de la 0.0.5 siguen publicados (obsoletos) hasta la 0.7
+    pytest.mark.filterwarnings("ignore:.*se quitará en la 0.7:DeprecationWarning"),
+]
 
 ENGINES = ["postgres", "mariadb", "mssql"]
 

@@ -16,7 +16,12 @@ from scavengr.config.env_config import EnvConfigManager
 from scavengr.infrastructure.database import create_connector
 from scavengr.utils.exceptions import ProcessingError
 
-pytestmark = pytest.mark.lab
+pytestmark = [
+    pytest.mark.lab,
+    # Los conectores de la 0.0.5 siguen publicados (obsoletos) hasta la 0.7; la
+    # fuente nueva tiene sus propias pruebas en test_fuente_sqlalchemy_lab.py
+    pytest.mark.filterwarnings("ignore:.*se quitará en la 0.7:DeprecationWarning"),
+]
 
 ESCRITURA = {
     "postgres": "UPDATE public.clientes SET id = id WHERE 1 = 0",

@@ -16,6 +16,11 @@ import pytest
 from scavengr.infrastructure.database.connector import PostgreSQLConnector
 from scavengr.utils.exceptions import ProcessingError
 
+# Prueban a propósito los conectores y fábricas de la 0.0.5, obsoletos hasta la 0.7
+pytestmark = pytest.mark.filterwarnings(
+    "ignore:.*se quitará en la 0.7:DeprecationWarning"
+)
+
 
 @pytest.fixture
 def conector():
