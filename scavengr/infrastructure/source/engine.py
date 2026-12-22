@@ -19,9 +19,12 @@ from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.engine import URL
 from sqlalchemy.pool import NullPool
 
-from scavengr.infrastructure.database.connector import _require_odbc_driver
+from scavengr.infrastructure.database.connector import (
+    _require_odbc_driver,
+    driver_unavailable,
+)
 from scavengr.utils.constants import DatabaseDefaults
-from scavengr.utils.exceptions import MissingDependency, UnsupportedSource
+from scavengr.utils.exceptions import UnsupportedSource
 
 logger = logging.getLogger(__name__)
 
@@ -29,27 +32,17 @@ logger = logging.getLogger(__name__)
 READ_ONLY_KEY = "scavengr_read_only"
 READ_ONLY_WARNING_KEY = "scavengr_read_only_warning"
 
-# Motor de Scavengr → (dialecto+driver, módulo del driver, extra, puerto por defecto)
-_DRIVERS: dict[str, tuple[str, str, str, int | None]] = {
+# Motor de Scavengr → (dialecto+driver, módulo del driver, puerto por defecto). Cómo
+# se llama cada driver para el usuario y su extra están en connector._DRIVERS
+_DRIVERS: dict[str, tuple[str, str, int | None]] = {
     "postgresql": (
         "postgresql+psycopg2",
         "psycopg2",
-        "postgres",
         DatabaseDefaults.POSTGRESQL_PORT,
     ),
-    "mysql": (
-        "mysql+mysqlconnector",
-        "mysql.connector",
-        "mysql",
-        DatabaseDefaults.MYSQL_PORT,
-    ),
+    "mysql": ("mysql+mysqlconnector", "mysql.connector", DatabaseDefaults.MYSQL_PORT),
     # Sin puerto, el host va solo: así funcionan las instancias con nombre
-    "mssql": ("mssql+pyodbc", "pyodbc", "mssql", None),
-}
-_NOMBRES = {
-    "postgresql": "PostgreSQL (psycopg2)",
-    "mysql": "MySQL/MariaDB (mysql-connector-python)",
-    "mssql": "SQL Server (pyodbc)",
+    "mssql": ("mssql+pyodbc", "pyodbc", None),
 }
 
 
@@ -75,7 +68,7 @@ def build_url(config: dict[str, Any]) -> URL:
         UnsupportedSource: Si el motor no es PostgreSQL, MySQL ni SQL Server.
     """
     engine_type = _engine_type(config)
-    drivername, _module, _extra, default_port = _DRIVERS[engine_type]
+    drivername, _module, default_port = _DRIVERS[engine_type]
     port = config.get("port") or default_port
     query: dict[str, str] = {}
     if engine_type == "mssql":
@@ -160,34 +153,11 @@ def create_engine_from_config(config: dict[str, Any]) -> Engine:
         ConnectionFailed: Si falta el driver ODBC pedido (SQL Server).
     """
     engine_type = _engine_type(config)
-    _drivername, module, extra, _port = _DRIVERS[engine_type]
+    _drivername, module, _port = _DRIVERS[engine_type]
     try:
         importlib.import_module(module)
-    except ModuleNotFoundError as e:
-        if e.name not in (module, module.split(".")[0]):
-            raise MissingDependency(
-                f"El driver de {_NOMBRES[engine_type]} está instalado, pero no "
-                f"carga: falta el módulo {e.name}"
-            ) from e
-        raise MissingDependency(
-            f"Falta el driver de {_NOMBRES[engine_type]}. Instálalo con: "
-            f'pip install "scavengr[{extra}]"; scavengr info da la orden según cómo '
-            "instalaste Scavengr"
-        ) from e
     except ImportError as e:
-        # El paquete está, pero le falta una biblioteca del sistema (unixODBC en
-        # pyodbc). En una línea: en macOS el error de dlopen trae varias
-        detail = " ".join(str(e).split())
-        hint = (
-            " (instala unixODBC y el driver ODBC de Microsoft: "
-            "https://learn.microsoft.com/sql/connect/odbc/download-odbc-driver-for-sql-server)"
-            if engine_type == "mssql"
-            else ""
-        )
-        raise MissingDependency(
-            f"El driver de {_NOMBRES[engine_type]} está instalado, pero no carga: "
-            f"{detail}{hint}"
-        ) from e
+        raise driver_unavailable(engine_type, e) from e
     if engine_type == "mssql":
         # El mensaje de pyodbc para un driver que no existe (IM002) no dice qué falta
         _require_odbc_driver(str(build_url(config).query["driver"]))
