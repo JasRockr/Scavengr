@@ -163,11 +163,30 @@ def create_engine_from_config(config: dict[str, Any]) -> Engine:
     _drivername, module, extra, _port = _DRIVERS[engine_type]
     try:
         importlib.import_module(module)
-    except ImportError as e:
+    except ModuleNotFoundError as e:
+        if e.name not in (module, module.split(".")[0]):
+            raise MissingDependency(
+                f"El driver de {_NOMBRES[engine_type]} está instalado, pero no "
+                f"carga: falta el módulo {e.name}"
+            ) from e
         raise MissingDependency(
             f"Falta el driver de {_NOMBRES[engine_type]}. Instálalo con: "
             f'pip install "scavengr[{extra}]"; scavengr info da la orden según cómo '
             "instalaste Scavengr"
+        ) from e
+    except ImportError as e:
+        # El paquete está, pero le falta una biblioteca del sistema (unixODBC en
+        # pyodbc). En una línea: en macOS el error de dlopen trae varias
+        detail = " ".join(str(e).split())
+        hint = (
+            " (instala unixODBC y el driver ODBC de Microsoft: "
+            "https://learn.microsoft.com/sql/connect/odbc/download-odbc-driver-for-sql-server)"
+            if engine_type == "mssql"
+            else ""
+        )
+        raise MissingDependency(
+            f"El driver de {_NOMBRES[engine_type]} está instalado, pero no carga: "
+            f"{detail}{hint}"
         ) from e
     if engine_type == "mssql":
         # El mensaje de pyodbc para un driver que no existe (IM002) no dice qué falta
