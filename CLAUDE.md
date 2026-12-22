@@ -14,7 +14,7 @@ Fuente de verdad: `docs/auditoria-tecnica/README.md`. Si este archivo la contrad
 - Modelo canónico: Pydantic v2, contrato versionado `scavengr.catalog/v1`. El DBML deja de ser formato intermedio.
 - Python `>=3.11`: solo versiones con soporte de seguridad (la 3.10 dejó de tenerlo el 1 oct 2026; esto reemplaza el `>=3.10` de la auditoría). Dependencias con rangos (`>=x,<y`), nunca pines exactos.
 - PostgreSQL: `psycopg2-binary` durante la Fase 1; psycopg 3 se evalúa aparte.
-- Lo marcado obsoleto en la 0.0.5 se mantiene en la 0.5 y la 0.6 y se retira en la 0.7.
+- Compatibilidad antes de la 1.0 (alfa): la API de Python puede romperse en cualquier versión menor, con entrada en el CHANGELOG y una línea de cómo migrar; un `DeprecationWarning` solo cuando sale barato. La CLI (comandos y flags), las variables del `.env` y el contrato `scavengr.catalog/v1` avisan antes de cambiar; el contrato publicado no cambia dentro de `v1`. Desde la 1.0, o desde que haya usuarios probando en entornos reales, todo cambio incompatible avisa con `DeprecationWarning` durante dos versiones menores. Esto reemplaza las "dos versiones menores" de la auditoría para la etapa alfa y el "se retira en la 0.7" decidido en la Fase 1.
 - Reglas configurables, muestreo de valores (resto de C5) y M5 son de la Fase 2, no de la Fase 1.
 
 ## Fase actual: 1 — Núcleo de librería (v0.5.0)
@@ -67,6 +67,6 @@ Comandos y rutas deben funcionar en Windows (PowerShell) y en Linux.
 
 - Cada fix de un hallazgo (C, A y M de la auditoría; N y F encontrados después) lleva primero un test que falla y luego el arreglo; contra el laboratorio cuando toca la base. Conventional Commits pequeños con el ID: `fix(scanner): ... [C2]`.
 - Documentación en sincronía con lo implementado en el mismo PR: README (es también la página de PyPI), `docs/`, `index.html`, `.env.example` (la plantilla de `init`) y CHANGELOG, con ejemplos de ejecuciones reales. La vía de instalación principal es el instalador propio (`install/`); las alternativas, PyPI (pip, pipx, uv) y el repositorio.
-- No cambies comandos ni flags de la CLI sin preguntar; las rutas de import viejas se mantienen con `DeprecationWarning` durante dos versiones menores.
+- No cambies comandos ni flags de la CLI sin preguntar. Las rutas de import y la API de Python siguen la regla de compatibilidad de las decisiones tomadas.
 - No publiques en PyPI, no hagas push a `main` ni cambies la licencia sin confirmación explícita.
 - Tras cambiar conectores, scanners, extract, parser o formatter, corre la skill `lab-check`. Antes de cerrar una fase, el subagente `gate-reviewer`.
