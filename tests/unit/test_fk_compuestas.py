@@ -6,8 +6,8 @@ import pytest
 
 from scavengr.application import GenerateDictionary, ValidateDBML
 from scavengr.core.entities import Column, DatabaseSchema, Relationship, Table
-from scavengr.infrastructure.formatters import DBMLFormatter
 from scavengr.infrastructure.parsers import DBMLParser
+from tests.unit.fuente_falsa import formateador
 
 
 def _col(name, pk=False):
@@ -67,9 +67,7 @@ def _fk_set(relationships):
 @pytest.fixture
 def dbml(tmp_path):
     path = tmp_path / "e.dbml"
-    path.write_text(
-        DBMLFormatter(schema=_schema(), metadata={}).format(), encoding="utf-8"
-    )
+    path.write_text(formateador(_schema(), {}).format(), encoding="utf-8")
     return path
 
 

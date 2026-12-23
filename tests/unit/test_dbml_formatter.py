@@ -20,6 +20,7 @@ from scavengr.infrastructure.formatters.dbml_formatter import (
     _needs_escaping,
     _normalize_postgresql_type,
 )
+from tests.unit.fuente_falsa import formateador
 
 # ===================================================================
 # FIXTURES
@@ -193,37 +194,30 @@ class TestPostgreSQLTypeNormalization:
 class TestDBMLFormatterInitialization:
     """Tests para inicialización del formateador."""
 
-    def test_initialization_with_schema(self, sample_schema, sample_metadata):
-        """Test que inicializa correctamente con schema y metadata."""
-        formatter = DBMLFormatter(schema=sample_schema, metadata=sample_metadata)
-        assert formatter.schema == sample_schema
-        assert formatter.metadata == sample_metadata
+    def test_initialization_with_catalog(self, sample_schema, sample_metadata):
+        """Guarda el catálogo; avisos y recuentos quedan vacíos hasta ``format``."""
+        formatter = formateador(sample_schema, sample_metadata)
+        assert [t.name for t in formatter.catalog.tables] == ["usuarios", "pedidos"]
+        assert formatter.project_name == "TestSystem"
+        assert formatter.gaps == [] and formatter.counts.tables == 0
 
     def test_initialization_without_metadata(self, sample_schema):
-        """Test que inicializa con metadata vacía si no se provee."""
-        formatter = DBMLFormatter(schema=sample_schema)
-        assert formatter.schema == sample_schema
-        assert formatter.metadata == {}
-
-    def test_initialization_empty(self):
-        """Test que permite inicialización vacía."""
-        formatter = DBMLFormatter()
-        assert formatter.schema is None
-        assert formatter.metadata == {}
+        """Sin nombre de sistema, el Project se llama Unknown."""
+        assert 'Project "Unknown" {' in formateador(sample_schema).format()
 
 
 class TestDBMLFormatterFormat:
     """Tests para generación de DBML."""
 
-    def test_format_raises_without_schema(self):
-        """Test que lanza ValueError si no hay schema."""
-        formatter = DBMLFormatter()
-        with pytest.raises(ValueError, match="Se requiere un DatabaseSchema"):
+    def test_format_raises_without_catalog(self):
+        """Sin catálogo, un error tipado (también es un ValueError)."""
+        formatter = DBMLFormatter(None)  # type: ignore[arg-type]
+        with pytest.raises(ValueError, match="Se requiere un catálogo"):
             formatter.format()
 
     def test_format_generates_header(self, sample_schema, sample_metadata):
         """Test que genera header con comentarios."""
-        formatter = DBMLFormatter(schema=sample_schema, metadata=sample_metadata)
+        formatter = formateador(sample_schema, sample_metadata)
         dbml = formatter.format()
 
         assert "// DBML generado por Scavengr" in dbml
@@ -231,7 +225,7 @@ class TestDBMLFormatterFormat:
 
     def test_format_generates_project_block(self, sample_schema, sample_metadata):
         """Test que genera bloque Project con metadata."""
-        formatter = DBMLFormatter(schema=sample_schema, metadata=sample_metadata)
+        formatter = formateador(sample_schema, sample_metadata)
         dbml = formatter.format()
 
         assert 'Project "TestSystem"' in dbml
@@ -243,7 +237,7 @@ class TestDBMLFormatterFormat:
     def test_nota_del_project_sin_tabuladores(self, sample_schema, sample_metadata):
         """La nota del Project usa la misma sangría en todas sus líneas: antes, Tablas
         y Campos iban con tabuladores y el resto con espacios."""
-        dbml = DBMLFormatter(schema=sample_schema, metadata=sample_metadata).format()
+        dbml = formateador(sample_schema, sample_metadata).format()
         inicio = dbml.index("  note: '''")
         fin = dbml.index("'''", inicio + 11)
         nota = [linea for linea in dbml[inicio:fin].splitlines()[1:] if linea.strip()]
@@ -252,7 +246,7 @@ class TestDBMLFormatterFormat:
 
     def test_format_generates_table_definitions(self, sample_schema, sample_metadata):
         """Test que genera definiciones de tablas."""
-        formatter = DBMLFormatter(schema=sample_schema, metadata=sample_metadata)
+        formatter = formateador(sample_schema, sample_metadata)
         dbml = formatter.format()
 
         assert "Table public.usuarios {" in dbml
@@ -260,7 +254,7 @@ class TestDBMLFormatterFormat:
 
     def test_format_generates_columns(self, sample_schema, sample_metadata):
         """Test que genera columnas con tipos y atributos."""
-        formatter = DBMLFormatter(schema=sample_schema, metadata=sample_metadata)
+        formatter = formateador(sample_schema, sample_metadata)
         dbml = formatter.format()
 
         assert "id int [pk, not null]" in dbml
@@ -269,14 +263,14 @@ class TestDBMLFormatterFormat:
 
     def test_format_generates_foreign_keys_inline(self, sample_schema, sample_metadata):
         """Test que genera foreign keys inline en columnas."""
-        formatter = DBMLFormatter(schema=sample_schema, metadata=sample_metadata)
+        formatter = formateador(sample_schema, sample_metadata)
         dbml = formatter.format()
 
         assert "ref: > public.usuarios.id" in dbml
 
     def test_format_generates_indexes_block(self, sample_schema, sample_metadata):
         """Test que genera bloque de índices."""
-        formatter = DBMLFormatter(schema=sample_schema, metadata=sample_metadata)
+        formatter = formateador(sample_schema, sample_metadata)
         dbml = formatter.format()
 
         assert "indexes {" in dbml
@@ -289,7 +283,7 @@ class TestDBMLFormatterFormat:
         table = Table(name="Users", schema="public", columns=[col])
         schema = DatabaseSchema(tables=[table], relationships=[], indexes=[])
 
-        formatter = DBMLFormatter(schema=schema, metadata={})
+        formatter = formateador(schema, {})
         dbml = formatter.format()
 
         assert '"userId"' in dbml
@@ -305,7 +299,7 @@ class TestDBMLFormatterFormat:
         table = Table(name="events", schema="public", columns=[col])
         schema = DatabaseSchema(tables=[table], relationships=[], indexes=[])
 
-        formatter = DBMLFormatter(schema=schema, metadata={})
+        formatter = formateador(schema, {})
         dbml = formatter.format()
 
         assert "created_at timestamp" in dbml
@@ -316,22 +310,22 @@ class TestDBMLFormatterTableFormatting:
 
     def test_format_table_with_schema(self, sample_schema):
         """Test que formatea tabla con schema."""
-        formatter = DBMLFormatter(schema=sample_schema)
-        lines = formatter._format_table(sample_schema.tables[0])
+        formatter = formateador(sample_schema)
+        lines = formatter.format().splitlines()
 
-        assert "Table public.usuarios {" in lines[0]
+        assert "Table public.usuarios {" in lines
 
-    def test_format_table_without_schema(self):
-        """Test que formatea tabla sin schema."""
+    def test_format_table_always_with_schema(self):
+        """El catálogo siempre trae el esquema: la tabla va como ``schema.tabla``."""
         col = Column(name="id", type="int", is_pk=True, is_nullable=False)
         # Crear tabla sin schema
         table = Table(name="simple_table", schema=None, columns=[col])
         schema = DatabaseSchema(tables=[table], relationships=[], indexes=[])
 
-        formatter = DBMLFormatter(schema=schema)
-        lines = formatter._format_table(table)
+        formatter = formateador(schema)
+        lines = formatter.format().splitlines()
 
-        assert "Table simple_table {" in lines[0]
+        assert "Table public.simple_table {" in lines
 
     def test_format_table_with_defaults(self):
         """Test que formatea valores por defecto correctamente."""
@@ -345,8 +339,8 @@ class TestDBMLFormatterTableFormatting:
         table = Table(name="items", schema="public", columns=[col])
         schema = DatabaseSchema(tables=[table], relationships=[], indexes=[])
 
-        formatter = DBMLFormatter(schema=schema)
-        lines = formatter._format_table(table)
+        formatter = formateador(schema)
+        lines = formatter.format().splitlines()
 
         # Buscar la línea con default
         default_line = [linea for linea in lines if "default:" in linea][0]
@@ -356,17 +350,14 @@ class TestDBMLFormatterTableFormatting:
 class TestDBMLFormatterIndexHandling:
     """Tests para manejo de índices."""
 
-    def test_get_table_indexes_filters_correctly(self, sample_schema):
-        """Test que filtra índices de la tabla correctamente."""
-        formatter = DBMLFormatter(schema=sample_schema)
+    def test_cada_indice_en_su_tabla(self, sample_schema):
+        """Cada índice va en el bloque de su tabla."""
+        dbml = formateador(sample_schema).format()
+        usuarios = dbml.split("Table public.usuarios {", 1)[1].split("\n}", 1)[0]
+        pedidos = dbml.split("Table public.pedidos {", 1)[1].split("\n}", 1)[0]
 
-        usuarios_indexes = formatter._get_table_indexes(sample_schema.tables[0])
-        pedidos_indexes = formatter._get_table_indexes(sample_schema.tables[1])
-
-        assert len(usuarios_indexes) == 1
-        assert usuarios_indexes[0].name == "idx_email"
-        assert len(pedidos_indexes) == 1
-        assert pedidos_indexes[0].name == "idx_total"
+        assert "idx_email" in usuarios and "idx_total" not in usuarios
+        assert "idx_total" in pedidos and "idx_email" not in pedidos
 
     def test_format_index_with_btree_type(self):
         """El tipo que informa el escáner sale como `type:` y las columnas tal cual
@@ -384,8 +375,8 @@ class TestDBMLFormatterIndexHandling:
         table = Table(name="users", schema="public", columns=[col])
         schema = DatabaseSchema(tables=[table], relationships=[], indexes=[idx])
 
-        formatter = DBMLFormatter(schema=schema)
-        lines = formatter._format_table(table)
+        formatter = formateador(schema)
+        lines = formatter.format().splitlines()
 
         index_lines = [linea for linea in lines if "type: btree" in linea]
         assert len(index_lines) == 1
@@ -395,24 +386,19 @@ class TestDBMLFormatterIndexHandling:
 class TestDBMLFormatterForeignKeys:
     """Tests para manejo de foreign keys."""
 
-    def test_get_table_foreign_keys(self, sample_schema):
-        """Test que obtiene foreign keys de tabla correctamente."""
-        formatter = DBMLFormatter(schema=sample_schema)
+    def test_fk_inline_en_la_tabla_de_origen(self, sample_schema):
+        """La FK de pedidos va en su columna, apuntando a usuarios."""
+        dbml = formateador(sample_schema).format()
+        pedidos = dbml.split("Table public.pedidos {", 1)[1].split("\n}", 1)[0]
 
-        # Tabla pedidos debe tener FK a usuarios
-        fks = formatter._get_table_foreign_keys(sample_schema.tables[1])
+        assert "usuario_id int [not null, ref: > public.usuarios.id]" in pedidos
 
-        assert "usuario_id" in fks
-        assert fks["usuario_id"] == ("public.usuarios", "id")
+    def test_tabla_sin_fk(self, sample_schema):
+        """La tabla usuarios no tiene FK: ninguna de sus columnas lleva ``ref``."""
+        dbml = formateador(sample_schema).format()
+        usuarios = dbml.split("Table public.usuarios {", 1)[1].split("\n}", 1)[0]
 
-    def test_get_table_foreign_keys_empty(self, sample_schema):
-        """Test que retorna vacío si tabla no tiene FKs."""
-        formatter = DBMLFormatter(schema=sample_schema)
-
-        # Tabla usuarios no tiene FKs
-        fks = formatter._get_table_foreign_keys(sample_schema.tables[0])
-
-        assert fks == {}
+        assert "ref:" not in usuarios
 
 
 class TestDBMLFormatterFileOutput:
@@ -423,7 +409,7 @@ class TestDBMLFormatterFileOutput:
         with tempfile.TemporaryDirectory() as tmpdir:
             output_path = Path(tmpdir) / "test_output.dbml"
 
-            formatter = DBMLFormatter(schema=sample_schema, metadata=sample_metadata)
+            formatter = formateador(sample_schema, sample_metadata)
             formatter.save_to_file(str(output_path))
 
             assert output_path.exists()
@@ -443,7 +429,7 @@ class TestDBMLFormatterFileOutput:
         with tempfile.TemporaryDirectory() as tmpdir:
             output_path = Path(tmpdir) / "test_utf8.dbml"
 
-            formatter = DBMLFormatter(schema=schema)
+            formatter = formateador(schema)
             formatter.save_to_file(str(output_path))
 
             content = output_path.read_text(encoding="utf-8")
@@ -466,7 +452,7 @@ class TestDBMLFormatterEdgeCases:
             "database_info": {"type": "postgresql", "database": "empty"},
         }
 
-        formatter = DBMLFormatter(schema=schema, metadata=metadata)
+        formatter = formateador(schema, metadata)
         dbml = formatter.format()
 
         assert "* 0 Tablas" in dbml
@@ -478,8 +464,8 @@ class TestDBMLFormatterEdgeCases:
         table = Table(name="simple", schema="public", columns=[col])
         schema = DatabaseSchema(tables=[table], relationships=[], indexes=[])
 
-        formatter = DBMLFormatter(schema=schema)
-        lines = formatter._format_table(table)
+        formatter = formateador(schema)
+        lines = formatter.format().splitlines()
 
         # No debe haber bloque indexes
         assert "indexes {" not in "\n".join(lines)
@@ -496,8 +482,8 @@ class TestDBMLFormatterEdgeCases:
         table = Table(name="users", schema="public", columns=[col])
         schema = DatabaseSchema(tables=[table], relationships=[], indexes=[])
 
-        formatter = DBMLFormatter(schema=schema)
-        lines = formatter._format_table(table)
+        formatter = formateador(schema)
+        lines = formatter.format().splitlines()
 
-        note_line = [linea for linea in lines if "note:" in linea][0]
+        note_line = [linea for linea in lines if "email varchar" in linea][0]
         assert "note: 'User\\'s email address'" in note_line

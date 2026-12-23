@@ -9,7 +9,6 @@ from scavengr import cli
 from scavengr.application import ExtractMetadata
 from scavengr.application.extract import ExtractionResult
 from scavengr.catalog import CatalogWarning
-from scavengr.core.catalog_projection import to_database_schema
 from scavengr.infrastructure.database.base_scanner import MetadataScanner
 from scavengr.infrastructure.database.scanners import MSSQLScanner
 from tests.unit.fuente_falsa import catalogo, col, fuente, tabla
@@ -75,7 +74,8 @@ def _catalogo(pks=(), avisos=(), sin_tablas=False):
 def _ejecutar(cat, tmp_path):
     with fuente(cat):
         result = ExtractMetadata(CONFIG).execute(str(tmp_path / "e.dbml"))
-    return result, to_database_schema(cat, name="scv")
+    dbml = (tmp_path / "e.dbml").read_text(encoding="utf-8") if result.success else ""
+    return result, dbml
 
 
 CON_PK = {("public", "clientes"): ["id"]}
@@ -85,12 +85,11 @@ class TestPkPorEsquema:
     """[C3] La PK se asocia por (schema, table), nunca por el nombre de la tabla."""
 
     def test_pk_de_rrhh_no_marca_public(self, tmp_path):
-        result, schema = _ejecutar(
-            _catalogo(pks={("rrhh", "clientes"): ["codigo"]}), tmp_path
-        )
+        _, dbml = _ejecutar(_catalogo(pks={("rrhh", "clientes"): ["codigo"]}), tmp_path)
 
-        pks = {(t.schema, c.name) for t in schema.tables for c in t.columns if c.is_pk}
-        assert pks == {("rrhh", "codigo")}
+        con_pk = [line.strip() for line in dbml.splitlines() if "[pk" in line]
+        assert con_pk == ["codigo integer [pk]"]
+        assert "Table rrhh.clientes {\n  id integer\n  codigo integer [pk]" in dbml
 
 
 class TestAvisos:

@@ -5,25 +5,19 @@ Project "Sistema de Base de Datos" {
   database_type: "postgresql"
   note: '''
     # "scv" Base de Datos
-    * 7 Tablas
-    * 33 Campos
+    * 9 Tablas
+    * 38 Campos
     * Relaciones: 4
     * Índices: 2
     * Escaneado por Scavengr - <fecha>
   '''
 }
 
-// Objetos de la base que esta versión no extrae:
-//   comentario: public.clientes
-//   comentario: public.clientes.email
-//   tabla particionada: public.eventos
-//   vista: ventas.v_resumen
-
 Table public.clientes {
   id integer [pk, not null, default: `nextval('clientes_id_seq'::regclass)`]
   nombre varchar(100) [not null]
   apellido varchar(100)
-  email varchar(255) [not null]
+  email varchar(255) [not null, note: 'Correo de contacto']
   telefono varchar(20)
   numero_documento varchar(20)
   "FechaNacimiento" date
@@ -35,12 +29,24 @@ Table public.clientes {
   indexes {
     (email) [type: btree, unique, name: 'clientes_email_key']
   }
+
+  Note: 'Maestro de clientes'
+}
+
+Table public.eventos {
+  id bigint
+  fecha date
+  payload jsonb
+
+  Note: 'Tabla particionada'
 }
 
 Table public.eventos_2026 {
   id bigint
   fecha date
   payload jsonb
+
+  Note: 'Partición de public.eventos'
 }
 
 Table rrhh.clientes {
@@ -79,6 +85,13 @@ Table ventas.pedidos {
   indexes {
     (`lower(estado::text)`) [type: btree, name: 'idx_ped_lower']
   }
+}
+
+Table ventas.v_resumen {
+  cliente_id integer
+  t float8
+
+  Note: 'Vista en la base'
 }
 
 Ref: ventas.items_hist.(pedido_id, linea) > ventas.items.(pedido_id, linea)

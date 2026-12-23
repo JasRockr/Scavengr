@@ -1,8 +1,7 @@
 """[C2][N1][N12] Llaves foráneas exactas: con esquema, una por restricción y en el orden
 de sus columnas.
 
-Se compara en tres niveles: el modelo de dominio que arma `extract`, el DBML que se
-escribe
+Se compara en tres niveles: el catálogo que arma `extract`, el DBML que se escribe
 (validado con @dbml/core) y lo que leen después `validate` y `dictionary`.
 """
 
@@ -13,8 +12,6 @@ import pytest
 
 from scavengr.application import ExtractMetadata, GenerateDictionary, ValidateDBML
 from scavengr.config.env_config import EnvConfigManager
-from scavengr.core.catalog_projection import to_database_schema
-from scavengr.core.entities import DatabaseSchema
 from scavengr.infrastructure.formatters import DBMLFormatter
 from scavengr.infrastructure.parsers import DBMLParser
 
@@ -37,48 +34,57 @@ def _fk_set(relationships):
     }
 
 
+def _fks_del_catalogo(catalog):
+    return {
+        (
+            f"{t.schema_name}.{t.name}",
+            tuple(fk.columns),
+            f"{fk.referred_schema}.{fk.referred_table}",
+            tuple(fk.referred_columns),
+        )
+        for t in catalog.tables
+        for fk in t.foreign_keys
+    }
+
+
 def _extraer(env_file):
-    """Esquema de dominio del que `extract` escribe el DBML, sin pasar por el DBML:
-    la proyección del catálogo de la extracción."""
+    """El catálogo del que `extract` escribe el DBML, sin pasar por el DBML."""
     config = EnvConfigManager(str(env_file)).get_db_config()
     with tempfile.TemporaryDirectory() as tmp:
         result = ExtractMetadata(config).execute(str(Path(tmp) / "e.dbml"))
     assert result.success, result.error_message
-    return to_database_schema(result.catalog, name=config["name"])
+    return result.catalog
 
 
 @pytest.mark.parametrize("engine", ENGINES)
-def test_fk_exactas_en_el_dominio(lab_env_file, engine):
-    schema = _extraer(lab_env_file(engine))
-    assert _fk_set(schema.relationships) == FKS[engine]
+def test_fk_exactas_en_el_catalogo(lab_env_file, engine):
+    assert _fks_del_catalogo(_extraer(lab_env_file(engine))) == FKS[engine]
 
 
 @pytest.mark.parametrize("engine", ENGINES)
 def test_compuesta_es_una_sola_fk(lab_env_file, engine):
-    schema = _extraer(lab_env_file(engine))
+    catalog = _extraer(lab_env_file(engine))
     origen, destino = COMPUESTA[engine]
     compuestas = [
-        r
-        for r in schema.relationships
-        if r.from_table == origen and r.to_table == destino
+        fk for fk in _fks_del_catalogo(catalog) if fk[0] == origen and fk[2] == destino
     ]
-    assert len(compuestas) == 1, [(r.from_column, r.to_column) for r in compuestas]
+    assert len(compuestas) == 1, compuestas
 
 
 @pytest.mark.parametrize("engine", ENGINES)
 def test_dbml_de_las_fk_valido_y_completo(lab_env_file, dbml_check, tmp_path, engine):
     """El DBML de tablas y FK (sin índices, que son A2/A3) lo acepta @dbml/core con las
-    refs justas,
-    y el parser de Scavengr lee las mismas FK que se escribieron."""
-    schema = _extraer(lab_env_file(engine))
-    solo_fk = DatabaseSchema(
-        name=schema.name,
-        tables=schema.tables,
-        relationships=schema.relationships,
-        indexes=[],
-        metadata=schema.metadata,
+    refs justas, y el parser de Scavengr lee las mismas FK que se escribieron."""
+    catalog = _extraer(lab_env_file(engine))
+    solo_fk = catalog.model_copy(
+        update={
+            "tables": [
+                t.model_copy(update={"indexes": [], "unique_constraints": []})
+                for t in catalog.tables
+            ]
+        }
     )
-    dbml = DBMLFormatter(schema=solo_fk, metadata=schema.metadata).format()
+    dbml = DBMLFormatter(solo_fk).format()
 
     resultado = dbml_check(dbml)
     assert resultado["valid"], resultado["output"]

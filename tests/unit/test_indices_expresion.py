@@ -13,8 +13,8 @@ from scavengr.infrastructure.database.scanners import (
     MySQLScanner,
     PostgreSQLScanner,
 )
-from scavengr.infrastructure.formatters import DBMLFormatter
 from scavengr.infrastructure.parsers import DBMLParser
+from tests.unit.fuente_falsa import formateador
 
 
 def _connector(*respuestas):
@@ -169,7 +169,7 @@ class TestDbml:
             name="idx",
             expressions=[True, False],
         )
-        dbml = DBMLFormatter(schema=self._schema(indice), metadata={}).format()
+        dbml = formateador(self._schema(indice), {}).format()
         assert "(`lower(estado::text)`, id) [name: 'idx']" in dbml
 
     def test_comillas_invertidas_de_mysql_y_columnas_escapadas(self):
@@ -180,7 +180,7 @@ class TestDbml:
             columns=["lower(`estado`)", "NombreCompleto"],
             expressions=[True, False],
         )
-        dbml = DBMLFormatter(schema=self._schema(indice), metadata={}).format()
+        dbml = formateador(self._schema(indice), {}).format()
         assert '(`lower(estado)`, "NombreCompleto")' in dbml
 
     def test_tipo_solo_si_dbml_lo_admite(self):
@@ -200,11 +200,11 @@ class TestDbml:
         )
         assert (
             "(id) [type: btree, name: 'a']"
-            in DBMLFormatter(schema=self._schema(btree), metadata={}).format()
+            in formateador(self._schema(btree), {}).format()
         )
         assert (
             "(id) [name: 'b', note: 'tipo en la base: nonclustered']"
-            in DBMLFormatter(schema=self._schema(nonclustered), metadata={}).format()
+            in formateador(self._schema(nonclustered), {}).format()
         )
 
     def test_parser_lee_la_expresion_con_comas(self, tmp_path):
@@ -231,7 +231,7 @@ class TestDbml:
         )
         path = tmp_path / "e.dbml"
         path.write_text(
-            DBMLFormatter(schema=self._schema(indice), metadata={}).format(),
+            formateador(self._schema(indice), {}).format(),
             encoding="utf-8",
         )
 

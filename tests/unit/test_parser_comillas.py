@@ -10,8 +10,8 @@ import textwrap
 import pytest
 
 from scavengr.core.entities import Column, DatabaseSchema, Relationship, Table
-from scavengr.infrastructure.formatters import DBMLFormatter
 from scavengr.infrastructure.parsers import DBMLParser
+from tests.unit.fuente_falsa import formateador
 
 
 def _parse(tmp_path, dbml):
@@ -187,7 +187,7 @@ def _schema_con_nombres_raros():
 
 class TestFormatter:
     def test_escapa_nombres_de_tabla_que_lo_necesitan(self):
-        dbml = DBMLFormatter(schema=_schema_con_nombres_raros(), metadata={}).format()
+        dbml = formateador(_schema_con_nombres_raros(), {}).format()
         assert 'Table dbo."Order Details" {' in dbml
         assert '"ClienteId" int [ref: > dbo.Clientes.Id]' in dbml
 
@@ -195,9 +195,7 @@ class TestFormatter:
         """Todo lo que escribe el formatter vuelve igual al leerlo (C4)."""
         schema = _schema_con_nombres_raros()
         path = tmp_path / "rt.dbml"
-        path.write_text(
-            DBMLFormatter(schema=schema, metadata={}).format(), encoding="utf-8"
-        )
+        path.write_text(formateador(schema, {}).format(), encoding="utf-8")
 
         result = DBMLParser(str(path)).parse()
         leidas = {

@@ -21,6 +21,7 @@ from scavengr.catalog import (
     PrimaryKey,
     Source,
     Table,
+    UniqueConstraint,
 )
 from scavengr.infrastructure.source import ScanResult
 from scavengr.infrastructure.source import inspector as inspector_mod
@@ -70,7 +71,9 @@ def tabla(
     kind="table",
     comment=None,
     partition_of=None,
+    unicos=(),
 ):
+    """``unicos``: pares ``(nombre, [columnas])`` de restricciones UNIQUE."""
     return Table(
         schema_name=esquema,
         name=nombre,
@@ -90,6 +93,10 @@ def tabla(
         ],
         primary_key=PrimaryKey(name=pk_nombre, columns=list(pk)) if pk else None,
         foreign_keys=list(fks),
+        unique_constraints=[
+            UniqueConstraint(name=nombre_uq, columns=list(columnas_uq))
+            for nombre_uq, columnas_uq in unicos
+        ],
         indexes=list(indices),
     )
 
@@ -155,3 +162,114 @@ def fuente(cat=None, *, read_only=True, seguridad=(), error=None) -> Iterator[di
             )
         llamadas["scan"] = scan
         yield llamadas
+
+
+def formateador(schema, metadata=None, *, motor=None):
+    """El ``DBMLFormatter`` de un ``DatabaseSchema`` de prueba, pasado a catálogo.
+
+    Las pruebas del DBML se escribieron con las entidades de la 0.0.5; esto las pasa
+    al catálogo del que ahora escribe el formatter. Una tabla sin esquema va en
+    ``public``; un índice de una tabla que no está, en una tabla sin columnas. De
+    ``metadata`` se usan el nombre del sistema, el motor, la base, los avisos de
+    visibilidad, los objetos no extraídos y la fecha (``extraction_date``).
+    """
+    from scavengr.infrastructure.formatters import DBMLFormatter
+
+    metadata = metadata or {}
+    info = metadata.get("database_info", {})
+    nombre = (lambda t: f"{t.schema or 'public'}.{t.name}") if schema else None
+    tablas = {}
+    for t in schema.tables if schema else []:
+        tablas[nombre(t)] = {
+            "schema_name": t.schema or "public",
+            "name": t.name,
+            "columns": [
+                Column(
+                    name=c.name,
+                    position=posicion,
+                    type=c.type,
+                    nullable=c.is_nullable,
+                    default=c.default,
+                    comment=c.note,
+                )
+                for posicion, c in enumerate(t.columns, start=1)
+            ],
+            "pk": [c.name for c in t.columns if c.is_pk],
+            "foreign_keys": [],
+            "indexes": [],
+        }
+
+    def _tabla(completo):
+        if completo not in tablas:
+            esquema, _, nombre_tabla = completo.partition(".")
+            tablas[completo] = {
+                "schema_name": esquema if nombre_tabla else "public",
+                "name": nombre_tabla or esquema,
+                "columns": [],
+                "pk": [],
+                "foreign_keys": [],
+                "indexes": [],
+            }
+        return tablas[completo]
+
+    def _completo(nombre_tabla):
+        return nombre_tabla if "." in nombre_tabla else f"public.{nombre_tabla}"
+
+    for r in schema.relationships if schema else []:
+        esquema, _, destino = _completo(r.to_table).partition(".")
+        _tabla(_completo(r.from_table))["foreign_keys"].append(
+            ForeignKey(
+                name=r.constraint_name,
+                columns=list(r.columns or [r.from_column]),
+                referred_schema=esquema,
+                referred_table=destino,
+                referred_columns=list(r.ref_columns or [r.to_column]),
+            )
+        )
+    for ix in schema.indexes if schema else []:
+        _tabla(_completo(ix.full_table))["indexes"].append(
+            Index(
+                name=ix.name,
+                unique=ix.unique,
+                method=ix.index_type,
+                elements=[
+                    IndexElement(expression=c) if es_expr else IndexElement(column=c)
+                    for c, es_expr in zip(ix.columns, ix.expressions, strict=True)
+                ],
+            )
+        )
+    for completo, columnas in (metadata.get("orphan_primary_keys") or {}).items():
+        _tabla(_completo(completo))["pk"].extend(columnas)
+    cat = Catalog(
+        generator=Generator(version="0.0.0-test"),
+        source=Source(
+            engine=motor or info.get("type", "postgresql"),
+            database=info.get("database", "Unknown"),
+        ),
+        extracted_at=FECHA,
+        tables=[
+            Table(
+                schema_name=d["schema_name"],
+                name=d["name"],
+                kind="table",
+                columns=d["columns"],
+                primary_key=PrimaryKey(columns=d["pk"]) if d["pk"] else None,
+                foreign_keys=d["foreign_keys"],
+                indexes=d["indexes"],
+            )
+            for d in tablas.values()
+        ],
+        unextracted=inspector_mod.catalog_unextracted(
+            metadata.get("unextracted") or []
+        ),
+        warnings=[
+            CatalogWarning(code="limited_visibility", message=str(w))
+            for w in metadata.get("visibility_warnings") or []
+        ],
+    )
+    fecha = metadata.get("extraction_date")
+    return DBMLFormatter(
+        cat,
+        project_name=metadata.get("source_system", {}).get("name", "Unknown"),
+        generated_at=datetime.fromisoformat(fecha) if fecha else None,
+    )

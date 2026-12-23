@@ -11,8 +11,7 @@ import argparse
 from scavengr.application import ExtractMetadata, GenerateDictionary, GenerateReport
 from scavengr.core.entities import Column, DatabaseSchema, Table
 from scavengr.infrastructure.cache import MetadataCache
-from scavengr.infrastructure.formatters import DBMLFormatter
-from tests.unit.fuente_falsa import catalogo, col, fuente, tabla
+from tests.unit.fuente_falsa import catalogo, col, formateador, fuente, tabla
 
 DBML = "Table s.t {\n  id int [pk]\n  email varchar(100)\n}\n"
 
@@ -41,7 +40,7 @@ def test_formatter_save_to_file_con_lf(tmp_path):
     tabla = Table(
         name="t", schema="s", columns=[Column(name="id", type="int", is_pk=True)]
     )
-    DBMLFormatter(schema=DatabaseSchema(name="x", tables=[tabla])).save_to_file(
+    formateador(DatabaseSchema(name="x", tables=[tabla])).save_to_file(
         str(tmp_path / "f.dbml")
     )
     _sin_crlf(tmp_path / "f.dbml")

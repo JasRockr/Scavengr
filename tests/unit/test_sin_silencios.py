@@ -20,9 +20,16 @@ from scavengr.infrastructure.database.scanners import (
     MySQLScanner,
     PostgreSQLScanner,
 )
-from scavengr.infrastructure.formatters import DBMLFormatter
 from scavengr.infrastructure.parsers import DBMLParser
-from tests.unit.fuente_falsa import catalogo, col, fk, fuente, indice, tabla
+from tests.unit.fuente_falsa import (
+    catalogo,
+    col,
+    fk,
+    formateador,
+    fuente,
+    indice,
+    tabla,
+)
 
 
 def _extraer(tmp_path, *tablas, no_extraidos=()):
@@ -75,14 +82,13 @@ def test_n20_pk_con_columnas_que_la_tabla_no_muestra(tmp_path):
 
 
 def test_n20_indice_de_tabla_que_no_esta_en_el_dbml():
-    """El formatter comenta el índice de una tabla que el DBML no tiene."""
+    """El formatter comenta la tabla sin columnas visibles y su índice."""
     indice = Index(table="z", schema="otro", columns=["id"], name="ix_z", unique=True)
-    formatter = DBMLFormatter(
-        schema=DatabaseSchema(name="x", tables=[], indexes=[indice]), metadata={}
-    )
+    formatter = formateador(DatabaseSchema(name="x", tables=[], indexes=[indice]), {})
     dbml = formatter.format()
+    assert "// Tabla otro.z: sin columnas visibles" in dbml
     assert "// Índice de otro.z: (id) [unique, name: 'ix_z']" in dbml
-    assert any("ix_z" in gap and "otro.z" in gap for gap in formatter.gaps)
+    assert any("otro.z" in gap and "sus índices" in gap for gap in formatter.gaps)
 
 
 def test_n21_tipo_de_indice_que_dbml_no_admite():
@@ -90,8 +96,8 @@ def test_n21_tipo_de_indice_que_dbml_no_admite():
     indice = Index(
         table="t", schema="s", columns=["tags"], name="ix_gin", index_type="gin"
     )
-    dbml = DBMLFormatter(
-        schema=DatabaseSchema(name="x", tables=[tabla], indexes=[indice]), metadata={}
+    dbml = formateador(
+        DatabaseSchema(name="x", tables=[tabla], indexes=[indice]), {}
     ).format()
     assert "(tags) [name: 'ix_gin', note: 'tipo en la base: gin']" in dbml
 
@@ -137,8 +143,8 @@ def test_n25_expresion_de_mysql_conserva_el_original():
         name="ix_f",
         index_type="btree",
     )
-    dbml = DBMLFormatter(
-        schema=DatabaseSchema(name="x", tables=[tabla], indexes=[indice]), metadata={}
+    dbml = formateador(
+        DatabaseSchema(name="x", tables=[tabla], indexes=[indice]), {}
     ).format()
     assert (
         "(`lower(nombre)`) [type: btree, name: 'ix_f', note: 'expresión en la base: "
@@ -147,8 +153,8 @@ def test_n25_expresion_de_mysql_conserva_el_original():
 
 
 def test_n26_objetos_no_extraidos(tmp_path):
-    """La vista, la tabla particionada y los comentarios están en el catálogo, pero
-    el DBML del 1c2 (el de la 0.0.5) los sigue listando como no extraídos."""
+    """Vista, tabla particionada y comentarios ya van en el DBML (M2, PR 1d); la
+    lista de no extraídos queda para lo que el catálogo tampoco trae."""
     result, dbml = _extraer(
         tmp_path,
         tabla(
@@ -162,16 +168,13 @@ def test_n26_objetos_no_extraidos(tmp_path):
         no_extraidos=[("tabla sin columnas", "public.vacia")],
     )
     aviso = _aviso(result, "no extrae")
-    for parte in (
-        "1 vista",
-        "1 tabla particionada",
-        "2 comentarios",
-        "1 tabla sin columnas",
-    ):
-        assert parte in aviso
+    assert "1 tabla sin columnas" in aviso
+    for parte in ("vista", "particionada", "comentario"):
+        assert parte not in aviso
     assert "// Objetos de la base que esta versión no extrae:" in dbml
-    assert "//   vista: ventas.v_resumen" in dbml
-    assert "//   comentario: public.clientes.email" in dbml
+    assert "//   tabla sin columnas: public.vacia" in dbml
+    assert "Table ventas.v_resumen {" in dbml and "Note: 'Vista en la base'" in dbml
+    assert "email text [note: 'Correo']" in dbml
 
 
 class TestEscaneresNoExtraido:

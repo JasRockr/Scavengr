@@ -207,7 +207,6 @@ def test_extract_informa_cada_paso(tmp_path):
     assert llamadas["scan"].call_args.kwargs["progress"] == pasos.append
     assert pasos == [
         "Conectando a postgresql en h…",
-        "Armando el esquema…",
         "Escribiendo el DBML…",
     ]
 

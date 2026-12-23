@@ -13,9 +13,6 @@ Project "Sistema de Base de Datos" {
   '''
 }
 
-// Objetos de la base que esta versión no extrae:
-//   comentario: dbo.clientes
-
 Table dbo.clientes {
   id int [pk, not null]
   nombre varchar(100) [not null]
@@ -27,6 +24,8 @@ Table dbo.clientes {
   indexes {
     (email) [unique, name: '<generado por SQL Server>', note: 'tipo en la base: nonclustered']
   }
+
+  Note: 'Maestro de clientes'
 }
 
 Table rrhh.clientes {

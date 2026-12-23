@@ -1,10 +1,9 @@
-"""[C4] Ninguna columna se pierde entre la base, `extract`, el parser y `dictionary`.
+"""[C4][M2] Ninguna columna se pierde entre la base, `extract`, el parser y
+`dictionary`.
 
-Lo esperado sale del catálogo de cada base: las columnas de las tablas (no de vistas ni
-de
-la tabla padre particionada, que es M2 y queda fuera de la Fase 0). Se compara el
-conjunto
-de (tabla, columna), no solo cuántas son.
+Lo esperado sale del catálogo de cada base: las columnas de las tablas, de las vistas y
+de la tabla padre particionada (M2, desde el PR 1d). Se compara el conjunto de
+(tabla, columna), no solo cuántas son.
 """
 
 import json
@@ -14,6 +13,7 @@ import pytest
 from scavengr.application import ExtractMetadata, GenerateDictionary
 from scavengr.config.env_config import EnvConfigManager
 from scavengr.infrastructure.parsers import DBMLParser
+from tests.unit.fuente_falsa import formateador
 
 pytestmark = pytest.mark.lab
 
@@ -23,7 +23,7 @@ CATALOGO = {
         FROM pg_attribute a
         JOIN pg_class c ON c.oid = a.attrelid
         JOIN pg_namespace n ON n.oid = c.relnamespace
-        WHERE a.attnum > 0 AND NOT a.attisdropped AND c.relkind = 'r'
+        WHERE a.attnum > 0 AND NOT a.attisdropped AND c.relkind IN ('r', 'p', 'v')
           AND n.nspname NOT IN ('pg_catalog', 'information_schema', 'pg_toast')
     """,
     "mariadb": """
@@ -31,17 +31,17 @@ CATALOGO = {
         FROM information_schema.COLUMNS c
         JOIN information_schema.TABLES t
           ON t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME
-        WHERE c.TABLE_SCHEMA = DATABASE() AND t.TABLE_TYPE = 'BASE TABLE'
+        WHERE c.TABLE_SCHEMA = DATABASE() AND t.TABLE_TYPE IN ('BASE TABLE', 'VIEW')
     """,
     "mssql": """
         SELECT s.name, t.name, c.name
         FROM sys.columns c
-        JOIN sys.tables t ON t.object_id = c.object_id
+        JOIN sys.objects t ON t.object_id = c.object_id AND t.type IN ('U', 'V')
         JOIN sys.schemas s ON s.schema_id = t.schema_id
     """,
 }
 # Cuántas son en el laboratorio: si cambia, el laboratorio cambió
-TOTAL = {"postgres": 33, "mariadb": 14, "mssql": 21}
+TOTAL = {"postgres": 38, "mariadb": 14, "mssql": 21}
 
 
 def _esperado(lab_connect, engine):
@@ -97,7 +97,6 @@ def test_nombres_con_comillas_dbml_valido(dbml_check):
     """Tablas con espacios, columnas camelCase y tipos con espacios: DBML válido
     (C4)."""
     from scavengr.core.entities import Column, DatabaseSchema, Relationship, Table
-    from scavengr.infrastructure.formatters import DBMLFormatter
 
     clientes = Table(
         name="Clientes",
@@ -142,7 +141,7 @@ def test_nombres_con_comillas_dbml_valido(dbml_check):
         metadata={},
     )
 
-    resultado = dbml_check(DBMLFormatter(schema=schema, metadata={}).format())
+    resultado = dbml_check(formateador(schema, {}).format())
     assert resultado["valid"], resultado["output"]
 
 
@@ -154,10 +153,6 @@ def test_defaults_sobreviven(lab_env_file, tmp_path):
     assert saldo.default == "0"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="M2 y A5: el catálogo ya trae los comentarios, pero el DBML no (PR 1d y 1e)",
-)
 def test_comentarios_sobreviven(lab_env_file, tmp_path):
     dbml = _extraer(lab_env_file, tmp_path, "postgres")
     (email,) = [
