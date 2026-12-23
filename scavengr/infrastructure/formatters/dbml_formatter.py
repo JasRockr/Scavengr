@@ -23,12 +23,10 @@ from scavengr.catalog import (
     Index,
     Table,
 )
+from scavengr.core.entities import VIEW_NOTE
 from scavengr.utils.exceptions import InvalidSchema
 
 __all__ = ["DBMLCounts", "DBMLFormatter"]
-
-# La primera línea de la nota de una vista (DBML no tiene vistas)
-VIEW_NOTE = "Vista en la base"
 
 
 def _needs_escaping(identifier: str) -> bool:

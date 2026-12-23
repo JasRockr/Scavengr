@@ -1395,8 +1395,7 @@ class SensitivityAnalyzerService:
     Niveles: CRÍTICO, ALTO, MEDIO y BAJO. Las categorías citan la Ley 1581 de 2012
     (Colombia), la Ley 1266 de 2008, el Decreto 1377 de 2013, el RGPD, la LOPDGDD
     (España) y PCI DSS, según el tipo de dato. Es una sugerencia por el nombre: no lee
-    los datos ni reemplaza la
-    revisión del responsable del tratamiento.
+    los datos ni reemplaza la revisión del responsable del tratamiento.
 
     Examples:
         >>> service = SensitivityAnalyzerService()
@@ -2291,6 +2290,11 @@ class DescriptionGeneratorService:
         return f"Establece relación con la tabla {ref_table}."
 
 
+def _base_tables(tables: list[Any]) -> list[Any]:
+    """Las tablas sin las vistas, que no tienen PK: para las métricas de PK."""
+    return [t for t in tables if not getattr(t, "is_view", False)]
+
+
 class StatisticsAnalyzerService:
     """Servicio para generar análisis estadístico avanzado de bases de datos.
 
@@ -2395,9 +2399,12 @@ class StatisticsAnalyzerService:
             (not_null_columns / total_columns * 100) if total_columns else 0
         )
 
-        # 2. Integridad referencial: % de tablas con PK
-        tables_with_pk = sum(1 for t in tables if any(c.is_pk for c in t.columns))
-        integridad_score = (tables_with_pk / len(tables) * 100) if tables else 0
+        # 2. Integridad referencial: % de tablas con PK (las vistas no tienen, M2)
+        base_tables = _base_tables(tables)
+        tables_with_pk = sum(1 for t in base_tables if any(c.is_pk for c in t.columns))
+        integridad_score = (
+            (tables_with_pk / len(base_tables) * 100) if base_tables else 0
+        )
 
         # 3. Consistencia: % de columnas con nombres estandarizados
         standard_names = sum(
@@ -2434,7 +2441,7 @@ class StatisticsAnalyzerService:
             "integridad_referencial": {
                 "score": round(integridad_score, 2),
                 "tablas_con_pk": tables_with_pk,
-                "total_tablas": len(tables),
+                "total_tablas": len(base_tables),
             },
             "consistencia_nombres": {
                 "score": round(consistencia_score, 2),
@@ -2532,9 +2539,9 @@ class StatisticsAnalyzerService:
             table_relations.items(), key=lambda x: x[1], reverse=True
         )[:5]
 
-        # Tablas huérfanas (sin relaciones)
+        # Tablas huérfanas (sin relaciones); una vista no tiene FK (M2)
         connected_tables = set(table_relations.keys())
-        all_tables = {t.name for t in tables}
+        all_tables = {t.name for t in _base_tables(tables)}
         orphan_tables = all_tables - connected_tables
 
         # Densidad de relaciones
@@ -2631,9 +2638,10 @@ class StatisticsAnalyzerService:
         Returns:
             Dict[str, Any]: Análisis de normalización.
         """
-        # 1FN: Tablas con PK
-        tables_with_pk = sum(1 for t in tables if any(c.is_pk for c in t.columns))
-        fn1_compliance = (tables_with_pk / len(tables) * 100) if tables else 0
+        # 1FN: Tablas con PK (las vistas no tienen, M2)
+        base_tables = _base_tables(tables)
+        tables_with_pk = sum(1 for t in base_tables if any(c.is_pk for c in t.columns))
+        fn1_compliance = (tables_with_pk / len(base_tables) * 100) if base_tables else 0
 
         # Detectar posibles violaciones de normalización
         # - Columnas repetidas (ej: telefono1, telefono2, telefono3)
@@ -2688,7 +2696,7 @@ class StatisticsAnalyzerService:
 
         # Recomendación: Tablas sin PK
         tables_without_pk = [
-            t.name for t in tables if not any(c.is_pk for c in t.columns)
+            t.name for t in _base_tables(tables) if not any(c.is_pk for c in t.columns)
         ]
         if tables_without_pk:
             recommendations.append(
@@ -2711,8 +2719,10 @@ class StatisticsAnalyzerService:
             table_relations.add(getattr(rel, "from_table", None))
             table_relations.add(getattr(rel, "to_table", None))
 
-        orphan_tables = [t.name for t in tables if t.name not in table_relations]
-        if len(orphan_tables) > len(tables) * 0.2:  # Más del 20% huérfanas
+        # Una vista no tiene FK: no cuenta como huérfana (M2)
+        base_tables = _base_tables(tables)
+        orphan_tables = [t.name for t in base_tables if t.name not in table_relations]
+        if len(orphan_tables) > len(base_tables) * 0.2:  # Más del 20% huérfanas
             recommendations.append(
                 {
                     "prioridad": "MEDIA",

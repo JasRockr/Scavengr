@@ -36,6 +36,13 @@ _UNREAD_BLOCKS = re.compile(
 )
 
 
+# El elemento Note de una tabla, de una línea o entre '''
+_TABLE_NOTE_START = re.compile(r"(?im)^[ \t]*Note[ \t]*:")
+_TABLE_NOTE = re.compile(
+    r"(?ims)^[ \t]*Note[ \t]*:[ \t]*('''.*?(?<!\\)'''|'(?:\\.|[^'\\\n])*')"
+)
+
+
 def _setting_value(attr: str, key: str) -> str | None:
     """El valor de ``key: valor`` sin sus comillas, o None si el atributo es otro."""
     match = re.match(rf"(?is)\s*{key}\s*:\s*(.*)$", attr)
@@ -43,7 +50,8 @@ def _setting_value(attr: str, key: str) -> str | None:
         return None
     value = match.group(1).strip()
     if value.startswith("'''") and value.endswith("'''") and len(value) >= 6:
-        return value[3:-3].strip()
+        # Dentro de ''' el escritor también escapa cada ' (como \\'): se deshace
+        return value[3:-3].strip().replace("\\'", "'")
     if len(value) >= 2 and value[0] == value[-1] == "`":
         return value[1:-1]
     if key == "note" and len(value) >= 2 and value[0] == value[-1] in "'\"":
@@ -383,7 +391,7 @@ class DBMLParser:
             column_lines, index_lines = self._split_body(body, masked)
             table.columns = self._parse_columns(column_lines, table_name)
             table.indexes = self._parse_indexes(index_lines, table_name)
-            table.note = self._parse_table_note(body)
+            table.note = self._parse_table_note(body, masked)
             self.table_names.append(table_name)
             self.tables[table_name] = table
 
@@ -531,19 +539,25 @@ class DBMLParser:
 
         return indexes
 
-    def _parse_table_note(self, table_content: str) -> str | None:
+    @staticmethod
+    def _parse_table_note(table_content: str, masked: str) -> str | None:
         """
-        Extraer comentarios de la tabla.
+        La nota de la tabla: el elemento ``Note: '...'`` (o ``'''...'''``) de su
+        cuerpo, sin comillas ni escapes. Un comentario ``//`` no es una nota.
 
         Args:
             table_content: Contenido de la definición de la tabla
+            masked: El mismo contenido con cadenas y comentarios tapados: el
+                ``Note:`` se busca ahí, para no tomar uno escrito dentro de otra nota
 
         Returns:
-            Optional[str]: Comentario de la tabla si existe
+            Optional[str]: La nota, o None si la tabla no tiene
         """
-        # Buscar comentarios de tabla
-        note_match = re.search(r"//\s*(.*?)$", table_content, re.MULTILINE)
-        return note_match.group(1).strip() if note_match else None
+        start = _TABLE_NOTE_START.search(masked)
+        if not start:
+            return None
+        match = _TABLE_NOTE.match(table_content, start.start())
+        return _setting_value(f"note: {match.group(1)}", "note") if match else None
 
     def _parse_relationships(self, content: str) -> None:
         """

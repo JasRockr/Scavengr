@@ -49,6 +49,10 @@ class Column:
     attributes: list[str] = field(default_factory=list)
 
 
+# La primera línea de la nota de una vista en el DBML (DBML no tiene vistas)
+VIEW_NOTE = "Vista en la base"
+
+
 @dataclass
 class Table:
     """Representa una tabla en el esquema.
@@ -68,6 +72,12 @@ class Table:
     note: str | None = None
     is_master: bool = False
     indexes: list[Index] = field(default_factory=list)
+
+    @property
+    def is_view(self) -> bool:
+        """True si es una vista: el DBML las escribe como tabla con la nota
+        :data:`VIEW_NOTE` en su primera línea (M2). Una vista no tiene PK."""
+        return (self.note or "").split("\n", 1)[0] == VIEW_NOTE
 
 
 @dataclass
