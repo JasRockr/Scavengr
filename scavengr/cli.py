@@ -604,8 +604,7 @@ def _ensure_encodable_streams() -> None:
     En una consola que no es UTF-8 (cp1252 en Windows), lo que no se puede escribir sale
     como ``?`` en lugar de abortar con UnicodeEncodeError (N2). Con la salida redirigida
     en Windows, escribe en la página de la consola (N29); solo en los flujos del
-    proceso,
-    no en los que pone quien llama a ``main()`` para capturar la salida.
+    proceso, no en los que pone quien llama a ``main()`` para capturar la salida.
     """
     redirected = _redirected_encoding()
     own_streams = (sys.__stdout__, sys.__stderr__)
@@ -925,8 +924,8 @@ def default_config_dir() -> Path:
     """Carpeta de configuración del usuario para la CLI.
 
     ``SCAVENGR_CONFIG_DIR`` si está definida; si no, la del sistema:
-    ``%APPDATA%\\Scavengr``
-    en Windows, ``~/Library/Application Support/Scavengr`` en macOS y
+    ``%APPDATA%\\Scavengr`` en Windows, ``~/Library/Application Support/Scavengr`` en
+    macOS y
     ``$XDG_CONFIG_HOME/scavengr`` (o ``~/.config/scavengr``) en Linux. Hoy solo guarda
     la marca de la bienvenida.
 

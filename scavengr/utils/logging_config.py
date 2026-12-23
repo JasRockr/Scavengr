@@ -88,10 +88,9 @@ def supports_color(stream: Any | None = None) -> bool:
     defecto).
 
     En orden: ``NO_COLOR`` (cualquier valor no vacío) los apaga;
-    ``SCAVENGR_FORCE_COLOR``
-    los fuerza o los apaga (``1``/``0``); ``FORCE_COLOR`` no vacío los fuerza. Si no hay
-    ninguna, solo hay color en una terminal interactiva; en Windows, además, si la
-    consola acepta secuencias ANSI.
+    ``SCAVENGR_FORCE_COLOR`` los fuerza o los apaga (``1``/``0``); ``FORCE_COLOR`` no
+    vacío los fuerza. Si no hay ninguna, solo hay color en una terminal interactiva; en
+    Windows, además, si la consola acepta secuencias ANSI.
     """
     if os.getenv("NO_COLOR"):
         return False

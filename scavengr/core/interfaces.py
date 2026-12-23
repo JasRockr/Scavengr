@@ -4,9 +4,9 @@
 Interfaces (puertos) previstas para los adaptadores de infraestructura.
 
 Hoy ningún adaptador las implementa y sus firmas no coinciden:
-``DBMLFormatter.format()``
-no recibe el esquema, ``DBMLParser.parse()`` devuelve un diccionario y ``OutputWriter``
-escribe con ``write()``. Se exportan como contrato para el modelo canónico de la Fase 1.
+``DBMLFormatter.format()`` no recibe el esquema (escribe el catálogo que recibe al
+crearse), ``DBMLParser.parse()`` devuelve un diccionario y ``OutputWriter`` escribe con
+``write()``. Se exportan como contrato para el modelo canónico de la Fase 1.
 
 Author: Json Rivera
 """
