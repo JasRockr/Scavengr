@@ -95,7 +95,8 @@
           ],
           "include": []
         }
-      ]
+      ],
+      "stats": null
     },
     {
       "schema": "rrhh",
@@ -137,7 +138,8 @@
       },
       "foreign_keys": [],
       "unique_constraints": [],
-      "indexes": []
+      "indexes": [],
+      "stats": null
     },
     {
       "schema": "rrhh",
@@ -191,7 +193,8 @@
         }
       ],
       "unique_constraints": [],
-      "indexes": []
+      "indexes": [],
+      "stats": null
     },
     {
       "schema": "ventas",
@@ -246,7 +249,8 @@
         }
       ],
       "unique_constraints": [],
-      "indexes": []
+      "indexes": [],
+      "stats": null
     },
     {
       "schema": "ventas",
@@ -297,7 +301,8 @@
         }
       ],
       "unique_constraints": [],
-      "indexes": []
+      "indexes": [],
+      "stats": null
     },
     {
       "schema": "ventas",
@@ -368,7 +373,8 @@
           ],
           "include": []
         }
-      ]
+      ],
+      "stats": null
     }
   ],
   "unextracted": [],

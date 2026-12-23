@@ -59,6 +59,7 @@ def _minimo(**cambios):
                 "foreign_keys": [],
                 "unique_constraints": [],
                 "indexes": [],
+                "stats": None,
             }
         ],
         "unextracted": [],
@@ -247,6 +248,110 @@ def _ventas():
         tabla("ventas", "v_resumen", [col("total", "numeric")], kind="view"),
         no_extraidos=[("trigger", "ventas.pedidos.tg_auditoria")],
     )
+
+
+class TestEstadisticasReservadas:
+    """Filas y espacio por tabla (decisión del autor, 22 dic 2026): el campo
+    ``stats`` se reserva en v1 antes de la 0.5.0 y se llena en la Fase 2. Así un
+    lector de la 0.5 no rechaza los catálogos que lo traigan."""
+
+    STATS = {
+        "rows": 1200,
+        "rows_exact": False,
+        "data_bytes": 8192,
+        "index_bytes": 16384,
+        "total_bytes": 32768,
+        "source": "pg_class",
+        "as_of": "2026-12-22T09:00:00-05:00",
+    }
+
+    def _con_stats(self, stats):
+        datos = _minimo()
+        datos["tables"][0]["stats"] = stats
+        return datos
+
+    def test_un_catalogo_sin_stats_sigue_valiendo(self):
+        datos = _minimo()
+        del datos["tables"][0]["stats"]
+        assert _catalogo().parse_catalog(json.dumps(datos)).tables[0].stats is None
+
+    def test_stats_completas(self):
+        stats = (
+            (_catalogo().parse_catalog(json.dumps(self._con_stats(self.STATS))))
+            .tables[0]
+            .stats
+        )
+        assert (stats.rows, stats.rows_exact, stats.source) == (1200, False, "pg_class")
+        assert (stats.data_bytes, stats.index_bytes, stats.total_bytes) == (
+            8192,
+            16384,
+            32768,
+        )
+        assert stats.as_of == datetime(2026, 12, 22, 14, 0, tzinfo=UTC)
+
+    def test_lo_desconocido_va_como_null(self):
+        """Un motor puede no dar el tamaño o la fecha: ``null``, nunca un cero."""
+        stats = {"rows": None, "source": "sys.dm_db_partition_stats"}
+        tabla = _catalogo().parse_catalog(json.dumps(self._con_stats(stats))).tables[0]
+        escrito = json.loads(
+            _catalogo()
+            .Catalog(
+                **{
+                    **_minimo(),
+                    "tables": [tabla],
+                }
+            )
+            .to_json()
+        )["tables"][0]["stats"]
+        assert escrito == {
+            "rows": None,
+            "rows_exact": False,
+            "data_bytes": None,
+            "index_bytes": None,
+            "total_bytes": None,
+            "source": "sys.dm_db_partition_stats",
+            "as_of": None,
+        }
+
+    @pytest.mark.parametrize(
+        "cambio",
+        [
+            {"rows": -1},
+            {"data_bytes": -5},
+            {"source": None},
+            {"as_of": "2026-12-22T09:00:00"},
+            {"sample": [1, 2]},
+        ],
+        ids=[
+            "filas-negativas",
+            "bytes-negativos",
+            "sin-origen",
+            "fecha-sin-zona",
+            "extra",
+        ],
+    )
+    def test_rechaza_stats_invalidas(self, cambio):
+        stats = {**self.STATS, **cambio}
+        if cambio.get("source", "") is None:
+            del stats["source"]
+        with pytest.raises(_catalogo().InvalidCatalog):
+            _catalogo().parse_catalog(json.dumps(self._con_stats(stats)))
+
+    def test_codigo_de_aviso_para_estadisticas_ocultas(self):
+        aviso = {"code": "hidden_statistics", "message": "x", "objects": ["dbo.t"]}
+        catalogo = _catalogo().parse_catalog(json.dumps(_minimo(warnings=[aviso])))
+        assert catalogo.warnings[0].code == "hidden_statistics"
+
+    def test_la_fuente_todavia_no_las_llena(self):
+        """Se llenan en la Fase 2: hoy ningún catálogo del laboratorio las trae."""
+        for dorado in DORADOS:
+            datos = json.loads(dorado.read_text(encoding="utf-8"))
+            assert {t["stats"] for t in datos["tables"]} == {None}, dorado.name
+
+    def test_el_esquema_publicado_las_describe(self):
+        esquema = json.loads(ESQUEMA.read_text(encoding="utf-8"))
+        assert "TableStats" in esquema["$defs"]
+        assert "hidden_statistics" in json.dumps(esquema["$defs"]["CatalogWarning"])
 
 
 class TestAvisosDeLaFuente:
