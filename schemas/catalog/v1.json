@@ -13,7 +13,8 @@
             "hidden_defaults",
             "limited_visibility",
             "unextracted",
-            "fk_outside_catalog"
+            "fk_outside_catalog",
+            "hidden_statistics"
           ],
           "title": "Code",
           "type": "string"
@@ -404,6 +405,17 @@
           },
           "title": "Indexes",
           "type": "array"
+        },
+        "stats": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TableStats"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -412,6 +424,91 @@
         "columns"
       ],
       "title": "Table",
+      "type": "object"
+    },
+    "TableStats": {
+      "additionalProperties": false,
+      "description": "Volumen de una tabla según las estadísticas del motor; nunca valores de filas.\n\nReservado en v1 antes de la 0.5.0; la fuente lo llena desde la Fase 2. Lo que el\nmotor no da va como ``null``, nunca como cero.\n\nAttributes:\n    rows: Filas. Estimado salvo que ``rows_exact`` sea True.\n    rows_exact: True si se contaron (``COUNT(*)``); False si es la estimación del\n        motor.\n    data_bytes: Espacio de los datos.\n    index_bytes: Espacio de los índices.\n    total_bytes: Espacio total que informa el motor (puede sumar más que datos e\n        índices: TOAST en PostgreSQL, por ejemplo).\n    source: De dónde salieron las cifras (``pg_class``,\n        ``information_schema.TABLES``, ``sys.dm_db_partition_stats``, ``count``…).\n    as_of: Cuándo actualizó el motor esas estadísticas, si lo dice.",
+      "properties": {
+        "rows": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rows"
+        },
+        "rows_exact": {
+          "default": false,
+          "title": "Rows Exact",
+          "type": "boolean"
+        },
+        "data_bytes": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Data Bytes"
+        },
+        "index_bytes": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Index Bytes"
+        },
+        "total_bytes": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Total Bytes"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "as_of": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "As Of"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "title": "TableStats",
       "type": "object"
     },
     "Unextracted": {

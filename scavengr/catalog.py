@@ -64,6 +64,7 @@ __all__ = [
     "PrimaryKey",
     "Source",
     "Table",
+    "TableStats",
     "UniqueConstraint",
     "Unextracted",
     "json_schema",
@@ -106,6 +107,8 @@ WarningCode = Literal[
     "limited_visibility",
     "unextracted",
     "fk_outside_catalog",
+    # Reservado: sin permiso para ver las estadísticas de filas y tamaño (Fase 2)
+    "hidden_statistics",
 ]
 
 
@@ -190,6 +193,39 @@ class Index(_Model):
     include: list[str] = Field(default_factory=list)
 
 
+class TableStats(_Model):
+    """Volumen de una tabla según las estadísticas del motor; nunca valores de filas.
+
+    Reservado en v1 antes de la 0.5.0; la fuente lo llena desde la Fase 2. Lo que el
+    motor no da va como ``null``, nunca como cero.
+
+    Attributes:
+        rows: Filas. Estimado salvo que ``rows_exact`` sea True.
+        rows_exact: True si se contaron (``COUNT(*)``); False si es la estimación del
+            motor.
+        data_bytes: Espacio de los datos.
+        index_bytes: Espacio de los índices.
+        total_bytes: Espacio total que informa el motor (puede sumar más que datos e
+            índices: TOAST en PostgreSQL, por ejemplo).
+        source: De dónde salieron las cifras (``pg_class``,
+            ``information_schema.TABLES``, ``sys.dm_db_partition_stats``, ``count``…).
+        as_of: Cuándo actualizó el motor esas estadísticas, si lo dice.
+    """
+
+    rows: int | None = Field(default=None, ge=0)
+    rows_exact: bool = False
+    data_bytes: int | None = Field(default=None, ge=0)
+    index_bytes: int | None = Field(default=None, ge=0)
+    total_bytes: int | None = Field(default=None, ge=0)
+    source: str
+    as_of: AwareDatetime | None = None
+
+    @field_validator("as_of")
+    @classmethod
+    def _to_utc(cls, value: datetime | None) -> datetime | None:
+        return value.astimezone(UTC) if value else value
+
+
 class Table(_Model):
     """Una tabla, vista o partición, identificada por ``(schema, name)``.
 
@@ -211,6 +247,7 @@ class Table(_Model):
     foreign_keys: list[ForeignKey] = Field(default_factory=list)
     unique_constraints: list[UniqueConstraint] = Field(default_factory=list)
     indexes: list[Index] = Field(default_factory=list)
+    stats: TableStats | None = None
 
 
 class Source(_Model):
