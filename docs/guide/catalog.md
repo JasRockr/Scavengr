@@ -143,7 +143,7 @@ ventas.pedidos: table
 ventas.v_resumen: view
 ```
 
-El DBML todavía no tiene lugar para las vistas, las tablas particionadas padre ni los comentarios: los lista al inicio como objetos que esta versión no extrae, igual que la 0.0.5, aunque el catálogo sí los trae.
+El DBML no tiene vistas ni tablas particionadas: van como tablas, con una nota que dice qué son (`Vista en la base`, `Tabla particionada`, `Partición de public.eventos`), y los comentarios van como notas. El ejemplo está en [Comandos](commands.md#extract).
 
 ## Avisos y objetos no extraídos
 
