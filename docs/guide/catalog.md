@@ -99,7 +99,8 @@ Cada tabla se identifica por su esquema y su nombre, y lleva dentro sus columnas
       ],
       "include": []
     }
-  ]
+  ],
+  "stats": null
 }
 ```
 
@@ -115,6 +116,7 @@ Las reglas:
 
 - `name` es el nombre de la restricción en la base. Si quien creó la tabla no le dio uno, SQL Server lo genera con un sufijo aleatorio (`PK__pedidos__3213E83F3F1E699B`) que cambia de una instancia a otra; MySQL y MariaDB no dan nombre a la llave primaria (`null`).
 - Los comentarios de tablas y columnas van en `comment`.
+- `stats` está reservado para el volumen de cada tabla según las estadísticas del motor, sin leer las filas: `rows` (estimado salvo que `rows_exact` sea `true`), `data_bytes`, `index_bytes`, `total_bytes`, `source` (de dónde salieron las cifras) y `as_of` (cuándo las actualizó el motor). Lo que el motor no da va como `null`, nunca como cero. Esta versión todavía no lo llena: va `null` en todas las tablas hasta la Fase 2.
 
 ## Vistas y tablas particionadas
 
@@ -157,6 +159,7 @@ Lo que no se pudo ver va en `warnings`, con un código estable, el mensaje de la
 | `limited_visibility` | Otra parte que no se pudo leer: el tipo propio del motor de una columna (va el de SQLAlchemy) o los elementos de un índice (el índice no va) |
 | `unextracted` | La base tiene objetos que esta versión no extrae; van listados en `unextracted` |
 | `fk_outside_catalog` | Una llave foránea apunta desde o hacia una tabla que no está en el catálogo |
+| `hidden_statistics` | Reservado para la Fase 2: el usuario no puede ver las estadísticas de filas y tamaño (en SQL Server, sin `VIEW DATABASE STATE`) |
 
 Los objetos que la base tiene y esta versión no extrae van en `unextracted`, cada uno con su tipo: `partitioned_table`, `foreign_table`, `empty_table`, `view`, `materialized_view`, `comment`, `function`, `procedure`, `trigger` u `other`.
 
