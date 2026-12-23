@@ -26,8 +26,6 @@ from sqlalchemy import Engine
 
 from scavengr.catalog import Catalog
 from scavengr.core import catalog_warnings
-from scavengr.core.catalog_projection import dbml_warnings, to_database_schema
-from scavengr.core.entities import DatabaseSchema
 from scavengr.infrastructure.cache import MetadataCache
 from scavengr.infrastructure.formatters import DBMLFormatter
 from scavengr.infrastructure.source import (
@@ -134,8 +132,6 @@ class ExtractMetadata:
         self.force_refresh = force_refresh
         self._progress = progress
         self.cache: MetadataCache | None = None
-        # Lo que el DBML no pudo representar tal cual (lo informa el formatter, N19–N25)
-        self._dbml_gaps: list[str] = []
 
         # Inicializar cache si está habilitado
         if self.use_cache:
@@ -178,23 +174,21 @@ class ExtractMetadata:
                         {"catalog": catalog.model_dump(mode="json", by_alias=True)},
                     )
 
-            # El DBML de la 0.0.5, sacado del catálogo, con lo que no se pudo ver
-            # comentado (N30)
-            self._step("Armando el esquema…")
-            schema = self._dbml_schema(catalog)
-            self._generate_dbml(schema, output_path)
+            # El DBML sale directo del catálogo, con lo que no se pudo ver comentado
+            # (N30)
+            formatter = self._generate_dbml(catalog, output_path)
             file_size = os.path.getsize(output_path)
 
             result = ExtractionResult(
                 success=True,
                 output_path=output_path,
-                tables_count=len(schema.tables),
-                columns_count=sum(len(table.columns) for table in schema.tables),
-                relationships_count=len(schema.relationships),
-                indexes_count=len(schema.indexes),
+                tables_count=formatter.counts.tables,
+                columns_count=formatter.counts.columns,
+                relationships_count=formatter.counts.relationships,
+                indexes_count=formatter.counts.indexes,
                 file_size=file_size,
                 from_cache=from_cache,
-                warnings=self._visibility_warnings(schema),
+                warnings=self._visibility_warnings(formatter),
                 security_warnings=(
                     list(scan_result.security_warnings) if scan_result else []
                 ),
@@ -250,45 +244,25 @@ class ExtractMetadata:
         self.engine = create_engine_from_config(self.db_config)
         return scan(self.engine, progress=self._progress)
 
-    def _dbml_schema(self, catalog: Catalog) -> DatabaseSchema:
-        """El esquema del que se escribe el DBML, con su encabezado."""
-        schema = to_database_schema(catalog, name=str(self.db_config.get("name", "")))
-        schema.metadata.update(
-            {
-                "source_system": self.generation_config.get("source_system", {}),
-                "database_info": {
-                    "type": self.db_config["type"],
-                    "host": self.db_config["host"],
-                    "database": self.db_config["name"],
-                },
-                "extraction_date": datetime.now().isoformat(),
-                "visibility_warnings": [
-                    warning.message for warning in dbml_warnings(catalog)
-                ],
-            }
-        )
-        return schema
-
-    def _visibility_warnings(self, schema: DatabaseSchema) -> list[str]:
+    def _visibility_warnings(self, formatter: DBMLFormatter) -> list[str]:
         """Avisos de visibilidad incompleta: nunca un éxito silencioso con datos a
         medias.
 
         Args:
-            schema: El esquema del DBML, con sus avisos y sus objetos no extraídos.
+            formatter: El que escribió el DBML, con los avisos de su cabecera, los
+                objetos no extraídos y lo que no pudo escribir tal cual.
 
         Returns:
             List[str]: Avisos para ``ExtractionResult.warnings``.
         """
-        warnings = list(schema.metadata["visibility_warnings"])
-        unextracted = catalog_warnings.summarize_unextracted(
-            schema.metadata["unextracted"]
-        )
+        warnings = list(formatter.visibility_warnings)
+        unextracted = catalog_warnings.summarize_unextracted(formatter.unextracted)
         if unextracted:
             warnings.append(
                 f"La base tiene objetos que esta versión no extrae: {unextracted}. "
                 "Van listados al inicio del DBML."
             )
-        warnings.extend(self._dbml_gaps)
+        warnings.extend(formatter.gaps)
         return warnings
 
     def _step(self, message: str) -> None:
@@ -296,31 +270,33 @@ class ExtractMetadata:
         if self._progress:
             self._progress(message)
 
-    def _generate_dbml(self, schema: DatabaseSchema, output_path: str) -> None:
-        """Genera archivo DBML desde el esquema de dominio.
+    def _generate_dbml(self, catalog: Catalog, output_path: str) -> DBMLFormatter:
+        """Escribe el DBML del catálogo.
 
         Args:
-            schema (DatabaseSchema): Esquema normalizado.
-            output_path (str): Ruta del archivo de salida.
+            catalog: El catálogo de la base.
+            output_path: Ruta del archivo de salida.
+
+        Returns:
+            DBMLFormatter: El que lo escribió, con sus avisos y recuentos.
         """
         logger.info("Generando archivo DBML...")
         self._step("Escribiendo el DBML…")
 
-        # Crear directorio si no existe
         output_dir = os.path.dirname(output_path)
         if output_dir and not os.path.exists(output_dir):
             os.makedirs(output_dir, exist_ok=True)
 
-        # Generar DBML usando formatter con entidad de dominio
-        formatter = DBMLFormatter(schema=schema, metadata=schema.metadata)
-        dbml_content = formatter.format()
-        self._dbml_gaps = list(formatter.gaps)
-
-        # Guardar archivo
-        with open(output_path, "w", encoding="utf-8", newline="\n") as f:
-            f.write(dbml_content)
-
+        formatter = DBMLFormatter(
+            catalog,
+            project_name=str(
+                self.generation_config.get("source_system", {}).get("name", "Unknown")
+            ),
+            generated_at=datetime.now(),
+        )
+        formatter.save_to_file(output_path)
         logger.info(f"Archivo DBML guardado: {output_path}")
+        return formatter
 
     def _disconnect(self) -> None:
         """Libera el ``Engine`` (y su conexión, si quedó alguna)."""
