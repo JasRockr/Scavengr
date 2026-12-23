@@ -16,7 +16,7 @@ Sitio: [scavengr.jsonrivera.dev](https://scavengr.jsonrivera.dev/) · Documentac
 
 `scavengr extract` contra el PostgreSQL del laboratorio, con un usuario de solo lectura, en una terminal:
 
-![Salida de scavengr extract: sesión de solo lectura, un aviso con los objetos que esta versión no extrae y el resumen con 7 tablas, 33 columnas, 4 relaciones y 2 índices](https://scavengr.jsonrivera.dev/assets/capturas/extract.svg)
+![Salida de scavengr extract: sesión de solo lectura y el resumen con 9 tablas, 38 columnas, 4 relaciones y 2 índices](https://scavengr.jsonrivera.dev/assets/capturas/extract.svg)
 
 Con un usuario que puede escribir en SQL Server, que no tiene modo de solo lectura, la salida termina con un aviso de seguridad:
 
@@ -118,14 +118,14 @@ $ scavengr extract -o esquema.dbml
 Configuración cargada desde: C:\proyectos\mi-bd\.env
 Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
-Aviso: La base tiene objetos que esta versión no extrae: 1 tabla particionada, 1 vista, 2 comentarios. Van listados al inicio del DBML.
-DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 1,963 bytes)
+DBML generado: esquema.dbml (9 tablas, 38 columnas, 4 relaciones, 2,058 bytes)
 
 $ scavengr validate -i esquema.dbml
+Aviso: Tabla 'public.eventos' no tiene primary key definida
 Aviso: Tabla 'public.eventos_2026' no tiene primary key definida
 Aviso: Tabla 'ventas.items_hist' no tiene primary key definida
-DBML válido: esquema.dbml (7 tablas, 4 relaciones)
-2 advertencias encontradas (2 tablas sin PK)
+DBML válido: esquema.dbml (9 tablas, 4 relaciones)
+3 advertencias encontradas (3 tablas sin PK)
 ```
 
 `scavengr <comando> --help` muestra las opciones de cada comando, y `scavengr --verbose <comando>` muestra el detalle de cada paso. Con `NO_COLOR=1` la salida va sin colores y en texto plano. Si algo no funciona como esperas, empieza por `scavengr info`: dice qué versión corre, desde qué entorno, qué dependencias y drivers faltan, y si hay otra instalación de Scavengr en el `PATH` que pueda confundirte. La guía [Primeros pasos](https://scavengr.jsonrivera.dev/docs/guide/quickstart/) muestra la salida de cada comando, cómo definir las variables en PowerShell, cmd o bash, y cómo probar todo contra el laboratorio de Docker sin una base propia.

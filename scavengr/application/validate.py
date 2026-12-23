@@ -128,10 +128,9 @@ class ValidateDBML:
         """Ejecuta la validación de un archivo DBML.
 
         Combina dos revisiones (A4): la gramática completa de DBML, con pydbml, que da
-        la
-        línea y columna del primer error de sintaxis; y las comprobaciones propias, que
-        informan todos los problemas de una vez y nombran la tabla por ``(schema,
-        table)``.
+        la línea y columna del primer error de sintaxis; y las comprobaciones propias,
+        que informan todos los problemas de una vez y nombran la tabla por
+        ``(schema, table)``.
         Si pydbml rechaza algo que las comprobaciones propias no detectan, también es un
         error: el resultado nunca es válido para un archivo que el parser oficial
             rechaza.
@@ -344,9 +343,9 @@ class ValidateDBML:
 
             issues.extend(self._validate_indexes(table, table_name, names_seen))
 
-            # Validar que hay al menos una primary key
+            # Validar que hay al menos una primary key (una vista no tiene, M2)
             has_pk = any(col.is_pk for col in table.columns)
-            if not has_pk:
+            if not has_pk and not table.is_view:
                 issues.append(
                     ValidationIssue(
                         severity="warning",

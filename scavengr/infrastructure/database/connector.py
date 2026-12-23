@@ -167,8 +167,7 @@ def _require_odbc_driver(driver: str) -> None:
 
     Sin esto, el error es el IM002 del administrador de ODBC ("Data source name not
     found…"), que no dice qué falta. Si pyodbc no devuelve una lista, se intenta
-    conectar
-    igual y decide el driver.
+    conectar igual y decide el driver.
     """
     installed = mssql.drivers()
     if not isinstance(installed, (list, tuple)):

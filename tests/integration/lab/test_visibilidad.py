@@ -13,7 +13,6 @@ import pytest
 
 from scavengr.application import ExtractMetadata
 from scavengr.config.env_config import EnvConfigManager
-from scavengr.core.catalog_projection import to_database_schema
 
 from .expected import FKS, PKS
 
@@ -23,33 +22,38 @@ ENGINES = list(PKS)
 
 
 def _extraer(env_file, tmp_path):
-    """Esquema de dominio y resultado de `execute` para la misma configuración."""
+    """Catálogo y resultado de `execute` para la misma configuración."""
     config = EnvConfigManager(str(env_file)).get_db_config()
     result = ExtractMetadata(config).execute(str(tmp_path / f"{env_file.stem}.dbml"))
     assert result.success, result.error_message
-    return to_database_schema(result.catalog, name=config["name"]), result
+    return result.catalog, result
 
 
-def _pks(schema):
-    pks = {}
-    for table in schema.tables:
-        columnas = tuple(c.name for c in table.columns if c.is_pk)
-        if columnas:
-            pks[f"{table.schema}.{table.name}"] = columnas
-    return pks
-
-
-def _fks(schema):
+def _pks(catalog):
     return {
-        (r.from_table, tuple(r.columns), r.to_table, tuple(r.ref_columns))
-        for r in schema.relationships
+        f"{t.schema_name}.{t.name}": tuple(t.primary_key.columns)
+        for t in catalog.tables
+        if t.primary_key
     }
 
 
-def _columnas(schema):
+def _fks(catalog):
     return {
-        (f"{t.schema}.{t.name}", c.name): (c.type, c.is_nullable, c.default)
-        for t in schema.tables
+        (
+            f"{t.schema_name}.{t.name}",
+            tuple(fk.columns),
+            f"{fk.referred_schema}.{fk.referred_table}",
+            tuple(fk.referred_columns),
+        )
+        for t in catalog.tables
+        for fk in t.foreign_keys
+    }
+
+
+def _columnas(catalog):
+    return {
+        (f"{t.schema_name}.{t.name}", c.name): (c.type, c.nullable, c.default)
+        for t in catalog.tables
         for c in t.columns
     }
 

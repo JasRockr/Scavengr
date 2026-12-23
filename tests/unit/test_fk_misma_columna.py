@@ -9,8 +9,7 @@ jerárquicas
 
 from scavengr.application import ExtractMetadata, ValidateDBML
 from scavengr.core.entities import Column, DatabaseSchema, Relationship, Table
-from scavengr.infrastructure.formatters import DBMLFormatter
-from tests.unit.fuente_falsa import catalogo, col, fk, fuente, tabla
+from tests.unit.fuente_falsa import catalogo, col, fk, formateador, fuente, tabla
 
 
 def _extraer(tmp_path, foreign_keys):
@@ -74,8 +73,8 @@ def test_formatter_no_escribe_una_fk_hacia_si_misma():
             from_table="s.emp", from_column="id", to_table="s.emp", to_column="id"
         )
     ]
-    dbml = DBMLFormatter(
-        schema=DatabaseSchema(name="x", tables=[tabla], relationships=rels), metadata={}
+    dbml = formateador(
+        DatabaseSchema(name="x", tables=[tabla], relationships=rels), {}
     ).format()
     activas = [line for line in dbml.splitlines() if not line.lstrip().startswith("//")]
     assert not any("ref:" in line or "Ref:" in line for line in activas)

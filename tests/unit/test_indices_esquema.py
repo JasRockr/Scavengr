@@ -2,11 +2,10 @@
 
 from unittest import mock
 
-from scavengr.core.catalog_projection import to_database_schema
 from scavengr.core.entities import Column, DatabaseSchema, Index, Table
 from scavengr.infrastructure.database.scanners import MSSQLScanner
 from scavengr.infrastructure.formatters import DBMLFormatter
-from tests.unit.fuente_falsa import catalogo, col, indice, tabla
+from tests.unit.fuente_falsa import catalogo, col, formateador, indice, tabla
 
 
 def _schema(indexes):
@@ -43,7 +42,7 @@ def test_indice_con_esquema_solo_en_su_tabla():
         name="clientes_email_key",
         unique=True,
     )
-    dbml = DBMLFormatter(schema=_schema([indice]), metadata={}).format()
+    dbml = formateador(_schema([indice]), {}).format()
 
     assert "clientes_email_key" in _bloque(dbml, "public.clientes")
     assert "clientes_email_key" not in _bloque(dbml, "rrhh.clientes")
@@ -52,7 +51,7 @@ def test_indice_con_esquema_solo_en_su_tabla():
 def test_indice_del_parser_con_tabla_completa():
     """El parser guarda la tabla como `schema.tabla` y sin `schema` aparte."""
     indice = Index(table="rrhh.clientes", columns=["codigo"], name="idx_codigo")
-    dbml = DBMLFormatter(schema=_schema([indice]), metadata={}).format()
+    dbml = formateador(_schema([indice]), {}).format()
 
     assert "idx_codigo" in _bloque(dbml, "rrhh.clientes")
     assert "idx_codigo" not in _bloque(dbml, "public.clientes")
@@ -72,15 +71,7 @@ def test_extract_guarda_el_esquema_del_indice():
             "rrhh", "clientes", [col("codigo", "int", nullable=False)], pk=["codigo"]
         ),
     )
-    schema = to_database_schema(cat, name="scv")
-
-    (ix,) = schema.indexes
-    assert (ix.schema, ix.table, ix.name) == (
-        "public",
-        "clientes",
-        "clientes_email_key",
-    )
-    dbml = DBMLFormatter(schema=schema, metadata=schema.metadata).format()
+    dbml = DBMLFormatter(cat).format()
     assert "clientes_email_key" in _bloque(dbml, "public.clientes")
     assert "clientes_email_key" not in _bloque(dbml, "rrhh.clientes")
 

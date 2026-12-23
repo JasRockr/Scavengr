@@ -27,30 +27,37 @@ def _aviso(result, *partes):
     return encontrados[0]
 
 
+def _bloque(dbml, tabla):
+    return dbml.split(f"Table {tabla} {{", 1)[1].split("\n}", 1)[0]
+
+
 @pytest.mark.parametrize("user", ["admin", "lector"])
-def test_pg_avisa_lo_que_no_extrae(lab_env_file, tmp_path, dbml_check, user):
+def test_pg_escribe_vista_particionada_y_comentarios(
+    lab_env_file, tmp_path, dbml_check, user
+):
+    """[N26][M2] La vista, la tabla particionada y los comentarios van en el DBML
+    (PR 1d): ya no se listan como no extraídos."""
     result, salida = _extraer(lab_env_file, tmp_path, "postgres", user)
-    aviso = _aviso(result, "no extrae")
-    for parte in ("1 vista", "1 tabla particionada", "2 comentarios"):
-        assert parte in aviso
+    assert not [w for w in result.warnings if "no extrae" in w], result.warnings
     dbml = salida.read_text(encoding="utf-8")
-    for linea in (
-        "//   vista: ventas.v_resumen",
-        "//   tabla particionada: public.eventos",
-        "//   comentario: public.clientes",
-        "//   comentario: public.clientes.email",
-    ):
-        assert linea in dbml
+    assert "Objetos de la base que esta versión no extrae" not in dbml
+    assert "Note: 'Vista en la base'" in _bloque(dbml, "ventas.v_resumen")
+    assert "Note: 'Tabla particionada'" in _bloque(dbml, "public.eventos")
+    assert "Note: 'Partición de public.eventos'" in _bloque(dbml, "public.eventos_2026")
+    clientes = _bloque(dbml, "public.clientes")
+    assert "Note: 'Maestro de clientes'" in clientes
+    assert "[not null, note: 'Correo de contacto']" in clientes
     assert dbml_check(dbml)["valid"]
 
 
 @pytest.mark.parametrize(
     "engine, tabla", [("mariadb", "scv.clientes"), ("mssql", "dbo.clientes")]
 )
-def test_comentarios_no_extraidos(lab_env_file, tmp_path, engine, tabla):
+def test_comentario_de_tabla_en_el_dbml(lab_env_file, tmp_path, engine, tabla):
     result, salida = _extraer(lab_env_file, tmp_path, engine)
-    assert "1 comentario" in _aviso(result, "no extrae")
-    assert f"//   comentario: {tabla}" in salida.read_text(encoding="utf-8")
+    assert not [w for w in result.warnings if "comentario" in w], result.warnings
+    dbml = salida.read_text(encoding="utf-8")
+    assert "Note: 'Maestro de clientes'" in _bloque(dbml, tabla)
 
 
 @pytest.fixture

@@ -198,7 +198,7 @@ class TestModelo:
             _catalogo().parse_catalog(json.dumps(datos))
 
 
-# --- Lo que arma la fuente y lo que extract saca de él para el DBML -------------------
+# --- Lo que arma la fuente y el DBML que se escribe de él ---------------------------
 
 
 def _tabla(catalogo, schema, name):
@@ -329,34 +329,33 @@ class TestAvisosDeLaFuente:
 
 
 class TestDelCatalogoAlDbml:
-    """``core.catalog_projection``: el DBML de la 0.0.5 a partir del catálogo."""
+    """El DBML que ``DBMLFormatter`` escribe directo del catálogo (PR 1d)."""
 
-    def _esquema(self, catalogo=None):
-        from scavengr.core.catalog_projection import to_database_schema
+    def _dbml(self, catalogo=None):
+        from scavengr.infrastructure.formatters import DBMLFormatter
 
-        return to_database_schema(catalogo or _ventas(), name="scv")
+        formatter = DBMLFormatter(catalogo or _ventas())
+        return formatter.format(), formatter
 
-    def test_la_vista_no_va_como_tabla_y_se_lista(self):
-        esquema = self._esquema()
-        assert [(t.schema, t.name) for t in esquema.tables] == [
-            ("ventas", "items"),
-            ("ventas", "items_hist"),
-            ("ventas", "pedidos"),
+    @staticmethod
+    def _bloque(dbml, tabla):
+        return dbml.split(f"Table {tabla} {{", 1)[1].split("\n}", 1)[0]
+
+    def test_la_vista_va_como_tabla_con_nota(self):
+        dbml, formatter = self._dbml()
+        assert [line for line in dbml.splitlines() if line.startswith("Table ")] == [
+            "Table ventas.items {",
+            "Table ventas.items_hist {",
+            "Table ventas.pedidos {",
+            "Table ventas.v_resumen {",
         ]
-        assert ("vista", "ventas.v_resumen") in esquema.metadata["unextracted"]
-
-    def test_comentarios_y_no_extraidos_ordenados_como_la_005(self):
-        assert self._esquema().metadata["unextracted"] == [
-            ("comentario", "ventas.pedidos"),
-            ("comentario", "ventas.pedidos.estado"),
-            ("trigger", "ventas.pedidos.tg_auditoria"),
-            ("vista", "ventas.v_resumen"),
-        ]
+        assert "Note: 'Vista en la base'" in self._bloque(dbml, "ventas.v_resumen")
+        assert formatter.unextracted == [("trigger", "ventas.pedidos.tg_auditoria")]
 
     def test_tabla_particionada_y_su_particion(self):
         from tests.unit.fuente_falsa import catalogo, col, tabla
 
-        esquema = self._esquema(
+        dbml, formatter = self._dbml(
             catalogo(
                 tabla("public", "eventos", [col("id")], kind="partitioned_table"),
                 tabla(
@@ -368,66 +367,60 @@ class TestDelCatalogoAlDbml:
                 ),
             )
         )
-        assert [t.name for t in esquema.tables] == ["eventos_2026"]
-        assert esquema.metadata["unextracted"] == [
-            ("tabla particionada", "public.eventos")
-        ]
+        assert "Note: 'Tabla particionada'" in self._bloque(dbml, "public.eventos")
+        assert "Note: 'Partición de public.eventos'" in self._bloque(
+            dbml, "public.eventos_2026"
+        )
+        assert formatter.unextracted == []
 
     def test_pk_compuesta_en_el_orden_de_la_restriccion(self):
-        items = next(t for t in self._esquema().tables if t.name == "items")
-        assert [c.name for c in items.columns if c.is_pk] == ["pedido_id", "linea"]
+        dbml, _ = self._dbml()
+        items = self._bloque(dbml, "ventas.items")
+        assert "pedido_id bigint [pk, not null]" in items
+        assert "linea integer [pk, not null]" in items
 
     def test_fk_compuesta_en_orden(self):
-        (rel,) = self._esquema().relationships
-        assert (rel.from_table, rel.to_table, rel.constraint_name) == (
-            "ventas.items_hist",
-            "ventas.items",
-            "fk_hist",
+        dbml, formatter = self._dbml()
+        assert (
+            "Ref: ventas.items_hist.(pedido_id, linea) > "
+            "ventas.items.(pedido_id, linea)" in dbml
         )
-        assert rel.column_pairs() == [("pedido_id", "pedido_id"), ("linea", "linea")]
+        assert formatter.counts.relationships == 1
 
     def test_indice_por_expresion(self):
-        (ix,) = self._esquema().indexes
-        assert (ix.schema, ix.table, ix.name, ix.index_type) == (
-            "ventas",
-            "pedidos",
-            "idx_lower",
-            "btree",
+        dbml, formatter = self._dbml()
+        assert "(`lower(estado)`) [type: btree, name: 'idx_lower']" in self._bloque(
+            dbml, "ventas.pedidos"
         )
-        assert (ix.columns, ix.expressions) == (["lower(estado)"], [True])
+        assert formatter.counts.indexes == 1
 
-    def test_columna_con_tipo_y_default_sin_comentario(self):
-        """El DBML del 1c2 es el de la 0.0.5: el comentario va en la lista, no en la
-        columna (llega al DBML en el 1d)."""
-        pedidos = next(t for t in self._esquema().tables if t.name == "pedidos")
-        estado = pedidos.columns[1]
-        assert (estado.type, estado.default, estado.is_nullable) == (
-            "character varying(20)",
-            "'nuevo'",
-            True,
-        )
-        assert estado.note is None and pedidos.note is None
+    def test_columna_con_tipo_default_y_comentario(self):
+        dbml, _ = self._dbml()
+        pedidos = self._bloque(dbml, "ventas.pedidos")
+        assert "estado varchar(20) [default: `'nuevo'`, note: 'Fase']" in pedidos
+        assert "Note: 'Pedidos'" in pedidos
 
     def test_columna_de_pk_que_la_tabla_no_muestra(self):
         from tests.unit.fuente_falsa import catalogo, col, tabla
 
-        esquema = self._esquema(
+        dbml, formatter = self._dbml(
             catalogo(tabla("rrhh", "z", [col("nombre", "text")], pk=["id"]))
         )
-        assert esquema.metadata["orphan_primary_keys"] == {"rrhh.z": ["id"]}
+        assert "// PK de rrhh.z: (id)" in dbml
+        assert any("rrhh.z" in gap for gap in formatter.gaps)
 
     def test_etiqueta_desconocida_en_el_dbml(self):
         from tests.unit.fuente_falsa import catalogo
 
-        esquema = self._esquema(catalogo(no_extraidos=[("secuencia", "public.s")]))
-        assert esquema.metadata["unextracted"] == [("otro objeto", "public.s")]
+        dbml, formatter = self._dbml(catalogo(no_extraidos=[("secuencia", "public.s")]))
+        assert formatter.unextracted == [("otro objeto", "public.s")]
+        assert "//   otro objeto: public.s" in dbml
 
     def test_avisos_del_encabezado(self):
         """Los no extraídos y las FK hacia fuera los dice el DBML a su manera."""
-        from scavengr.core.catalog_projection import dbml_warnings
-
         assert [w.code for w in _ventas().warnings] == ["unextracted"]
-        assert dbml_warnings(_ventas()) == []
+        _, formatter = self._dbml()
+        assert formatter.visibility_warnings == []
 
 
 class TestExtractConElCatalogo:
@@ -441,8 +434,8 @@ class TestExtractConElCatalogo:
         assert result.success, result.error_message
         assert result.catalog is catalogo
         assert result.warnings == [
-            "La base tiene objetos que esta versión no extrae: 1 vista, "
-            "2 comentarios, 1 trigger. Van listados al inicio del DBML."
+            "La base tiene objetos que esta versión no extrae: 1 trigger. Van "
+            "listados al inicio del DBML."
         ]
 
     def test_sin_host_puerto_usuario_ni_contrasena(self, tmp_path):

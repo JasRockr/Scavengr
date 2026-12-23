@@ -203,22 +203,17 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
   <figure class="terminal">
     <div class="terminal-barra" aria-hidden="true"><span class="punto"></span><span class="punto"></span><span class="punto ambar"></span><span class="titulo">laboratorio · postgresql · usuario de solo lectura</span></div>
 <!-- captura:extract -->
-<img class="captura" src="assets/capturas/extract.svg" width="799" height="435" alt="Salida real de la terminal: $ scavengr extract --env-file pg.env -o esquema.dbml
+<img class="captura" src="assets/capturas/extract.svg" width="799" height="313" alt="Salida real de la terminal: $ scavengr extract --env-file pg.env -o esquema.dbml
 Configuración cargada desde: pg.env
 Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
-╭─ Avisos ─────────────────────────────────────────────────────╮
-│ - La base tiene objetos que esta versión no extrae: 1 tabla  │
-│ particionada, 1 vista, 2 comentarios. Van listados al inicio │
-│ del DBML.                                                    │
-╰──────────────────────────────────────────────────────────────╯
 DBML generado: esquema.dbml
 ╭────────────┬────────╮
-│ Tablas     │      7 │
-│ Columnas   │     33 │
+│ Tablas     │      9 │
+│ Columnas   │     38 │
 │ Relaciones │      4 │
 │ Índices    │      2 │
-│ Tamaño     │ 1.9 KB │
+│ Tamaño     │ 2.0 KB │
 ╰────────────┴────────╯" loading="eager" decoding="async">
 <!-- /captura:extract -->
   </figure>
@@ -311,13 +306,9 @@ DBML generado: esquema.dbml
   <figure class="terminal">
     <div class="terminal-barra" aria-hidden="true"><span class="punto"></span><span class="punto"></span><span class="punto ambar"></span><span class="titulo">laboratorio · sql server · usuario sa</span></div>
 <!-- captura:seguridad -->
-<img class="captura" src="assets/capturas/seguridad.svg" width="799" height="557" alt="Salida real de la terminal: $ scavengr extract --env-file sa.env -o sqlserver.dbml
+<img class="captura" src="assets/capturas/seguridad.svg" width="799" height="459" alt="Salida real de la terminal: $ scavengr extract --env-file sa.env -o sqlserver.dbml
 Configuración cargada desde: sa.env
 Base de datos: mssql en localhost:14333
-╭─ Avisos ─────────────────────────────────────────────────────╮
-│ - La base tiene objetos que esta versión no extrae: 1        │
-│ comentario. Van listados al inicio del DBML.                 │
-╰──────────────────────────────────────────────────────────────╯
 DBML generado: sqlserver.dbml
 ╭────────────┬────────╮
 │ Tablas     │      6 │

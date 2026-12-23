@@ -13,9 +13,6 @@ Project "Sistema de Base de Datos" {
   '''
 }
 
-// Objetos de la base que esta versión no extrae:
-//   comentario: scv.clientes
-
 Table scv.clientes {
   id int(11) [pk, not null]
   email varchar(255) [not null]
@@ -26,6 +23,8 @@ Table scv.clientes {
   indexes {
     (email) [type: btree, unique, name: 'email']
   }
+
+  Note: 'Maestro de clientes'
 }
 
 Table scv.items {

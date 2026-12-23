@@ -16,9 +16,6 @@ Project "Sistema de Base de Datos" {
 // Avisos de visibilidad: este DBML puede estar incompleto.
 //   No se ven los valores por defecto de 2 columnas (dbo.clientes.saldo, ventas.pedidos.estado): falta el permiso VIEW DEFINITION. El DBML sale sin esos default.
 
-// Objetos de la base que esta versión no extrae:
-//   comentario: dbo.clientes
-
 Table dbo.clientes {
   id int [pk, not null]
   nombre varchar(100) [not null]
@@ -30,6 +27,8 @@ Table dbo.clientes {
   indexes {
     (email) [unique, name: '<generado por SQL Server>', note: 'tipo en la base: nonclustered']
   }
+
+  Note: 'Maestro de clientes'
 }
 
 Table rrhh.clientes {

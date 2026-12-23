@@ -71,8 +71,7 @@ $ scavengr extract -o esquema.dbml
 Configuración cargada desde: C:\proyectos\mi-bd\.env
 Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
-Aviso: La base tiene objetos que esta versión no extrae: 1 tabla particionada, 1 vista, 2 comentarios. Van listados al inicio del DBML.
-DBML generado: esquema.dbml (7 tablas, 33 columnas, 4 relaciones, 1,963 bytes)
+DBML generado: esquema.dbml (9 tablas, 38 columnas, 4 relaciones, 2,058 bytes)
 ```
 
 La primera línea dice qué archivos de configuración se leyeron, la segunda a qué base se conecta y la última qué se escribió. Si algo falla, sale una línea `Error: …` y el comando termina con código 1:
@@ -91,10 +90,11 @@ connection to server at "localhost" (127.0.0.1), port 5433 failed: Connection re
 
 ```text
 $ scavengr validate -i esquema.dbml
+Aviso: Tabla 'public.eventos' no tiene primary key definida
 Aviso: Tabla 'public.eventos_2026' no tiene primary key definida
 Aviso: Tabla 'ventas.items_hist' no tiene primary key definida
-DBML válido: esquema.dbml (7 tablas, 4 relaciones)
-2 advertencias encontradas (2 tablas sin PK)
+DBML válido: esquema.dbml (9 tablas, 4 relaciones)
+3 advertencias encontradas (3 tablas sin PK)
 ```
 
 Las advertencias no hacen fallar el comando. Abre el archivo en [dbdiagram.io](https://dbdiagram.io) para ver el diagrama.
@@ -103,10 +103,10 @@ Las advertencias no hacen fallar el comando. Abre el archivo en [dbdiagram.io](h
 
 ```text
 $ scavengr dictionary -i esquema.dbml -o diccionario.xlsx
-Diccionario generado: diccionario.xlsx (33 entradas, EXCEL, 10,112 bytes)
+Diccionario generado: diccionario.xlsx (38 entradas, EXCEL, 10,506 bytes)
 
 $ scavengr report -i esquema.dbml -o informe.xlsx
-Informe generado: informe.xlsx (XLSX, 7 tablas, 33 columnas, calidad 49.39%)
+Informe generado: informe.xlsx (XLSX, 9 tablas, 38 columnas, calidad 46.22%)
 ```
 
 Qué trae cada archivo está en [Comandos](commands.md).
@@ -245,8 +245,7 @@ $ scavengr extract --env-file lab-pg.env -o lab.dbml
 Configuración cargada desde: lab-pg.env
 Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
-Aviso: La base tiene objetos que esta versión no extrae: 1 tabla particionada, 1 vista, 2 comentarios. Van listados al inicio del DBML.
-DBML generado: lab.dbml (7 tablas, 33 columnas, 4 relaciones, 1,963 bytes)
+DBML generado: lab.dbml (9 tablas, 38 columnas, 4 relaciones, 2,058 bytes)
 
 $ scavengr validate -i lab.dbml
 $ scavengr dictionary -i lab.dbml -o lab.xlsx
