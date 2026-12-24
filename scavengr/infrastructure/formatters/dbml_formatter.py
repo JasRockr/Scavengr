@@ -9,6 +9,9 @@ va comentado o en una nota, y ``gaps`` lo informa (N19–N25). El escritor es pr
 y no de pydbml: pydbml escribe sin sanear lo que DBML no admite y tarda minutos con
 un esquema grande (spike del PR 1d); pydbml sí revisa el resultado.
 
+Al final va el catálogo incrustado (PR 1d2): así el DBML vuelve al catálogo sin
+perder nada (``scavengr.infrastructure.parsers.read_dbml``).
+
 Author: Json Rivera
 """
 
@@ -23,6 +26,7 @@ from scavengr.catalog import (
     Index,
     Table,
 )
+from scavengr.core import embedded_catalog
 from scavengr.core.entities import VIEW_NOTE
 from scavengr.utils.exceptions import InvalidSchema
 
@@ -276,6 +280,8 @@ class DBMLFormatter:
         catalog: El catálogo de la base.
         project_name: Nombre del bloque ``Project`` (el sistema de origen).
         generated_at: Fecha de la cabecera; por defecto, ahora.
+        embed_catalog: Si el DBML termina con el catálogo incrustado, para volver a
+            él sin pérdida. Sin él, leer el DBML pierde lo que DBML no puede decir.
     """
 
     def __init__(
@@ -284,10 +290,12 @@ class DBMLFormatter:
         *,
         project_name: str = "Unknown",
         generated_at: datetime | None = None,
+        embed_catalog: bool = True,
     ) -> None:
         self.catalog = catalog
         self.project_name = project_name
         self.generated_at = generated_at
+        self.embed_catalog = embed_catalog
         # Lo que la base tiene y no se pudo escribir tal cual en el DBML: va comentado
         # o en una nota, y aquí el aviso para el resultado de quien llama (N19–N25)
         self.gaps: list[str] = []
@@ -348,7 +356,10 @@ class DBMLFormatter:
         # Lo que la base tiene y DBML no admite va comentado, nunca se calla
         content.extend(self._commented_relationships(refs))
         content.extend(self._commented_orphans(catalog.tables))
-        return "\n".join(content)
+        body = "\n".join(content)
+        if self.embed_catalog:
+            return embedded_catalog.embed(body, catalog)
+        return body
 
     def save_to_file(self, output_path: str) -> None:
         """
@@ -366,14 +377,21 @@ class DBMLFormatter:
 
     def _header(self, catalog: Catalog) -> list[str]:
         generated_at = self.generated_at or datetime.now()
+        source = catalog.source
         lines = [
             "// DBML generado por Scavengr",
             f"// Fecha: {generated_at.isoformat()}",
             "",
             f'Project "{self.project_name}" {{',
-            f'  database_type: "{catalog.source.engine}"',
+        ]
+        # Un catálogo leído de un DBML puede no traer el motor ni la base
+        if source.engine:
+            lines.append(f'  database_type: "{source.engine}"')
+        lines += [
             "  note: '''",
-            f'    # "{catalog.source.database}" Base de Datos',
+            f'    # "{source.database}" Base de Datos'
+            if source.database
+            else "    # Base de Datos",
             f"    * {self.counts.tables} Tablas",
             f"    * {self.counts.columns} Campos",
             f"    * Relaciones: {self.counts.relationships}",

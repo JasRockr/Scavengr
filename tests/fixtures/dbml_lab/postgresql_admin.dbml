@@ -95,3 +95,9 @@ Table ventas.v_resumen {
 }
 
 Ref: ventas.items_hist.(pedido_id, linea) > ventas.items.(pedido_id, linea)
+
+// scavengr-catalog v1 sha256=<hash>
+// Catálogo scavengr.catalog/v1 de este DBML, comprimido. Scavengr lo lee
+// sin pérdida mientras el DBML no cambie; si se edita, lee las tablas del
+// DBML y lo avisa.
+// <catálogo comprimido>

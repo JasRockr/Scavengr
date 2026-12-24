@@ -14,7 +14,8 @@
             "limited_visibility",
             "unextracted",
             "fk_outside_catalog",
-            "hidden_statistics"
+            "hidden_statistics",
+            "from_dbml"
           ],
           "title": "Code",
           "type": "string"
@@ -284,20 +285,34 @@
     },
     "Source": {
       "additionalProperties": false,
-      "description": "De dónde salió el catálogo. Sin host, puerto ni usuario: un catálogo se\ncomparte.",
+      "description": "De dónde salió el catálogo. Sin host, puerto ni usuario: un catálogo se\ncomparte.\n\nAttributes:\n    engine: El motor, o ``None`` si el catálogo viene de un DBML que no lo dice (o\n        dice uno que Scavengr no escanea); el aviso ``from_dbml`` lo explica.\n    database: El nombre de la base, o ``None`` si viene de un DBML que no lo trae.\n    server_version: La versión del servidor, si se conoce.",
       "properties": {
         "engine": {
-          "enum": [
-            "postgresql",
-            "mysql",
-            "mssql"
+          "anyOf": [
+            {
+              "enum": [
+                "postgresql",
+                "mysql",
+                "mssql"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
           ],
-          "title": "Engine",
-          "type": "string"
+          "title": "Engine"
         },
         "database": {
-          "title": "Database",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Database"
         },
         "server_version": {
           "anyOf": [
@@ -591,9 +606,16 @@
       "$ref": "#/$defs/Source"
     },
     "extracted_at": {
-      "format": "date-time",
-      "title": "Extracted At",
-      "type": "string"
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Extracted At"
     },
     "tables": {
       "items": {
