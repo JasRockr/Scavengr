@@ -56,7 +56,7 @@ $ scavengr extract -o esquema.dbml
 Configuración: variables del proceso (no hay archivos .env)
 Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
-DBML generado: esquema.dbml (9 tablas, 38 columnas, 4 relaciones, 2,058 bytes)
+DBML generado: esquema.dbml (9 tablas, 38 columnas, 4 relaciones, 4,021 bytes)
 ```
 
 En cmd, escribe `set "VARIABLE=valor"` con comillas cuando el valor lleva `&`, `|`, `<`, `>` o `^`; en PowerShell y en bash, usa comillas simples si lleva `$`.
