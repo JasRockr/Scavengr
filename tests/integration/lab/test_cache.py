@@ -1,7 +1,7 @@
 """[M3] La caché da el mismo DBML que la base y no mezcla usuarios.
 
 - El DBML que sale de la caché (JSON) es idéntico al que sale de la base, en los tres
-  motores.
+  motores, y su catálogo incrustado es el de la primera extracción.
 - El admin y el usuario de solo lectura de la misma base tienen entradas distintas.
 """
 
@@ -38,10 +38,12 @@ def _cli(*argv, cwd, cache_dir):
 
 
 def _sin_fechas(dbml):
-    """El DBML lleva la fecha de extracción y del escaneo; el resto debe ser igual."""
+    """El DBML lleva la fecha de extracción y del escaneo; el resto debe ser igual. El
+    catálogo incrustado al final también lleva la fecha: se compara aparte."""
+    cuerpo = dbml.split("// scavengr-catalog v1 sha256=", 1)[0]
     return [
         linea
-        for linea in dbml.splitlines()
+        for linea in cuerpo.splitlines()
         if "Fecha:" not in linea and "Escaneado por" not in linea
     ]
 
@@ -89,6 +91,20 @@ def test_dbml_desde_la_cache_igual_que_desde_la_base(lab_env_file, tmp_path, eng
     assert leer("primera.dbml") == leer("directo.dbml")
     assert leer("segunda.dbml") == leer("directo.dbml")
     assert not (tmp_path / ".scavengr_cache").exists()
+
+    # El catálogo incrustado: la caché devuelve el mismo, con la fecha de la primera
+    # extracción; el de la base solo difiere en la fecha
+    from scavengr.infrastructure.parsers import read_dbml_file
+
+    catalogo = lambda nombre: read_dbml_file(str(tmp_path / nombre))  # noqa: E731
+    assert catalogo("segunda.dbml") == catalogo("primera.dbml")
+    directo_ = catalogo("directo.dbml")
+    assert (
+        catalogo("primera.dbml").model_copy(
+            update={"extracted_at": directo_.extracted_at}
+        )
+        == directo_
+    )
 
 
 def test_admin_y_lector_no_comparten_cache(lab_env_file, tmp_path):

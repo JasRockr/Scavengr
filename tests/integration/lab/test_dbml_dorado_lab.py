@@ -5,7 +5,7 @@ Los DBML dorados de ``tests/fixtures/dbml_lab/`` se grabaron con la extracción 
 SQLAlchemy Inspector y escribe el DBML a partir del catálogo: por decisión del autor
 (22 dic 2026) ese DBML es el mismo hasta que llegue pydbml (PR 1d). Si cambia, esta
 prueba lo muestra; si el cambio es correcto, se regeneran con
-``SCAVENGR_REGENERAR_DORADOS=1``.
+``SCAVENGR_REGENERAR_DORADOS=1``. Desde el PR 1d2 termina con el catálogo incrustado.
 """
 
 import os
@@ -29,9 +29,23 @@ FECHA = re.compile(r"\d{4}-\d{2}-\d{2}(T[\d:.]+)?")
 NOMBRE_GENERADO = re.compile(r"\b(PK|FK|UQ|DF|CK)__\w+?__[0-9A-F]{8,16}\b")
 
 
+# El catálogo incrustado al final (PR 1d2) lleva la fecha y la versión del servidor:
+# el dorado fija la marca y la explicación, y no el hash ni los datos comprimidos
+MARCA = "// scavengr-catalog v1 sha256="
+DATOS = re.compile(r"^// [A-Za-z0-9+/=]+$")
+
+
 def _estable(dbml: str, motor: str) -> str:
     lineas = []
+    en_bloque = False
     for linea in dbml.splitlines():
+        if linea.startswith(MARCA):
+            en_bloque = True
+            linea = MARCA + "<hash>"
+        elif en_bloque and DATOS.match(linea):
+            if lineas[-1] != "// <catálogo comprimido>":
+                lineas.append("// <catálogo comprimido>")
+            continue
         if linea.startswith("// Fecha:") or "Escaneado por Scavengr" in linea:
             linea = FECHA.sub("<fecha>", linea)
         lineas.append(linea)
