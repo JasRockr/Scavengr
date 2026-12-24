@@ -71,7 +71,7 @@ $ scavengr extract -o esquema.dbml
 Configuración cargada desde: C:\proyectos\mi-bd\.env
 Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
-DBML generado: esquema.dbml (9 tablas, 38 columnas, 4 relaciones, 2,058 bytes)
+DBML generado: esquema.dbml (9 tablas, 38 columnas, 4 relaciones, 4,021 bytes)
 ```
 
 La primera línea dice qué archivos de configuración se leyeron, la segunda a qué base se conecta y la última qué se escribió. Si algo falla, sale una línea `Error: …` y el comando termina con código 1:
@@ -245,7 +245,7 @@ $ scavengr extract --env-file lab-pg.env -o lab.dbml
 Configuración cargada desde: lab-pg.env
 Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
-DBML generado: lab.dbml (9 tablas, 38 columnas, 4 relaciones, 2,058 bytes)
+DBML generado: lab.dbml (9 tablas, 38 columnas, 4 relaciones, 4,021 bytes)
 
 $ scavengr validate -i lab.dbml
 $ scavengr dictionary -i lab.dbml -o lab.xlsx

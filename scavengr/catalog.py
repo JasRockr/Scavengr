@@ -109,6 +109,8 @@ WarningCode = Literal[
     "fk_outside_catalog",
     # Reservado: sin permiso para ver las estadísticas de filas y tamaño (Fase 2)
     "hidden_statistics",
+    # Leído de un DBML: qué no trae (motor, base, fecha) o qué no se pudo representar
+    "from_dbml",
 ]
 
 
@@ -252,10 +254,17 @@ class Table(_Model):
 
 class Source(_Model):
     """De dónde salió el catálogo. Sin host, puerto ni usuario: un catálogo se
-    comparte."""
+    comparte.
 
-    engine: Literal["postgresql", "mysql", "mssql"]
-    database: str
+    Attributes:
+        engine: El motor, o ``None`` si el catálogo viene de un DBML que no lo dice (o
+            dice uno que Scavengr no escanea); el aviso ``from_dbml`` lo explica.
+        database: El nombre de la base, o ``None`` si viene de un DBML que no lo trae.
+        server_version: La versión del servidor, si se conoce.
+    """
+
+    engine: Literal["postgresql", "mysql", "mssql"] | None
+    database: str | None
     server_version: str | None = None
 
 
@@ -288,20 +297,24 @@ class CatalogWarning(_Model):
 
 
 class Catalog(_Model):
-    """Los metadatos de una base: el contrato ``scavengr.catalog/v1``."""
+    """Los metadatos de una base: el contrato ``scavengr.catalog/v1``.
+
+    ``extracted_at`` es ``None`` solo si el catálogo viene de un DBML que no dice
+    cuándo se extrajo; el aviso ``from_dbml`` lo explica.
+    """
 
     schema_version: Literal["scavengr.catalog/v1"] = SCHEMA_VERSION
     generator: Generator
     source: Source
-    extracted_at: AwareDatetime
+    extracted_at: AwareDatetime | None
     tables: list[Table]
     unextracted: list[Unextracted] = Field(default_factory=list)
     warnings: list[CatalogWarning] = Field(default_factory=list)
 
     @field_validator("extracted_at")
     @classmethod
-    def _to_utc(cls, value: datetime) -> datetime:
-        return value.astimezone(UTC)
+    def _to_utc(cls, value: datetime | None) -> datetime | None:
+        return value.astimezone(UTC) if value else value
 
     @model_validator(mode="after")
     def _unique_tables(self) -> Catalog:

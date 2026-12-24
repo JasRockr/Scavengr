@@ -113,6 +113,7 @@ Las reglas:
 - Un elemento de un índice es una columna o una expresión (`lower(estado::text)`), nunca las dos. Las columnas `INCLUDE` van aparte, en `include`.
 - `source` dice el motor, el nombre de la base y la versión del servidor (`16.0.4295.3` en el SQL Server del laboratorio). Nunca lleva host, puerto, usuario ni contraseña: un catálogo se comparte. Tampoco lleva valores de las filas.
 - `extracted_at` es la fecha de la extracción en UTC. Si los metadatos salieron de la caché (`--cache`), es la de la extracción que se guardó.
+- Un catálogo leído de un DBML que no trae el de Scavengr puede tener `null` en `source.engine`, `source.database` y `extracted_at`: el DBML no los dice y Scavengr no los inventa. El aviso `from_dbml` lo explica (ver [Leer un DBML](#leer-un-dbml)).
 
 - `name` es el nombre de la restricción en la base. Si quien creó la tabla no le dio uno, SQL Server lo genera con un sufijo aleatorio (`PK__pedidos__3213E83F3F1E699B`) que cambia de una instancia a otra; MySQL y MariaDB no dan nombre a la llave primaria (`null`).
 - Los comentarios de tablas y columnas van en `comment`.
@@ -160,8 +161,70 @@ Lo que no se pudo ver va en `warnings`, con un código estable, el mensaje de la
 | `unextracted` | La base tiene objetos que esta versión no extrae; van listados en `unextracted` |
 | `fk_outside_catalog` | Una llave foránea apunta desde o hacia una tabla que no está en el catálogo |
 | `hidden_statistics` | Reservado para la Fase 2: el usuario no puede ver las estadísticas de filas y tamaño (en SQL Server, sin `VIEW DATABASE STATE`) |
+| `from_dbml` | El catálogo se leyó de un DBML: qué no trae (motor, base, fecha de extracción), si el DBML cambió después de que Scavengr lo escribiera o qué tiene que el catálogo no representa (enums, relaciones muchos a muchos, acciones de las FK…) |
 
 Los objetos que la base tiene y esta versión no extrae van en `unextracted`, cada uno con su tipo: `partitioned_table`, `foreign_table`, `empty_table`, `view`, `materialized_view`, `comment`, `function`, `procedure`, `trigger` u `other`.
+
+## Leer un DBML
+
+`read_dbml_file(ruta)` (o `read_dbml(texto)`), en `scavengr.infrastructure.parsers`, lee un DBML al catálogo.
+
+El DBML que escribe `extract` termina con el catálogo de la extracción, comprimido, en unas líneas de comentario que empiezan por `// scavengr-catalog v1 sha256=`. Si el DBML no cambió desde entonces (el hash lo comprueba), el catálogo sale de ahí: es exactamente el de la extracción, con lo que DBML no puede decir (la grafía de los tipos, los nombres de las llaves, los avisos, lo que va comentado), y se lee sin analizar el DBML. Contra el PostgreSQL del laboratorio:
+
+```python
+from scavengr.infrastructure.parsers import read_dbml_file
+
+config = EnvConfigManager("pg.env").get_db_config()
+result = ExtractMetadata(config).execute("esquema.dbml")
+
+catalogo = read_dbml_file("esquema.dbml")
+print(catalogo == result.catalog, catalogo.source.engine, len(catalogo.tables))
+```
+
+```text
+True postgresql 9
+```
+
+Si el DBML se editó, las tablas se leen del DBML y pierden lo que DBML no puede decir; el origen, los avisos y lo no extraído siguen saliendo del bloque, y un aviso `from_dbml` dice que el DBML cambió.
+
+Un DBML sin el bloque (de dbdiagram, escrito a mano o generado por una versión anterior de Scavengr) se lee con pydbml. El motor sale de `database_type` (`PostgreSQL`, `MySQL`, `MariaDB`, `SQL Server`…); la base y la fecha de extracción van `null`, y lo que el catálogo no representa se avisa, nunca se descarta en silencio. Con este `tienda.dbml`:
+
+```text
+Project tienda {
+  database_type: 'PostgreSQL'
+}
+
+Enum estado {
+  nuevo
+  pagado
+}
+
+Table clientes {
+  id int [pk, increment]
+  email varchar(255) [not null, unique]
+}
+
+Table pedidos {
+  id int [pk]
+  cliente_id int [ref: > clientes.id]
+  estado estado [default: 'nuevo']
+}
+```
+
+```python
+externo = read_dbml_file("tienda.dbml")
+print(externo.source, externo.extracted_at)
+for aviso in externo.warnings:
+    print(aviso.code, aviso.message, aviso.objects)
+```
+
+```text
+engine='postgresql' database=None server_version=None None
+from_dbml El catálogo viene de un DBML sin el catálogo de Scavengr: no trae la base ni la fecha de extracción, que van como null. []
+from_dbml El DBML tiene elementos que el catálogo no representa y no van en él: 1 enum, 1 columna con increment. ['enum public.estado', 'public.clientes.id (increment)']
+```
+
+Un DBML que pydbml rechaza lanza `InvalidDBML` con la línea, la columna y la sugerencia de revisarlo con `scavengr validate`.
 
 ## Validarlo desde otro programa
 

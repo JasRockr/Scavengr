@@ -354,6 +354,56 @@ class TestEstadisticasReservadas:
         assert "hidden_statistics" in json.dumps(esquema["$defs"]["CatalogWarning"])
 
 
+class TestOrigenDesconocido:
+    """Un catálogo leído de un DBML que no trae el de Scavengr (decisión del autor,
+    23 dic 2026): motor, base y fecha de extracción admiten ``null`` y el aviso
+    ``from_dbml`` dice que viene de un DBML y qué le falta. Se ajusta antes de la
+    0.5.0; las claves siguen presentes."""
+
+    def _sin_origen(self):
+        return _minimo(
+            source={"engine": None, "database": None, "server_version": None},
+            extracted_at=None,
+            warnings=[{"code": "from_dbml", "message": "x", "objects": []}],
+        )
+
+    def test_motor_base_y_fecha_pueden_ir_null(self):
+        catalogo = _catalogo().parse_catalog(json.dumps(self._sin_origen()))
+        assert (catalogo.source.engine, catalogo.source.database) == (None, None)
+        assert catalogo.extracted_at is None
+        assert catalogo.warnings[0].code == "from_dbml"
+
+    def test_se_escriben_como_null(self):
+        catalogo = _catalogo().parse_catalog(json.dumps(self._sin_origen()))
+        datos = json.loads(catalogo.to_json())
+        assert datos["source"] == {
+            "engine": None,
+            "database": None,
+            "server_version": None,
+        }
+        assert datos["extracted_at"] is None
+
+    @pytest.mark.parametrize("clave", ["engine", "database"])
+    def test_la_clave_sigue_siendo_obligatoria(self, clave):
+        datos = self._sin_origen()
+        del datos["source"][clave]
+        with pytest.raises(_catalogo().InvalidCatalog):
+            _catalogo().parse_catalog(json.dumps(datos))
+
+    def test_la_fecha_sigue_siendo_obligatoria(self):
+        datos = self._sin_origen()
+        del datos["extracted_at"]
+        with pytest.raises(_catalogo().InvalidCatalog):
+            _catalogo().parse_catalog(json.dumps(datos))
+
+    def test_el_esquema_publicado_lo_describe(self):
+        import jsonschema
+
+        esquema = json.loads(ESQUEMA.read_text(encoding="utf-8"))
+        jsonschema.validate(self._sin_origen(), esquema)
+        assert "from_dbml" in json.dumps(esquema["$defs"]["CatalogWarning"])
+
+
 class TestAvisosDeLaFuente:
     """Los avisos con código que arma la fuente (``inspector._warnings``)."""
 

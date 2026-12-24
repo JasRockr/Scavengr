@@ -117,6 +117,7 @@ nav:
           - Entidades: api/core/entities.md
           - Interfaces: api/core/interfaces.md
           - Servicios: api/core/services.md
+          - Catálogo incrustado: api/core/embedded_catalog.md
       - Application:
           - Extract: api/application/extract.md
           - Validate: api/application/validate.md
@@ -130,7 +131,9 @@ nav:
           - Cache: api/infrastructure/cache/metadata_cache.md
           - Exporters: api/infrastructure/exporters/output_writer.md
           - Formatters: api/infrastructure/formatters/dbml_formatter.md
-          - Parsers: api/infrastructure/parsers/dbml_parser.md
+          - Parsers:
+              - DBML Parser: api/infrastructure/parsers/dbml_parser.md
+              - DBML Reader: api/infrastructure/parsers/dbml_reader.md
       - Utils:
           - Constants: api/utils/constants.md
           - Exceptions: api/utils/exceptions.md

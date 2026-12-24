@@ -10,8 +10,9 @@ de sintaxis.
 
 import re
 from dataclasses import dataclass
+from typing import Any
 
-__all__ = ["DBMLCheck", "check_dbml"]
+__all__ = ["DBMLCheck", "check_dbml", "parse_dbml"]
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,34 @@ def _line_of(text: str, position: int) -> int:
     return text.count("\n", 0, position) + 1
 
 
+def parse_dbml(text: str) -> tuple[Any, DBMLCheck | None]:
+    """
+    Lee ``text`` con pydbml.
+
+    Args:
+        text: Contenido del archivo DBML.
+
+    Returns:
+        tuple: El resultado de pydbml (``PyDBML``) y None, o None y el primer
+        problema que encuentra pydbml (se detiene en el primero).
+    """
+    from pydbml import PyDBML
+    from pyparsing import ParseBaseException
+
+    try:
+        return PyDBML(text), None
+    except ParseBaseException as e:
+        message = re.sub(r"\s*\(at char \d+\).*$", "", str(e), flags=re.S)
+        return None, DBMLCheck(message=message, line=e.lineno, column=e.col)
+    except SyntaxError as e:
+        # pydbml usa SyntaxError para una tabla sin columnas: "... at position N ..."
+        position = re.search(r"at position (\d+)", str(e))
+        line = _line_of(text, int(position.group(1))) if position else None
+        return None, DBMLCheck(message=str(e), line=line)
+    except Exception as e:  # noqa: BLE001 - cualquier otro rechazo de pydbml es un error del archivo
+        return None, DBMLCheck(message=str(e), syntax=False)
+
+
 def check_dbml(text: str) -> DBMLCheck | None:
     """
     Revisa ``text`` con pydbml.
@@ -47,19 +76,4 @@ def check_dbml(text: str) -> DBMLCheck | None:
         Optional[DBMLCheck]: El primer problema que encuentra pydbml, o None si el
         archivo es DBML válido. pydbml se detiene en el primero.
     """
-    from pydbml import PyDBML
-    from pyparsing import ParseBaseException
-
-    try:
-        PyDBML(text)
-    except ParseBaseException as e:
-        message = re.sub(r"\s*\(at char \d+\).*$", "", str(e), flags=re.S)
-        return DBMLCheck(message=message, line=e.lineno, column=e.col)
-    except SyntaxError as e:
-        # pydbml usa SyntaxError para una tabla sin columnas: "... at position N ..."
-        position = re.search(r"at position (\d+)", str(e))
-        line = _line_of(text, int(position.group(1))) if position else None
-        return DBMLCheck(message=str(e), line=line)
-    except Exception as e:  # noqa: BLE001 - cualquier otro rechazo de pydbml es un error del archivo
-        return DBMLCheck(message=str(e), syntax=False)
-    return None
+    return parse_dbml(text)[1]

@@ -118,7 +118,7 @@ $ scavengr extract -o esquema.dbml
 Configuración cargada desde: C:\proyectos\mi-bd\.env
 Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
-DBML generado: esquema.dbml (9 tablas, 38 columnas, 4 relaciones, 2,058 bytes)
+DBML generado: esquema.dbml (9 tablas, 38 columnas, 4 relaciones, 4,021 bytes)
 
 $ scavengr validate -i esquema.dbml
 Aviso: Tabla 'public.eventos' no tiene primary key definida
@@ -141,7 +141,7 @@ Lee tablas, columnas, tipos, PK, FK e índices, y escribe un archivo DBML que se
 | `--cache` | Guarda los metadatos en la caché del usuario y los reutiliza durante 24 horas |
 | `--force-refresh` | Con `--cache`, descarta lo guardado y vuelve a leer la base |
 
-Desde Python, el resultado de `extract` trae además el catálogo: los mismos metadatos en JSON con un contrato versionado (`scavengr.catalog/v1`), para que los lea otro programa. Ver [Catálogo](https://scavengr.jsonrivera.dev/docs/guide/catalog/).
+Desde Python, el resultado de `extract` trae además el catálogo: los mismos metadatos en JSON con un contrato versionado (`scavengr.catalog/v1`), para que los lea otro programa. El DBML lo lleva incrustado al final, en un comentario, así que `read_dbml_file` vuelve de un DBML al catálogo sin pérdida; un DBML de otra herramienta también se lee, con avisos de lo que no trae. Ver [Catálogo](https://scavengr.jsonrivera.dev/docs/guide/catalog/).
 
 La caché vive en la carpeta de caché del usuario (`%LOCALAPPDATA%\Scavengr\Cache` en Windows, `~/.cache/scavengr` en Linux, `~/Library/Caches/Scavengr` en macOS; `SCAVENGR_CACHE_DIR` la cambia). Guarda en JSON solo la estructura de la base, nunca valores de las filas ni contraseñas, con una entrada por tipo, host, puerto, base y usuario. Lo vencido se borra solo; `scavengr cache info` muestra qué hay y `scavengr cache clear` lo borra.
 
