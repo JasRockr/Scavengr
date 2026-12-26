@@ -1,0 +1,48 @@
+"""La API pública tiene tipos completos para quien la usa (puerta de la Fase 1).
+
+``tests/typing/consumidor.py`` usa solo ``import scavengr as sg``; ``mypy --strict``
+lo revisa como lo haría un proyecto que depende de Scavengr: si falta ``py.typed`` o
+una función de la fachada queda sin tipos, falla.
+"""
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+RAIZ = Path(__file__).resolve().parents[2]
+CONSUMIDOR = RAIZ / "tests" / "typing" / "consumidor.py"
+
+pytest.importorskip("mypy")
+
+
+def test_consumidor_pasa_mypy_estricto():
+    salida = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "mypy",
+            "--strict",
+            "--no-incremental",
+            # Sin la configuración del repositorio: como un proyecto externo
+            "--config-file",
+            str(RAIZ / "tests" / "typing" / "mypy.ini"),
+            str(CONSUMIDOR),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=RAIZ / "tests" / "typing",
+        check=False,
+    )
+    assert salida.returncode == 0, salida.stdout + salida.stderr
+
+
+def test_consumidor_solo_usa_la_fachada():
+    texto = CONSUMIDOR.read_text(encoding="utf-8")
+    imports = [
+        linea
+        for linea in texto.splitlines()
+        if linea.startswith(("import ", "from ")) and "scavengr" in linea
+    ]
+    assert imports == ["import scavengr as sg"]
