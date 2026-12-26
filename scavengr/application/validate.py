@@ -17,9 +17,12 @@ import logging
 import os
 from dataclasses import dataclass, field
 
+from scavengr.application.catalog_input import is_catalog_path, output_warnings
+from scavengr.catalog import read_catalog_file
+from scavengr.core.catalog_entities import to_database_schema
 from scavengr.core.entities import DatabaseSchema, Table
 from scavengr.utils import input_limits
-from scavengr.utils.exceptions import InputTooLarge
+from scavengr.utils.exceptions import InputTooLarge, ScavengrError
 
 logger = logging.getLogger(__name__)
 
@@ -102,7 +105,7 @@ class ValidationResult:
 
 
 class ValidateDBML:
-    """Caso de uso para validar archivos DBML.
+    """Caso de uso para validar archivos DBML (y catálogos JSON, D5).
 
     Realiza validación de:
     1. Existencia del archivo
@@ -137,13 +140,18 @@ class ValidateDBML:
         error: el resultado nunca es válido para un archivo que el parser oficial
             rechaza.
 
+        Un catálogo JSON (``.json``, D5) se valida contra ``scavengr.catalog/v1``:
+        ver :meth:`_validate_catalog`.
+
         Args:
-            file_path (str): Ruta del archivo DBML a validar.
+            file_path (str): Ruta del archivo DBML o del catálogo JSON a validar.
 
         Returns:
             ValidationResult: Resultado de la validación.
         """
         logger.info(f"Validando archivo: {file_path}")
+        if is_catalog_path(file_path):
+            return self._validate_catalog(file_path)
 
         issues: list[ValidationIssue] = []
 
@@ -251,6 +259,57 @@ class ValidateDBML:
             issues=issues,
             tables_count=tables_count,
             relationships_count=relationships_count,
+        )
+
+    def _validate_catalog(self, file_path: str) -> ValidationResult:
+        """Valida un catálogo JSON contra ``scavengr.catalog/v1``.
+
+        Errores: el archivo no existe, pesa más que el límite o no cumple el
+        contrato. Avisos, como con un DBML: esquema vacío y tablas sin PK (una vista
+        no tiene); y los avisos del catálogo que afectan al diccionario y al informe.
+        Una tabla sin columnas o una FK a una tabla de fuera no son errores: el
+        catálogo los admite y los avisa.
+        """
+        try:
+            catalog = read_catalog_file(file_path)
+        except ScavengrError as e:
+            issue = ValidationIssue(severity="error", message=str(e))
+            logger.debug(issue.message)
+            return ValidationResult(is_valid=False, file_path=file_path, issues=[issue])
+
+        schema = to_database_schema(catalog)
+        issues = []
+        if not schema.tables:
+            issues.append(
+                ValidationIssue(
+                    severity="warning", message="No se encontraron tablas en el esquema"
+                )
+            )
+        for table in schema.tables:
+            if table.columns and not table.is_view:
+                if not any(column.is_pk for column in table.columns):
+                    issues.append(
+                        ValidationIssue(
+                            severity="warning",
+                            message=f"Tabla '{table.name}' no tiene primary key "
+                            "definida",
+                        )
+                    )
+        issues.extend(
+            ValidationIssue(severity="warning", message=message)
+            for message in output_warnings(catalog)
+        )
+        logger.info(
+            f"Catálogo válido: {len(schema.tables)} tablas, "
+            f"{len(schema.relationships)} relaciones"
+        )
+        return ValidationResult(
+            is_valid=True,
+            file_path=file_path,
+            schema=schema,
+            issues=issues,
+            tables_count=len(schema.tables),
+            relationships_count=len(schema.relationships),
         )
 
     def _validate_schema_structure(

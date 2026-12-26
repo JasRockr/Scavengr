@@ -174,6 +174,16 @@ def validate_write_permissions(filepath: str) -> Path:
     return path_obj
 
 
+CATALOG_EXTENSION = ".json"
+"""La extensión del catálogo ``scavengr.catalog/v1`` en ``-i`` y ``-o`` (D5)."""
+
+
+def is_catalog_path(path: str) -> bool:
+    """True si ``path`` es un catálogo JSON, por su extensión (sin distinguir
+    mayúsculas); cualquier otra se lee o se escribe como DBML."""
+    return Path(path).suffix.lower() == CATALOG_EXTENSION
+
+
 def validate_input_file_format(filepath: str) -> Path:
     """Valida que el archivo de entrada tiene un formato soportado.
 
@@ -191,16 +201,18 @@ def validate_input_file_format(filepath: str) -> Path:
         >>> print(path.suffix)  # doctest: +SKIP
         .dbml
     """
-    path_obj = validate_file_exists(filepath, "Archivo DBML")
+    path_obj = validate_file_exists(
+        filepath, "Catálogo" if is_catalog_path(filepath) else "Archivo DBML"
+    )
 
     # Validar extensión
     extension = path_obj.suffix.lower()
-    supported_extensions = [".dbml", ".sql", ".ddl"]
+    supported_extensions = [".dbml", ".sql", ".ddl", CATALOG_EXTENSION]
 
     if extension not in supported_extensions:
         raise ValidationError(
             f"Formato de archivo no soportado: {extension}. "
-            f"Formatos validos: {', '.join(supported_extensions)}"
+            f"Formatos válidos: {', '.join(supported_extensions)}"
         )
 
     # Validar que no esté vacío

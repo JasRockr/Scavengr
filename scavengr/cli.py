@@ -48,6 +48,7 @@ from scavengr.utils import (
     ScavengrError,
     expand_path,
     input_limits,
+    is_catalog_path,
     supports_color,
     validate_file_exists,
     validate_input_file_format,
@@ -645,6 +646,17 @@ def _ensure_encodable_streams() -> None:
 # ===================================================================
 
 
+def _input_kind(path: str) -> str:
+    """``Catálogo`` para un ``.json``; ``DBML`` para lo demás (D5)."""
+    return "Catálogo" if is_catalog_path(path) else "DBML"
+
+
+def _input_label(path: str) -> str:
+    """Cómo se nombra la entrada en "no encontrado": ``Catálogo`` o ``Archivo
+    DBML``."""
+    return "Catálogo" if is_catalog_path(path) else "Archivo DBML"
+
+
 def _plural(count: int, singular: str, plural: str) -> str:
     """``1 tabla`` / ``2 tablas`` / ``1,234 bytes``."""
     return f"{count:,} {singular if count == 1 else plural}"
@@ -1203,13 +1215,14 @@ class ScavengrCLI:
         self.console.warnings(result.warnings)
 
         origen = ", desde la caché" if result.from_cache else ""
+        written = "Catálogo" if is_catalog_path(result.output_path) else "DBML"
         self.console.summary(
-            f"DBML generado: {result.output_path} "
+            f"{written} generado: {result.output_path} "
             f"({_plural(result.tables_count, 'tabla', 'tablas')}, "
             f"{_plural(result.columns_count, 'columna', 'columnas')}, "
             f"{_plural(result.relationships_count, 'relación', 'relaciones')}, "
             f"{_plural(result.file_size, 'byte', 'bytes')}{origen})",
-            f"DBML generado: {result.output_path}"
+            f"{written} generado: {result.output_path}"
             + (" (desde la caché)" if result.from_cache else ""),
             [
                 ("Tablas", str(result.tables_count)),
@@ -1266,7 +1279,9 @@ class ScavengrCLI:
     def validate_command(self, args: argparse.Namespace) -> bool:
         """Comando para validar archivos DBML usando caso de uso."""
         try:
-            input_path: Path = validate_file_exists(args.input, "Archivo DBML")
+            input_path: Path = validate_file_exists(
+                args.input, _input_label(args.input)
+            )
 
             from scavengr.application import ValidateDBML, ValidationResult
 
@@ -1289,19 +1304,22 @@ class ScavengrCLI:
                     located = (error.line, column if isinstance(column, int) else None)
                 messages.append(message)
             self.console.errors(messages)
-            if located:
+            if located and not is_catalog_path(str(input_path)):
                 self.console.dbml_excerpt(str(input_path), *located)
             errores = _plural(len(result.get_errors()), "error", "errores")
-            self.console.failure(f"DBML inválido: {input_path} ({errores})")
+            self.console.failure(
+                f"{_input_kind(str(input_path))} inválido: {input_path} ({errores})"
+            )
             return False
 
         self.console.warnings([warning.message for warning in result.get_warnings()])
 
+        kind = _input_kind(str(input_path))
         self.console.summary(
-            f"DBML válido: {input_path} "
+            f"{kind} válido: {input_path} "
             f"({_plural(result.tables_count, 'tabla', 'tablas')}, "
             f"{_plural(result.relationships_count, 'relación', 'relaciones')})",
-            f"DBML válido: {input_path}",
+            f"{kind} válido: {input_path}",
             [
                 ("Tablas", str(result.tables_count)),
                 ("Relaciones", str(result.relationships_count)),
@@ -1373,7 +1391,9 @@ class ScavengrCLI:
     def report_command(self, args: argparse.Namespace) -> bool:
         """Comando para generar informes avanzados usando caso de uso."""
         try:
-            input_path: Path = validate_file_exists(args.input, "Archivo DBML")
+            input_path: Path = validate_file_exists(
+                args.input, _input_label(args.input)
+            )
 
             from scavengr.application import GenerateReport, ReportResult
 
@@ -1385,7 +1405,7 @@ class ScavengrCLI:
         if not result.success:
             return self._fail(result.error_message or "No se pudo generar el informe")
 
-        # Lo que el DBML trae y el informe no usa: nunca en silencio (N24)
+        # Lo que el catálogo no vio o el DBML trae y no se lee: nunca en silencio
         self.console.warnings(result.warnings)
 
         self.console.summary(
@@ -1611,11 +1631,12 @@ PARA MÁS INFORMACIÓN:
     # Comando extract
     extract_parser: argparse.ArgumentParser = subparsers.add_parser(
         Commands.EXTRACT,
-        help="Extraer metadatos de base de datos y generar DBML",
+        help="Extraer metadatos de base de datos y generar DBML o el catálogo JSON",
         description="Extrae metadatos completos de la BD configurada en .env",
         epilog="""
 EJEMPLOS:
   scavengr extract -o mi-bd.dbml                  # Salida en archivo especificado
+  scavengr extract -o mi-bd.json                  # El catálogo scavengr.catalog/v1
   scavengr extract                                # Usa <prefijo>_extracted.dbml
   scavengr --verbose extract -o schema.dbml       # Con información de debugging
   scavengr extract --env-file .env.production     # Usar archivo .env alternativo
@@ -1642,7 +1663,8 @@ SISTEMA DE CACHÉ:
     3. Si BD cambia: --force-refresh para actualizar
 
 SALIDA:
-  - Archivo DBML con tablas, columnas, relaciones e índices
+  - Archivo DBML con tablas, columnas, relaciones e índices; con -o x.json, el
+    catálogo scavengr.catalog/v1 en JSON, sin nada fuera
   - Resumen con el conteo de tablas, columnas y relaciones, y si salió de la caché
   - Con --verbose, el detalle de cada paso
         """,
@@ -1651,7 +1673,10 @@ SALIDA:
     extract_parser.add_argument(
         "-o",
         "--output",
-        help="Archivo DBML de salida (por defecto: <prefijo>_extracted.dbml)",
+        help=(
+            "Archivo de salida: DBML, o el catálogo JSON si termina en .json (por "
+            "defecto: <prefijo>_extracted.dbml)"
+        ),
     )
     extract_parser.add_argument(
         "--env-file",
@@ -1681,11 +1706,15 @@ SALIDA:
     # Comando validate
     validate_parser: argparse.ArgumentParser = subparsers.add_parser(
         Commands.VALIDATE,
-        help="Validar archivo DBML existente",
-        description="Revisa estructura y relaciones de un archivo DBML",
+        help="Validar un archivo DBML o un catálogo JSON",
+        description=(
+            "Revisa estructura y relaciones de un archivo DBML, o un catálogo JSON "
+            "contra scavengr.catalog/v1"
+        ),
         epilog="""
 EJEMPLOS:
   scavengr validate -i mi-esquema.dbml            # Validar
+  scavengr validate -i mi-esquema.json            # Validar un catálogo JSON
   scavengr --verbose validate -i esquema.dbml     # Con detalles de cada validación
 
 VALIDACIONES REALIZADAS:
@@ -1696,6 +1725,8 @@ VALIDACIONES REALIZADAS:
     hacia sí misma
   Coincide con el parser oficial (@dbml/core) en el corpus de pruebas.
   Advertencias: tablas sin PK, camelCase y tipos con espacios en PostgreSQL.
+  Un catálogo JSON se valida contra scavengr.catalog/v1; advierte las tablas
+  sin PK y lo que el catálogo no vio.
 
 SALIDA:
   - Errores y advertencias
@@ -1704,13 +1735,16 @@ SALIDA:
         formatter_class=help_formatter,
     )
     validate_parser.add_argument(
-        "-i", "--input", required=True, help="Ruta al archivo DBML a validar"
+        "-i",
+        "--input",
+        required=True,
+        help="Archivo DBML o catálogo JSON (.json) a validar",
     )
 
     # Comando dictionary
     dict_parser: argparse.ArgumentParser = subparsers.add_parser(
         Commands.DICTIONARY,
-        help="Generar diccionario de datos desde DBML",
+        help="Generar diccionario de datos desde DBML o el catálogo JSON",
         description=(
             "Genera el diccionario de datos: una fila por columna con 19 campos"
         ),
@@ -1719,6 +1753,7 @@ EJEMPLOS:
   scavengr dictionary -i esquema.dbml -o diccionario.xlsx   # Excel
   scavengr dictionary -i esquema.dbml -o diccionario.csv    # CSV
   scavengr dictionary -i esquema.dbml -o diccionario.json   # JSON
+  scavengr dictionary -i esquema.json -o diccionario.xlsx   # Desde el catálogo
 
 CAMPOS GENERADOS (19):
   TABLA, NOMBRE_DATO, TIPO_DE_DATO, LONGITUD, DESCRIPCION, REGEX,
@@ -1735,7 +1770,10 @@ FORMATOS SOPORTADOS:
         formatter_class=help_formatter,
     )
     dict_parser.add_argument(
-        "-i", "--input", required=True, help="Ruta al archivo DBML de entrada"
+        "-i",
+        "--input",
+        required=True,
+        help="Archivo DBML o catálogo JSON (.json) de entrada",
     )
     dict_parser.add_argument(
         "-o", "--output", required=True, help="Ruta del archivo de salida"
@@ -1750,12 +1788,13 @@ FORMATOS SOPORTADOS:
     # Comando report
     report_parser: argparse.ArgumentParser = subparsers.add_parser(
         Commands.REPORT,
-        help="Generar informe con análisis desde archivo DBML",
+        help="Generar informe con análisis desde DBML o el catálogo JSON",
         description="Genera un informe de calidad del esquema",
         epilog="""
 EJEMPLOS:
   scavengr report -i esquema.dbml -o reporte.xlsx      # Reporte Excel
   scavengr report -i esquema.dbml -o reporte.json      # Reporte JSON
+  scavengr report -i esquema.json -o reporte.xlsx      # Desde el catálogo
   scavengr --verbose report -i esquema.dbml -o reporte.xlsx  # Con detalles
 
 ANÁLISIS INCLUIDO:
@@ -1781,7 +1820,10 @@ SALIDA:
         formatter_class=help_formatter,
     )
     report_parser.add_argument(
-        "-i", "--input", required=True, help="Ruta al archivo DBML de entrada"
+        "-i",
+        "--input",
+        required=True,
+        help="Archivo DBML o catálogo JSON (.json) de entrada",
     )
     report_parser.add_argument(
         "-o", "--output", required=True, help="Archivo de informe: .xlsx o .json"

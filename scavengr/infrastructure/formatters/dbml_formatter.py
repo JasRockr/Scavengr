@@ -27,7 +27,11 @@ from scavengr.catalog import (
     Table,
 )
 from scavengr.core import embedded_catalog
-from scavengr.core.entities import VIEW_NOTE
+from scavengr.core.catalog_entities import (
+    KIND_NOTES,
+    display_default,
+    display_type,
+)
 from scavengr.utils.exceptions import InvalidSchema
 
 __all__ = ["DBMLCounts", "DBMLFormatter"]
@@ -158,63 +162,15 @@ _CODE_LABELS = {code: label for label, code in UNEXTRACTED_KINDS.items()}
 # Avisos del catálogo que el DBML dice de otra forma: la lista de no extraídos y las
 # FK comentadas al final
 _NOT_IN_DBML_HEADER = ("unextracted", "fk_outside_catalog")
-# La nota de las tablas que no son tablas comunes (M2)
-_KIND_NOTES = {"view": VIEW_NOTE, "partitioned_table": "Tabla particionada"}
 
 
-def _normalize_postgresql_type(col_type: str) -> str:
-    """
-    Normalizar tipos PostgreSQL para compatibilidad con DBML.
-
-    PostgreSQL utiliza tipos con espacios (ej: 'timestamp without time zone')
-    que deben escaparse o simplificarse en DBML.
-
-    ESTRATEGIA:
-    1. Si el tipo tiene espacios, intentar mapear a versión simplificada
-    2. Si está mapeado y tiene parámetros, preservarlos
-    3. Si no está mapeado pero tiene espacios, escapar todo con comillas
-    4. Si no tiene espacios, retornar tal cual
-
-    Args:
-        col_type: Tipo PostgreSQL original
-
-    Returns:
-        str: Tipo normalizado para DBML
-    """
-    if not col_type:
-        return col_type
-
-    col_type_clean = col_type.strip()
-    col_type_lower = col_type_clean.lower()
-
-    # Mapeo de tipos PostgreSQL complejos a versiones simplificadas
-    # NOTA: Estos son los tipos base SIN parámetros
-    type_mappings = {
-        "timestamp without time zone": "timestamp",
-        "timestamp with time zone": "timestamptz",
-        "character varying": "varchar",
-        "double precision": "float8",
-    }
-
-    # Si el tipo NO contiene espacios, retornar sin cambios
-    if " " not in col_type_lower:
-        return col_type_clean
-
-    # El tipo contiene espacios - intentar normalizar
-    for original_type, simplified_type in type_mappings.items():
-        # Buscar el tipo base (sin parámetros)
-        if col_type_lower.startswith(original_type):
-            # Extraer parámetros si existen (ej: character varying(100) -> (100))
-            params_match = re.search(r"\(.*\)$", col_type_clean)
-            params = params_match.group(0) if params_match else ""
-
-            # Retornar tipo simplificado + parámetros
-            return simplified_type + params
-
-    # El tipo tiene espacios pero NO está en el mapeo
-    # Escapar completamente con comillas
-    escaped = col_type_clean.replace('"', '\\"')
-    return f'"{escaped}"'
+def _dbml_type(engine_type: str) -> str:
+    """El tipo para el DBML: su forma corta (``varchar``, ``timestamp``) y, si
+    todavía tiene espacios, entre comillas."""
+    short = display_type(engine_type)
+    if " " not in short:
+        return short
+    return '"' + short.replace('"', '\\"') + '"'
 
 
 def _full_name(table: Table) -> str:
@@ -223,18 +179,6 @@ def _full_name(table: Table) -> str:
 
 def _target(fk: ForeignKey) -> str:
     return f"{fk.referred_schema}.{fk.referred_table}"
-
-
-def _clean_default(default: str) -> str:
-    """El valor por defecto en una línea, sin paréntesis externos, y de una
-    definición ``CREATE DEFAULT ... AS valor`` de SQL Server, solo el valor."""
-    value = re.sub(r"\s+", " ", default.strip())
-    value = re.sub(r"^\((.*)\)$", r"\1", value)
-    if "create default" in value.lower():
-        match = re.search(r"\bas\s+(.+)$", value, re.IGNORECASE)
-        if match:
-            value = match.group(1).strip()
-    return value
 
 
 @dataclass(frozen=True)
@@ -627,8 +571,8 @@ class DBMLFormatter:
 
     def _table_note(self, table: Table, name: str) -> str | None:
         notes = []
-        if table.kind in _KIND_NOTES:
-            notes.append(_KIND_NOTES[table.kind])
+        if table.kind in KIND_NOTES:
+            notes.append(KIND_NOTES[table.kind])
         if table.partition_of:
             notes.append(f"Partición de {table.partition_of}")
         if '"' in name:
@@ -659,7 +603,7 @@ class DBMLFormatter:
             # Sinónimos de PostgreSQL con espacios a su forma corta (timestamp without
             # time zone -> timestamp); un tipo con espacios que no está en el mapa va
             # entre comillas
-            line = f"  {column_name} {_normalize_postgresql_type(column.type)}"
+            line = f"  {column_name} {_dbml_type(column.type)}"
             attrs = []
             trailing_comment = ""
             if column.name in pk:
@@ -673,8 +617,8 @@ class DBMLFormatter:
                     f"{_escape_identifier(fk.referred_columns[0])}"
                 )
             if column.default is not None:
-                default = _clean_default(column.default)
-                if default and default.upper() != "NULL":
+                default = display_default(column.default)
+                if default:
                     if "`" in default:
                         # DBML no admite una comilla invertida dentro de una expresión
                         # (N22): el valor va como comentario en la columna

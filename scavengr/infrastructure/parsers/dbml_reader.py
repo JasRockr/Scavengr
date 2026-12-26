@@ -39,7 +39,7 @@ from scavengr.infrastructure.parsers.dbml_syntax import parse_dbml
 from scavengr.utils import input_limits
 from scavengr.utils.exceptions import FileNotFoundError, InvalidDBML
 
-__all__ = ["read_dbml", "read_dbml_file"]
+__all__ = ["is_origin_note", "read_dbml", "read_dbml_file"]
 
 # database_type del DBML (en minúsculas) → motor del catálogo
 _ENGINES: dict[str, Literal["postgresql", "mysql", "mssql"]] = {
@@ -357,6 +357,19 @@ def _tables(parsed: Any) -> tuple[list[Table], dict[str, list[str]]]:
 # ---------------------------------------------------------------------- avisos
 
 
+_ORIGIN_NOTE = "El catálogo viene de un DBML sin el catálogo de Scavengr"
+
+
+def is_origin_note(warning: CatalogWarning) -> bool:
+    """True si el aviso solo dice que el DBML no trae motor, base ni fecha.
+
+    Esos datos no cambian el diccionario ni el informe, así que ``dictionary`` y
+    ``report`` no lo repiten. Si además el bloque incrustado estaba dañado, el aviso
+    empieza por eso y no es solo la nota de origen.
+    """
+    return warning.code == "from_dbml" and warning.message.startswith(_ORIGIN_NOTE)
+
+
 def _join(parts: list[str]) -> str:
     return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} ni {parts[-1]}"
 
@@ -372,10 +385,7 @@ def _origin_warning(
             else "el motor (no declara database_type)"
         )
     missing += ["la base", "la fecha de extracción"]
-    message = (
-        "El catálogo viene de un DBML sin el catálogo de Scavengr: no trae "
-        f"{_join(missing)}, que van como null."
-    )
+    message = f"{_ORIGIN_NOTE}: no trae {_join(missing)}, que van como null."
     if problem:
         message = (
             f"El catálogo incrustado no se pudo leer ({problem}): las tablas se leen "
@@ -384,11 +394,34 @@ def _origin_warning(
     return CatalogWarning(code="from_dbml", message=message)
 
 
+_SHOWN = 10
+
+
+def _shown_name(kind: str, item: str) -> str:
+    """El objeto sin lo que ya dice el recuento del mensaje: ``enum s.estado`` →
+    ``s.estado``, ``t.id (increment)`` → ``t.id``, ``nota del índice i de t`` → ``i
+    de t``."""
+    if kind in ("enum", "table_group", "sticky_note"):
+        return item.split(" ", 1)[-1]
+    if kind == "increment":
+        return item.removesuffix(" (increment)")
+    if kind == "index_note":
+        return item.removeprefix("nota del índice ")
+    return item
+
+
 def _summary(dropped: dict[str, list[str]]) -> Iterable[str]:
+    """``1 enum (s.estado), 2 TableGroups (a, b)``: cuántos de cada tipo y cuáles,
+    hasta 10 por tipo."""
     for kind, (singular, plural) in _DROPPED.items():
-        count = len(dropped[kind])
-        if count:
-            yield f"{count} {singular if count == 1 else plural}"
+        items = dropped[kind]
+        if not items:
+            continue
+        names = [_shown_name(kind, item) for item in items]
+        shown = ", ".join(names[:_SHOWN])
+        if len(names) > _SHOWN:
+            shown += f" y {len(names) - _SHOWN} más"
+        yield f"{len(items)} {singular if len(items) == 1 else plural} ({shown})"
 
 
 def _dropped_warning(dropped: dict[str, list[str]]) -> CatalogWarning | None:

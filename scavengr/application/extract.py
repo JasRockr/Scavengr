@@ -1,8 +1,8 @@
 """Caso de uso para extracción de metadatos de base de datos.
 
-Este módulo implementa la lógica de aplicación para extraer metadatos
-de bases de datos y generar archivos DBML, orquestando los componentes
-de infraestructura necesarios.
+Este módulo implementa la lógica de aplicación para extraer metadatos de bases de
+datos y escribirlos en DBML o, con una salida ``.json``, como el catálogo
+``scavengr.catalog/v1``, orquestando los componentes de infraestructura necesarios.
 
 Examples:
     >>> from scavengr.application.extract import ExtractMetadata  # doctest: +SKIP
@@ -24,10 +24,12 @@ from typing import Any
 from pydantic import ValidationError as PydanticValidationError
 from sqlalchemy import Engine
 
-from scavengr.catalog import Catalog
+from scavengr.application.catalog_input import is_catalog_path
+from scavengr.catalog import UNEXTRACTED_KINDS, Catalog
 from scavengr.core import catalog_warnings
 from scavengr.infrastructure.cache import MetadataCache
 from scavengr.infrastructure.formatters import DBMLFormatter
+from scavengr.infrastructure.formatters.dbml_formatter import DBMLCounts
 from scavengr.infrastructure.source import (
     ScanResult,
     create_engine_from_config,
@@ -35,6 +37,9 @@ from scavengr.infrastructure.source import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Código del catálogo → etiqueta en español de los avisos (``vista``, ``trigger``)
+_UNEXTRACTED_LABELS = {code: label for label, code in UNEXTRACTED_KINDS.items()}
 
 
 @dataclass
@@ -86,7 +91,8 @@ class ExtractMetadata:
     1. Conexión a la base de datos, en solo lectura si el motor lo permite
     2. Lectura del catálogo ``scavengr.catalog/v1`` con SQLAlchemy Inspector (o de
        la caché, si se pidió)
-    3. Generación del archivo DBML a partir del catálogo
+    3. Escritura del DBML a partir del catálogo, o del catálogo en JSON si la salida
+       termina en ``.json``
 
     Args:
         db_config (Dict[str, Any]): Configuración de base de datos.
@@ -142,7 +148,8 @@ class ExtractMetadata:
         """Ejecuta la extracción de metadatos.
 
         Args:
-            output_path (str): Ruta donde guardar el archivo DBML.
+            output_path (str): Ruta del archivo de salida: el catálogo en JSON si
+                termina en ``.json`` (D5); si no, el DBML.
 
         Returns:
             ExtractionResult: Resultado de la operación con estadísticas. Los errores
@@ -174,21 +181,28 @@ class ExtractMetadata:
                         {"catalog": catalog.model_dump(mode="json", by_alias=True)},
                     )
 
-            # El DBML sale directo del catálogo, con lo que no se pudo ver comentado
-            # (N30)
-            formatter = self._generate_dbml(catalog, output_path)
+            if is_catalog_path(output_path):
+                # El catálogo tal cual, en JSON (D5): nada queda fuera
+                counts = self._write_catalog(catalog, output_path)
+                warnings = self._catalog_warnings(catalog)
+            else:
+                # El DBML sale directo del catálogo, con lo que no se pudo ver
+                # comentado (N30)
+                formatter = self._generate_dbml(catalog, output_path)
+                counts = formatter.counts
+                warnings = self._visibility_warnings(formatter)
             file_size = os.path.getsize(output_path)
 
             result = ExtractionResult(
                 success=True,
                 output_path=output_path,
-                tables_count=formatter.counts.tables,
-                columns_count=formatter.counts.columns,
-                relationships_count=formatter.counts.relationships,
-                indexes_count=formatter.counts.indexes,
+                tables_count=counts.tables,
+                columns_count=counts.columns,
+                relationships_count=counts.relationships,
+                indexes_count=counts.indexes,
                 file_size=file_size,
                 from_cache=from_cache,
-                warnings=self._visibility_warnings(formatter),
+                warnings=warnings,
                 security_warnings=(
                     list(scan_result.security_warnings) if scan_result else []
                 ),
@@ -264,6 +278,47 @@ class ExtractMetadata:
             )
         warnings.extend(formatter.gaps)
         return warnings
+
+    @staticmethod
+    def _catalog_warnings(catalog: Catalog) -> list[str]:
+        """Los avisos de una extracción a JSON: los mismos de visibilidad que con un
+        DBML, y lo no extraído, que va en ``unextracted`` del catálogo. No hay nada
+        que el JSON no pueda escribir."""
+        warnings = [w.message for w in catalog.warnings if w.code != "unextracted"]
+        unextracted = catalog_warnings.summarize_unextracted(
+            sorted(
+                (_UNEXTRACTED_LABELS.get(item.kind, "otro objeto"), item.name)
+                for item in catalog.unextracted
+            )
+        )
+        if unextracted:
+            warnings.append(
+                f"La base tiene objetos que esta versión no extrae: {unextracted}. "
+                "Van en `unextracted` del catálogo."
+            )
+        return warnings
+
+    def _write_catalog(self, catalog: Catalog, output_path: str) -> DBMLCounts:
+        """Escribe el catálogo en JSON (legible, UTF-8, fin de línea ``\\n``).
+
+        Returns:
+            DBMLCounts: Tablas (todas, también las que no tienen columnas visibles),
+            columnas, FK e índices del catálogo.
+        """
+        logger.info("Escribiendo el catálogo JSON...")
+        self._step("Escribiendo el catálogo…")
+        output_dir = os.path.dirname(output_path)
+        if output_dir and not os.path.exists(output_dir):
+            os.makedirs(output_dir, exist_ok=True)
+        with open(output_path, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(catalog.to_json())
+        logger.info(f"Catálogo guardado: {output_path}")
+        return DBMLCounts(
+            tables=len(catalog.tables),
+            columns=sum(len(table.columns) for table in catalog.tables),
+            relationships=sum(len(table.foreign_keys) for table in catalog.tables),
+            indexes=sum(len(table.indexes) for table in catalog.tables),
+        )
 
     def _step(self, message: str) -> None:
         """Avisa el paso en curso a quien llama, si pidió saberlo."""

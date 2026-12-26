@@ -1,8 +1,8 @@
 """Caso de uso para generación de diccionarios de datos.
 
-Este módulo implementa la lógica de aplicación para generar diccionarios
-de datos desde archivos DBML, usando los servicios de dominio para
-inferencia de regex, máscaras y criterios de calidad.
+Este módulo implementa la lógica de aplicación para generar diccionarios de datos
+desde el catálogo (de un DBML o de un JSON ``scavengr.catalog/v1``), usando los
+servicios de dominio para inferencia de regex, máscaras y criterios de calidad.
 
 Examples:
     >>> from scavengr.application.dictionary import GenerateDictionary  # doctest: +SKIP
@@ -22,6 +22,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from scavengr.application.catalog_input import read_schema
+from scavengr.catalog import Catalog
 from scavengr.core.entities import Column, DatabaseSchema, Relationship, Table
 from scavengr.core.services import (
     DescriptionGeneratorService,
@@ -35,8 +37,6 @@ from scavengr.core.services import (
     SensitivityAnalyzerService,
 )
 from scavengr.infrastructure.exporters import OutputWriter
-from scavengr.infrastructure.parsers import DBMLParser
-from scavengr.utils.exceptions import FileNotFoundError
 
 logger = logging.getLogger(__name__)
 
@@ -52,9 +52,11 @@ class DictionaryResult:
         format (str): Formato del archivo generado.
         file_size (int): Tamaño del archivo en bytes.
         error_message (Optional[str]): Mensaje de error si la generación falló.
-        warnings (List[str]): Campos que no se pudieron calcular y quedaron vacíos,
-            agrupados por campo y error, con las columnas afectadas; y las celdas que
-            se neutralizaron para que una hoja de cálculo no las ejecute (N34).
+        warnings (List[str]): Los avisos del catálogo que afectan al diccionario
+            (visibilidad incompleta, lo que se perdió al leer el DBML); los campos que
+            no se pudieron calcular y quedaron vacíos, agrupados por campo y error,
+            con las columnas afectadas; y las celdas que se neutralizaron para que
+            una hoja de cálculo no las ejecute (N34).
         sensitivity_counts (Dict[str, int]): Cuántas columnas quedaron en cada nivel de
             sensibilidad (``CRÍTICO``, ``ALTO``, ``MEDIO``, ``BAJO``).
     """
@@ -73,7 +75,7 @@ class GenerateDictionary:
     """Caso de uso para generar diccionarios de datos.
 
     Orquesta el proceso completo de:
-    1. Parseo del archivo DBML
+    1. Lectura del catálogo (DBML o JSON)
     2. Inferencia de regex y máscaras usando servicios de dominio
     3. Generación de criterios de calidad
     4. Análisis de relaciones
@@ -99,7 +101,7 @@ class GenerateDictionary:
         Args:
             config (Optional[Dict[str, Any]]): Configuración opcional.
         """
-        self._parser_warnings: list[str] = []
+        self._input_warnings: list[str] = []
         self._output_warnings: list[str] = []
         self.config = config or {}
 
@@ -121,12 +123,16 @@ class GenerateDictionary:
         self.description_service = DescriptionGeneratorService()
 
     def execute(
-        self, input_path: str, output_path: str, output_format: str = "excel"
+        self,
+        input_path: str | Catalog,
+        output_path: str,
+        output_format: str = "excel",
     ) -> DictionaryResult:
         """Ejecuta la generación del diccionario de datos.
 
         Args:
-            input_path (str): Ruta del archivo DBML de entrada.
+            input_path: Ruta del DBML o del catálogo JSON (por la extensión), o el
+                catálogo ya leído.
             output_path (str): Ruta del archivo de salida.
             output_format (str): Formato de salida ('excel', 'csv', 'json').
 
@@ -136,20 +142,16 @@ class GenerateDictionary:
             ``success=False`` y el mensaje en ``error_message``.
         """
         try:
-            logger.info(f"Generando diccionario desde: {input_path}")
+            if isinstance(input_path, str):
+                logger.info(f"Generando diccionario desde: {input_path}")
             logger.debug(f"Formato de salida: {output_format.upper()}")
             logger.debug(f"Archivo destino: {output_path}")
 
-            # Paso 1: Validar archivo de entrada
-            logger.debug("Paso 1: Validando archivo de entrada...")
-            if not os.path.exists(input_path):
-                raise FileNotFoundError(input_path, "Archivo DBML")
-            logger.debug(f"Archivo DBML válido: {os.path.getsize(input_path)} bytes")
-
-            # Paso 2: Parsear DBML
-            logger.debug("Paso 2: Parseando archivo DBML...")
-            schema = self._parse_dbml(input_path)
-            logger.debug(f"Esquema parseado: {len(schema.tables)} tablas encontradas")
+            # Pasos 1 y 2: el catálogo (de un DBML o de un JSON) y sus avisos que
+            # afectan al diccionario (A5)
+            logger.debug("Pasos 1 y 2: leyendo el catálogo...")
+            schema, self._input_warnings = read_schema(input_path)
+            logger.debug(f"Catálogo leído: {len(schema.tables)} tablas")
 
             # Paso 3: Generar entradas del diccionario
             logger.debug("Paso 3: Generando entradas del diccionario...")
@@ -169,7 +171,7 @@ class GenerateDictionary:
                 entries_count=len(entries),
                 format=output_format,
                 file_size=file_size,
-                warnings=list(self._parser_warnings)
+                warnings=list(self._input_warnings)
                 + self._field_warnings()
                 + self._output_warnings,
                 sensitivity_counts={
@@ -189,39 +191,6 @@ class GenerateDictionary:
             logger.debug("Error generando diccionario", exc_info=True)
 
             return DictionaryResult(success=False, error_message=str(e))
-
-    def _parse_dbml(self, file_path: str) -> DatabaseSchema:
-        """Parsea el archivo DBML a esquema de dominio.
-
-        Args:
-            file_path (str): Ruta del archivo DBML.
-
-        Returns:
-            DatabaseSchema: Esquema parseado.
-        """
-        logger.info("Parseando archivo DBML...")
-
-        # Instanciar parser con la ruta del archivo
-        parser = DBMLParser(file_path)
-        schema_dict = parser.parse()
-        # Lo que el DBML trae y el parser no lee: va a los avisos del resultado (N24)
-        self._parser_warnings = list(schema_dict.get("warnings", []))
-
-        # Convertir dict a DatabaseSchema
-        schema = DatabaseSchema(
-            name="Database",
-            tables=schema_dict.get("tables", []),
-            relationships=schema_dict.get("relationships", []),
-            metadata=schema_dict,
-        )
-
-        logger.info(
-            f"Parseado exitoso: "
-            f"{len(schema.tables)} tablas, "
-            f"{len(schema.relationships)} relaciones"
-        )
-
-        return schema
 
     def _generate_dictionary_entries(
         self, schema: DatabaseSchema
