@@ -27,6 +27,7 @@ import codecs
 import logging
 import os
 import platform
+import re
 import sys
 import textwrap
 from collections.abc import Callable, Iterator, Sequence
@@ -44,7 +45,9 @@ from scavengr.utils import (
     ConfigError,
     Formats,
     ProcessingError,
+    ScavengrError,
     expand_path,
+    input_limits,
     supports_color,
     validate_file_exists,
     validate_input_file_format,
@@ -53,6 +56,31 @@ from scavengr.utils import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Lo que no se escribe tal cual en la terminal (N38): los caracteres de control menos
+# el tabulador y el salto de línea (ESC abre secuencias que borran la pantalla, cambian
+# el título o crean enlaces; el retorno reescribe la línea), DEL, los de control de 8
+# bits (0x9b es otro CSI) y los que invierten la dirección del texto
+_INVISIBLE = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]")
+
+
+def _visible(text: str) -> str:
+    """``text`` con los caracteres de :data:`_INVISIBLE` escritos como ``\\x1b`` o
+    ``\\u202e``: un nombre de la base o del DBML no puede manejar la terminal."""
+
+    def escape(match: re.Match[str]) -> str:
+        code = ord(match.group())
+        return f"\\x{code:02x}" if code < 0x100 else f"\\u{code:04x}"
+
+    return _INVISIBLE.sub(escape, text)
+
+
+def _safe_text(text: str = "", style: str = "") -> Any:
+    """Un ``rich.text.Text`` con ``text`` pasado por :func:`_visible`."""
+    from rich.text import Text
+
+    return Text(_visible(text), style=style)
+
 
 # Con --verbose, los logs de la librería salen con fecha, nivel y módulo
 VERBOSE_LOG_FORMAT = "%(asctime)s %(levelname)-7s %(name)s: %(message)s"
@@ -224,6 +252,7 @@ class Console:
         self._rich_consoles: dict[tuple[bool, int], Any] = {}
 
     def _write(self, stream: Any, text: str, style: str, color: bool) -> None:
+        text = _visible(text)
         stream.write(f"{style}{text}{self.RESET}\n" if color and style else f"{text}\n")
         stream.flush()
 
@@ -261,13 +290,12 @@ class Console:
 
     def _panel(self, err: bool, title: str, lines: Sequence[str], style: str) -> None:
         from rich.panel import Panel
-        from rich.text import Text
 
-        body = Text("\n".join(lines))
+        body = _safe_text("\n".join(lines))
         self._rich(err).print(
             Panel(
                 body,
-                title=Text(title, style=style),
+                title=_safe_text(title, style=style),
                 title_align="left",
                 border_style=style,
                 box=self._box(err),
@@ -280,18 +308,14 @@ class Console:
     def info(self, message: str) -> None:
         """Mensaje informativo (stdout, sin color)."""
         if self.rich_out:
-            from rich.text import Text
-
-            self._rich(False).print(Text(message))
+            self._rich(False).print(_safe_text(message))
             return
         self._write(sys.stdout, message, "", self.color_out)
 
     def success(self, message: str) -> None:
         """Resultado de un comando que terminó bien (stdout, en verde)."""
         if self.rich_out:
-            from rich.text import Text
-
-            self._rich(False).print(Text(message, style="exito"))
+            self._rich(False).print(_safe_text(message, style="exito"))
             return
         self._write(sys.stdout, message, self.GREEN, self.color_out)
 
@@ -329,9 +353,7 @@ class Console:
     def failure(self, message: str) -> None:
         """El veredicto final de un comando que falló (``DBML inválido: …``)."""
         if self.rich_err:
-            from rich.text import Text
-
-            self._rich(True).print(Text(message.rstrip(), style="error"))
+            self._rich(True).print(_safe_text(message.rstrip(), style="error"))
             return
         self._write(
             sys.stderr,
@@ -350,15 +372,14 @@ class Console:
             self.success(plain)
             return
         from rich.table import Table
-        from rich.text import Text
 
         table = Table(show_header=False, box=self._box(False), padding=(0, 1))
         table.add_column(style="tenue")
         table.add_column(justify="right", style="acento")
         for label, value in rows:
-            table.add_row(Text(label), Text(str(value)))
+            table.add_row(_safe_text(label), _safe_text(str(value)))
         console = self._rich(False)
-        console.print(Text(title, style="exito"))
+        console.print(_safe_text(title, style="exito"))
         console.print(table)
 
     def table(
@@ -373,13 +394,12 @@ class Console:
                 self.info(line)
             return
         from rich.table import Table
-        from rich.text import Text
 
         table = Table(box=self._box(False), header_style="acento")
         for header in headers:
             table.add_column(header)
         for row in rows:
-            table.add_row(*(Text(str(cell)) for cell in row))
+            table.add_row(*(_safe_text(str(cell)) for cell in row))
         self._rich(False).print(table)
 
     @contextmanager
@@ -391,13 +411,12 @@ class Console:
         if not self.rich_err:
             yield lambda _message: None
             return
-        from rich.text import Text
 
         spinner = "dots" if self._unicode(True) else "line"
         with self._rich(True).status(
-            Text(message), spinner=spinner, spinner_style="acento"
+            _safe_text(message), spinner=spinner, spinner_style="acento"
         ) as current:
-            yield lambda new: current.update(Text(new))
+            yield lambda new: current.update(_safe_text(new))
 
     def details(
         self, title: str, rows: Sequence[tuple[str, str]], banner: str = ""
@@ -413,17 +432,16 @@ class Console:
                 self.info(f"{label}: {value}")
             return
         from rich.table import Table
-        from rich.text import Text
 
         console = self._rich(False)
         if banner:
-            console.print(Text(banner, style="acento"), end="")
-        console.print(Text(title, style="bold"))
+            console.print(_safe_text(banner, style="acento"), end="")
+        console.print(_safe_text(title, style="bold"))
         table = Table(show_header=False, box=self._box(False), padding=(0, 1))
         table.add_column(style="tenue")
         table.add_column()
         for label, value in rows:
-            table.add_row(Text(label), Text(value))
+            table.add_row(_safe_text(label), _safe_text(value))
         console.print(table)
 
     def dbml_excerpt(self, path: str, line: int, column: int | None) -> None:
@@ -433,9 +451,8 @@ class Console:
         if not self.rich_err:
             return
         try:
-            with open(path, encoding="utf-8-sig") as handle:
-                source = handle.read().splitlines()
-        except (OSError, UnicodeDecodeError):
+            source = input_limits.read_dbml(path, encoding="utf-8-sig").splitlines()
+        except (OSError, UnicodeDecodeError, ScavengrError):
             return
         from rich.text import Text
 
@@ -447,7 +464,9 @@ class Console:
             marker = ">" if number == line else " "
             style = "error" if number == line else "tenue"
             text.append(f"{marker} {number:>{width}} | ", style=style)
-            text.append(f"{content}\n", style="" if number != line else "bold")
+            text.append(
+                f"{_visible(content)}\n", style="" if number != line else "bold"
+            )
             if number == line and column:
                 text.append(" " * (width + 5 + column - 1) + "^\n", style="error")
         self._rich(True).print(text, end="")
@@ -461,12 +480,11 @@ class Console:
         if self.rich_err:
             from rich import box
             from rich.panel import Panel
-            from rich.text import Text
 
             self._rich(True).print(
                 Panel(
-                    Text("\n\n".join(messages)),
-                    title=Text("AVISO DE SEGURIDAD", style="error"),
+                    _safe_text("\n\n".join(messages)),
+                    title=_safe_text("AVISO DE SEGURIDAD", style="error"),
                     title_align="left",
                     border_style="error",
                     box=box.HEAVY if self._unicode(True) else box.ASCII,
@@ -497,14 +515,13 @@ class Console:
                 self._write(sys.stderr, line, "", False)
             return
         from rich.panel import Panel
-        from rich.text import Text
 
         console = self._rich(True)
-        console.print(Text(banner, style="acento"), end="")
+        console.print(_safe_text(banner, style="acento"), end="")
         console.print(
             Panel(
-                Text("\n".join(lines)),
-                title=Text(title, style="bold"),
+                _safe_text("\n".join(lines)),
+                title=_safe_text(title, style="bold"),
                 title_align="left",
                 border_style="acento",
                 box=self._box(True),
