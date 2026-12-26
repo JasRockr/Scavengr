@@ -260,7 +260,10 @@ class TestParser:
         (aviso,) = result["warnings"]
         assert "1 Enum (s.estado)" in aviso and "1 TableGroup (ventas)" in aviso
 
+        # Desde el 1e, dictionary y report leen el catálogo: el aviso es el del lector,
+        # con los mismos nombres
         dic = GenerateDictionary().execute(str(path), str(tmp_path / "d.json"), "json")
-        assert aviso in dic.warnings
         rep = GenerateReport().execute(str(path), str(tmp_path / "r.json"))
-        assert aviso in rep.warnings
+        for avisos in (dic.warnings, rep.warnings):
+            (lector,) = [a for a in avisos if "no representa" in a]
+            assert "1 enum (s.estado)" in lector and "1 TableGroup (ventas)" in lector
