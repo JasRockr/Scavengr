@@ -53,7 +53,8 @@ class DictionaryResult:
         file_size (int): Tamaño del archivo en bytes.
         error_message (Optional[str]): Mensaje de error si la generación falló.
         warnings (List[str]): Campos que no se pudieron calcular y quedaron vacíos,
-            agrupados por campo y error, con las columnas afectadas.
+            agrupados por campo y error, con las columnas afectadas; y las celdas que
+            se neutralizaron para que una hoja de cálculo no las ejecute (N34).
         sensitivity_counts (Dict[str, int]): Cuántas columnas quedaron en cada nivel de
             sensibilidad (``CRÍTICO``, ``ALTO``, ``MEDIO``, ``BAJO``).
     """
@@ -99,6 +100,7 @@ class GenerateDictionary:
             config (Optional[Dict[str, Any]]): Configuración opcional.
         """
         self._parser_warnings: list[str] = []
+        self._output_warnings: list[str] = []
         self.config = config or {}
 
         # Inicializar servicios de dominio
@@ -167,7 +169,9 @@ class GenerateDictionary:
                 entries_count=len(entries),
                 format=output_format,
                 file_size=file_size,
-                warnings=list(self._parser_warnings) + self._field_warnings(),
+                warnings=list(self._parser_warnings)
+                + self._field_warnings()
+                + self._output_warnings,
                 sensitivity_counts={
                     nivel: sum(1 for e in entries if e.get("SENSIBILIDAD") == nivel)
                     for nivel in ("CRÍTICO", "ALTO", "MEDIO", "BAJO")
@@ -491,5 +495,6 @@ class GenerateDictionary:
         # Exportar usando OutputWriter
         writer = OutputWriter(output_path, output_format)
         writer.write(entries)
+        self._output_warnings = writer.warnings
 
         logger.info(f"Diccionario exportado: {output_path}")

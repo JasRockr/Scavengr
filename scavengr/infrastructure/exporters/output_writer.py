@@ -9,6 +9,7 @@ import json
 import os
 from typing import Any
 
+from scavengr.infrastructure.exporters.cell_safety import CellGuard, column_places
 from scavengr.utils.exceptions import (
     InvalidFormatError,
     MissingDependency,
@@ -45,13 +46,16 @@ class OutputWriter:
                 él, Excel lee mal los acentos) y JSON en UTF-8 sin BOM, como exige el
                 RFC 8259.
 
-        Los permisos de escritura se revisan en ``write()``, no aquí.
+        Los permisos de escritura se revisan en ``write()``, no aquí. Tras
+        ``write()``, ``warnings`` dice qué celdas se neutralizaron para que una hoja de
+        cálculo no las ejecute como fórmula (N34).
         """
         self.output_path = output_path
         self.output_format = output_format
         if encoding is None:
             encoding = "utf-8-sig" if output_format == "csv" else "utf-8"
         self.encoding = encoding
+        self.warnings: list[str] = []
 
     def _validate_output_permissions(self) -> None:
         """Validar permisos de escritura en la ruta de salida."""
@@ -73,6 +77,7 @@ class OutputWriter:
             ProcessingError: Si ocurre un error durante la escritura.
         """
         self._validate_output_permissions()
+        self.warnings = []
         if self.output_format == "csv":
             self._write_csv(data)
         elif self.output_format == "json":
@@ -100,17 +105,14 @@ class OutputWriter:
         try:
             with open(self.output_path, "w", newline="", encoding=self.encoding) as f:
                 if data:  # Verificar que hay datos
+                    guard = CellGuard()
                     writer = csv.DictWriter(f, fieldnames=data[0].keys())
                     writer.writeheader()
                     for row in data:
-                        corrected_row = {}
-                        for key, value in row.items():
-                            # Asegurarse de que los valores sean serializables en CSV
-                            if isinstance(value, str):
-                                corrected_row[key] = value
-                            else:
-                                corrected_row[key] = value
-                        writer.writerow(corrected_row)
+                        writer.writerow(
+                            {key: guard.csv(value, key) for key, value in row.items()}
+                        )
+                    self.warnings = guard.warnings()
                 else:
                     # Archivo vacío si no hay datos
                     f.write("")
@@ -156,6 +158,7 @@ class OutputWriter:
 
             # Obtener las columnas del primer registro
             headers = list(data[0].keys())
+            guard = CellGuard()
 
             # Escribir encabezados
             for col_idx, header in enumerate(headers, 1):
@@ -164,7 +167,7 @@ class OutputWriter:
             # Escribir datos
             for row_idx, row_data in enumerate(data, 2):  # Empezar en fila 2
                 for col_idx, header in enumerate(headers, 1):
-                    value = row_data.get(header, "")
+                    value = guard.excel(row_data.get(header, ""), header)
                     ws.cell(row=row_idx, column=col_idx, value=value)
 
             # Configurar anchos de columnas
@@ -226,6 +229,10 @@ class OutputWriter:
 
                 # Ajustar altura basado en número de líneas
                 ws.row_dimensions[row_idx].height = 15 * max_line_count
+
+            # Ningún texto de la base o del DBML se guarda como fórmula (N34)
+            guard.workbook(wb, column_places(headers))
+            self.warnings = guard.warnings()
 
             # Guardar archivo
             wb.save(self.output_path)
