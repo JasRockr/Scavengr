@@ -27,11 +27,23 @@ jobs:
       # El paquete con sus extras: mypy revisa los tipos contra las dependencias reales
       - run: pip install -e ".[dev,postgres,mysql,mssql]"
       # Bloquea: las reglas de [tool.ruff.lint] en pyproject.toml (E, F, W, B, UP, I)
-      - run: ruff check scavengr tests scripts
+      - run: ruff check scavengr tests scripts examples
       # Bloquea: el formato de ruff (88 columnas)
-      - run: ruff format --check scavengr tests scripts
+      - run: ruff format --check scavengr tests scripts examples
       # Bloquea: tipos en modo estricto ([tool.mypy] en pyproject.toml)
       - run: mypy scavengr
+      # Bloquea: un proyecto externo usa solo la API pública con el wheel instalado;
+      # sin py.typed o con una función sin tipos, mypy --strict falla
+      - name: Consumidor tipado contra el wheel
+        run: |
+          python -m pip wheel --no-deps -w dist .
+          python -m venv /tmp/consumidor
+          # mypy con el mismo rango que el extra dev
+          /tmp/consumidor/bin/pip install dist/scavengr-*.whl "mypy>=2.5,<2.6"
+          mkdir /tmp/proyecto
+          cp tests/typing/consumidor.py /tmp/proyecto/
+          cd /tmp/proyecto
+          /tmp/consumidor/bin/mypy --strict consumidor.py
 
   security:
     runs-on: ubuntu-latest

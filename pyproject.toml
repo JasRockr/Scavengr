@@ -93,6 +93,10 @@ where = ["."]
 include = ["scavengr*"]
 exclude = ["tests*", "output_files*", "config*"]
 
+# Los tipos de la API llegan a quien instala el paquete (PEP 561)
+[tool.setuptools.package-data]
+scavengr = ["py.typed"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]

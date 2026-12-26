@@ -26,6 +26,7 @@ __all__ = [
     "InvalidFormatError",
     "ProcessingError",
     "ValidationError",
+    "ScavengrSecurityWarning",
 ]
 
 
@@ -215,3 +216,15 @@ class MissingDependency(ScavengrError, ImportError):
 
 class NotWritable(ScavengrError, PermissionError):
     """No se puede escribir en la carpeta de salida."""
+
+
+class ScavengrSecurityWarning(UserWarning):
+    """Un riesgo de la conexión que no impide escanear: un usuario que puede escribir
+    en una base sin sesión de solo lectura (SQL Server) o un ``Engine`` que no abre la
+    sesión en solo lectura.
+
+    Se emite con :func:`warnings.warn`: Python la muestra por defecto, y quien la usa
+    puede filtrarla o convertirla en error (``warnings.simplefilter("error",
+    ScavengrSecurityWarning)``). El catálogo no la guarda, porque describe la
+    conexión y no la base.
+    """
