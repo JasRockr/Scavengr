@@ -10,7 +10,7 @@ import json
 
 import pytest
 
-from scavengr.application import ExtractMetadata, GenerateDictionary
+from scavengr.application import ExtractMetadata, GenerateDictionary, GenerateReport
 from scavengr.config.env_config import EnvConfigManager
 from scavengr.infrastructure.parsers import DBMLParser
 from tests.unit.fuente_falsa import formateador
@@ -151,6 +151,40 @@ def test_defaults_sobreviven(lab_env_file, tmp_path):
     tablas = {t.name: t for t in DBMLParser(str(dbml)).parse()["tables"]}
     (saldo,) = [c for c in tablas["public.clientes"].columns if c.name == "saldo"]
     assert saldo.default == "0"
+
+
+@pytest.mark.parametrize("engine", list(CATALOGO))
+def test_diccionario_igual_desde_json_y_desde_dbml(lab_env_file, tmp_path, engine):
+    """[A5][D5] ``extract -o x.json`` y ``extract -o x.dbml`` llevan a los mismos
+    diccionario e informe: el DBML ya no es el paso intermedio."""
+    config = EnvConfigManager(str(lab_env_file(engine, "lector"))).get_db_config()
+    salidas = {}
+    for extension in ("json", "dbml"):
+        entrada = tmp_path / f"esquema.{extension}"
+        assert ExtractMetadata(config).execute(str(entrada)).success
+        diccionario = tmp_path / f"d_{extension}.json"
+        informe = tmp_path / f"r_{extension}.json"
+        assert (
+            GenerateDictionary().execute(str(entrada), str(diccionario), "json").success
+        )
+        assert GenerateReport(version="x").execute(str(entrada), str(informe)).success
+        salidas[extension] = (
+            json.loads(diccionario.read_text(encoding="utf-8")),
+            json.loads(informe.read_text(encoding="utf-8"))["analisis"],
+        )
+    assert salidas["json"] == salidas["dbml"]
+    assert len(salidas["json"][0]) == TOTAL[engine]
+
+
+def test_defaults_y_comentarios_desde_el_catalogo(lab_env_file, tmp_path):
+    """[A5] El valor por defecto y el comentario llegan al diccionario desde el
+    catálogo JSON, sin pasar por el DBML."""
+    config = EnvConfigManager(str(lab_env_file("postgres", "lector"))).get_db_config()
+    entrada = tmp_path / "esquema.json"
+    assert ExtractMetadata(config).execute(str(entrada)).success
+    filas = {(f["TABLA"], f["NOMBRE_DATO"]): f for f in _diccionario(entrada, tmp_path)}
+    assert "Default: 0" in filas[("public.clientes", "saldo")]["OBSERVACIONES"]
+    assert "Correo de contacto" in filas[("public.clientes", "email")]["DESCRIPCION"]
 
 
 def test_comentarios_sobreviven(lab_env_file, tmp_path):

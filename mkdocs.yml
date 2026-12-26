@@ -118,11 +118,13 @@ nav:
           - Interfaces: api/core/interfaces.md
           - Servicios: api/core/services.md
           - Catálogo incrustado: api/core/embedded_catalog.md
+          - Del catálogo al dominio: api/core/catalog_entities.md
       - Application:
           - Extract: api/application/extract.md
           - Validate: api/application/validate.md
           - Dictionary: api/application/dictionary.md
           - Report: api/application/report.md
+          - Entrada del catálogo: api/application/catalog_input.md
       - Infrastructure:
           - Source (SQLAlchemy): api/infrastructure/source.md
           - Database:

@@ -105,7 +105,8 @@ Con `--env-file` se lee solo ese archivo; las variables del proceso completan lo
 
 ```bash
 scavengr extract -o esquema.dbml                     # lee la base y genera el DBML
-scavengr validate -i esquema.dbml                    # revisa el DBML
+scavengr extract -o esquema.json                     # o el catálogo en JSON
+scavengr validate -i esquema.dbml                    # revisa el DBML (o el JSON)
 scavengr dictionary -i esquema.dbml -o dicc.xlsx     # diccionario de datos
 scavengr report -i esquema.dbml -o informe.xlsx      # informe de calidad
 scavengr info                                        # versión, drivers y entorno
@@ -136,24 +137,26 @@ Lee tablas, columnas, tipos, PK, FK e índices, y escribe un archivo DBML que se
 
 | Opción | Qué hace |
 | --- | --- |
-| `-o`, `--output` | Archivo de salida. Sin esta opción usa `<OUTPUT_FILE_PREFIX>_extracted.dbml` |
+| `-o`, `--output` | Archivo de salida: el DBML o, si termina en `.json`, el catálogo en JSON. Sin esta opción usa `<OUTPUT_FILE_PREFIX>_extracted.dbml` |
 | `--env-file` | Archivo `.env` que quieres usar; con él no se leen los otros `.env` |
 | `--cache` | Guarda los metadatos en la caché del usuario y los reutiliza durante 24 horas |
 | `--force-refresh` | Con `--cache`, descarta lo guardado y vuelve a leer la base |
 
-Desde Python, el resultado de `extract` trae además el catálogo: los mismos metadatos en JSON con un contrato versionado (`scavengr.catalog/v1`), para que los lea otro programa. El DBML lo lleva incrustado al final, en un comentario, así que `read_dbml_file` vuelve de un DBML al catálogo sin pérdida; un DBML de otra herramienta también se lee, con avisos de lo que no trae. Ver [Catálogo](https://scavengr.jsonrivera.dev/docs/guide/catalog/).
+Con `-o esquema.json`, `extract` escribe el catálogo: los mismos metadatos en JSON con un contrato versionado (`scavengr.catalog/v1`), para que los lea otro programa, sin nada fuera. Desde Python, el resultado de `extract` lo trae en `catalog`. El DBML lo lleva incrustado al final, en un comentario, así que `read_dbml_file` vuelve de un DBML al catálogo sin pérdida; un DBML de otra herramienta también se lee, con avisos de lo que no trae. Ver [Catálogo](https://scavengr.jsonrivera.dev/docs/guide/catalog/).
 
 La caché vive en la carpeta de caché del usuario (`%LOCALAPPDATA%\Scavengr\Cache` en Windows, `~/.cache/scavengr` en Linux, `~/Library/Caches/Scavengr` en macOS; `SCAVENGR_CACHE_DIR` la cambia). Guarda en JSON solo la estructura de la base, nunca valores de las filas ni contraseñas, con una entrada por tipo, host, puerto, base y usuario. Lo vencido se borra solo; `scavengr cache info` muestra qué hay y `scavengr cache clear` lo borra.
 
 ### `validate`
 
-Revisa el archivo con la gramática completa de DBML (con [pydbml](https://pypi.org/project/pydbml/)) y da la línea y la columna de un error de sintaxis. Después informa todos los problemas de una vez: tablas o columnas repetidas, tablas sin columnas, índices vacíos o con columnas que no existen, y relaciones hacia tablas o columnas que no existen o de una columna hacia sí misma. Coincide con el parser oficial (`@dbml/core`) en un corpus de archivos válidos e inválidos. El esquema vacío y las tablas sin PK son advertencias, porque el archivo sigue siendo DBML válido.
+Revisa el archivo con la gramática completa de DBML (con [pydbml](https://pypi.org/project/pydbml/)) y da la línea y la columna de un error de sintaxis. Después informa todos los problemas de una vez: tablas o columnas repetidas, tablas sin columnas, índices vacíos o con columnas que no existen, y relaciones hacia tablas o columnas que no existen o de una columna hacia sí misma. Coincide con el parser oficial (`@dbml/core`) en un corpus de archivos válidos e inválidos. El esquema vacío y las tablas sin PK son advertencias, porque el archivo sigue siendo DBML válido. Con `-i esquema.json`, revisa el catálogo contra el contrato `scavengr.catalog/v1` y advierte las tablas sin PK y lo que el catálogo no vio.
 
 ### `dictionary`
 
 Genera una fila por columna con 19 campos: `TABLA`, `NOMBRE_DATO`, `TIPO_DE_DATO`, `LONGITUD`, `DESCRIPCION`, `REGEX`, `MASCARA`, `CRITERIOS_CALIDAD`, `TABLA_MAESTRA`, `CAMPO_MAESTRO`, `TIPO_RELACION`, `ES_MAESTRA`, `ES_PK`, `ES_NULLABLE`, `EJEMPLOS_VALIDOS`, `FUENTE_CAPTURA`, `MODULO`, `SENSIBILIDAD` y `OBSERVACIONES`.
 
 La sensibilidad va de `BAJO` a `CRÍTICO` (`BAJO`, `MEDIO`, `ALTO`, `CRÍTICO`) y se decide por el nombre de la columna; Scavengr no lee los datos.
+
+`dictionary` y `report` leen el DBML de `extract` o su catálogo JSON (`-i esquema.json`); dan lo mismo. Repiten los avisos del catálogo que afectan su salida, como los valores por defecto que el usuario no puede ver.
 
 El formato sale de la extensión de `-o` (`.xlsx`, `.csv` o `.json`), o lo fijas con `-f excel|csv|json`. El CSV va con BOM para que Excel lea bien los acentos; el JSON, sin BOM. Ningún nombre ni comentario de la base o del DBML se guarda como fórmula: en Excel va como texto y en CSV, con un apóstrofo delante si empieza con `=`, `+`, `-` o `@`, y se avisa.
 

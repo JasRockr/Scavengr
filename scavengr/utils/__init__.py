@@ -39,7 +39,9 @@ from .ui_helpers import provide_user_feedback
 
 # Validadores
 from .validators import (
+    CATALOG_EXTENSION,
     expand_path,
+    is_catalog_path,
     validate_file_exists,
     validate_input_file_format,
     validate_output_format,
@@ -77,6 +79,8 @@ __all__ = [
     "validate_write_permissions",
     "expand_path",
     "validate_input_file_format",
+    "CATALOG_EXTENSION",
+    "is_catalog_path",
     # UI Helpers
     "provide_user_feedback",
 ]

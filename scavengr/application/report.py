@@ -1,8 +1,8 @@
 """Caso de uso para generación de informes analíticos.
 
-Este módulo implementa la lógica de aplicación para generar informes
-analíticos avanzados desde archivos DBML, usando los servicios de dominio
-para análisis estadístico y calidad de datos.
+Este módulo implementa la lógica de aplicación para generar informes analíticos
+avanzados desde el catálogo (de un DBML o de un JSON), usando los servicios de
+dominio para análisis estadístico y calidad de datos.
 
 Examples:
     >>> from scavengr.application.report import GenerateReport  # doctest: +SKIP
@@ -21,11 +21,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from scavengr.core.entities import DatabaseSchema
+from scavengr.application.catalog_input import read_schema
+from scavengr.catalog import Catalog
 from scavengr.core.services import StatisticsAnalyzerService
 from scavengr.infrastructure.exporters.cell_safety import CellGuard
-from scavengr.infrastructure.parsers import DBMLParser
-from scavengr.utils.exceptions import InvalidFormatError
+from scavengr.utils.exceptions import InvalidFormatError, ScavengrError
 
 logger = logging.getLogger(__name__)
 
@@ -52,8 +52,9 @@ class ReportResult:
         quality_score (float): Score de calidad general (0-100).
         file_size (int): Tamaño del archivo generado en bytes.
         error_message (Optional[str]): Mensaje de error si la generación falló.
-        warnings (List[str]): Lo que el DBML trae y el informe no usa (N24), y las
-            celdas del Excel que se neutralizaron para que no se ejecuten (N34).
+        warnings (List[str]): Los avisos del catálogo que afectan al informe
+            (visibilidad incompleta, lo que se perdió al leer el DBML), y las celdas
+            del Excel que se neutralizaron para que no se ejecuten (N34).
     """
 
     success: bool
@@ -96,14 +97,15 @@ class GenerateReport:
             from scavengr import __version__ as version
         self.version = version
         self.stats_service = StatisticsAnalyzerService()
-        self._parser_warnings: list[str] = []
+        self._input_warnings: list[str] = []
         self._output_warnings: list[str] = []
 
-    def execute(self, input_path: str, output_path: str) -> ReportResult:
+    def execute(self, input_path: str | Catalog, output_path: str) -> ReportResult:
         """Ejecutar la generación de informe analítico.
 
         Args:
-            input_path: Ruta del archivo DBML de entrada.
+            input_path: Ruta del DBML o del catálogo JSON (por la extensión), o el
+                catálogo ya leído.
             output_path: Ruta del archivo de salida (xlsx o json).
 
         Returns:
@@ -114,7 +116,8 @@ class GenerateReport:
         cualquier otra no se escribe nada.
         """
         try:
-            logger.info(f"Iniciando generación de informe desde: {input_path}")
+            if isinstance(input_path, str):
+                logger.info(f"Iniciando generación de informe desde: {input_path}")
 
             # El formato se decide antes de cualquier trabajo: una extensión que no es
             # .xlsx ni .json no debe terminar en un archivo con otro contenido (N6)
@@ -124,18 +127,13 @@ class GenerateReport:
                 logger.debug(str(e))
                 return ReportResult(success=False, error_message=str(e))
 
-            # Validar archivo de entrada
-            if not os.path.exists(input_path):
-                error_msg = f"Archivo DBML no encontrado: {input_path}"
-                logger.debug(error_msg)
-                return ReportResult(success=False, error_message=error_msg)
-
-            # Parsear archivo DBML
-            schema = self._parse_dbml_file(input_path)
-            if not schema:
-                error_msg = "No se pudo parsear el archivo DBML"
-                logger.debug(error_msg)
-                return ReportResult(success=False, error_message=error_msg)
+            # El catálogo (de un DBML o de un JSON) y sus avisos que afectan al
+            # informe (A5); un archivo que no existe o no se puede leer dice por qué
+            try:
+                schema, self._input_warnings = read_schema(input_path)
+            except ScavengrError as e:
+                logger.debug(str(e))
+                return ReportResult(success=False, error_message=str(e))
 
             # Generar análisis estadístico avanzado
             logger.info("Analizando esquema con estadísticas avanzadas...")
@@ -176,7 +174,7 @@ class GenerateReport:
                 columns_analyzed=resumen.get("total_columnas", 0),
                 quality_score=calidad.get("score_general", 0.0),
                 file_size=file_size,
-                warnings=list(self._parser_warnings) + self._output_warnings,
+                warnings=list(self._input_warnings) + self._output_warnings,
             )
 
         except Exception as e:
@@ -184,45 +182,14 @@ class GenerateReport:
             logger.debug(error_msg, exc_info=True)
             return ReportResult(success=False, error_message=error_msg)
 
-    def _parse_dbml_file(self, input_path: str) -> DatabaseSchema | None:
-        """Parsear archivo DBML y retornar el esquema.
-
-        Args:
-            input_path (str): Ruta del archivo DBML.
-
-        Returns:
-            Optional[DatabaseSchema]: Esquema o None si hay error.
-        """
-        try:
-            parser = DBMLParser(input_path)
-            parse_result = parser.parse()
-            if isinstance(parse_result, dict):
-                self._parser_warnings = list(parse_result.get("warnings", []))
-
-            # Convertir a DatabaseSchema si es necesario
-            if isinstance(parse_result, dict):
-                schema = DatabaseSchema(
-                    name=parse_result.get("name", "unknown"),
-                    tables=parse_result.get("tables", []),
-                    relationships=parse_result.get("relationships", []),
-                    indexes=parse_result.get("indexes", []),
-                    metadata=parse_result.get("metadata", {}),
-                )
-                return schema
-            elif isinstance(parse_result, DatabaseSchema):
-                return parse_result
-            else:
-                logger.error("Formato inesperado del parser")
-                return None
-        except Exception as e:
-            logger.error(f"Error parseando DBML: {str(e)}")
-            return None
-
-    def _generate_metadata(self, input_path: str, output_path: str) -> dict[str, Any]:
+    def _generate_metadata(
+        self, input_path: str | Catalog, output_path: str
+    ) -> dict[str, Any]:
         """Generar metadatos del informe.
 
         Args:
-            input_path: Ruta del archivo de entrada.
+            input_path: Ruta del archivo de entrada, o el catálogo (sin archivo de
+                origen: ``archivo_origen`` va None).
             output_path: Ruta del archivo de salida.
 
         Returns:
@@ -232,7 +199,9 @@ class GenerateReport:
             "version_scavengr": self.version,
             "fecha_generacion": datetime.now().isoformat(timespec="seconds"),
             "generado_en": str(Path().cwd()),
-            "archivo_origen": os.path.abspath(input_path),
+            "archivo_origen": (
+                os.path.abspath(input_path) if isinstance(input_path, str) else None
+            ),
             "archivo_salida": os.path.abspath(output_path),
             "usuario": os.getenv("USERNAME") or os.getenv("USER") or "desconocido",
         }

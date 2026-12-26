@@ -16,9 +16,9 @@ import pytest
 from scavengr.core.entities import Column, DatabaseSchema, Index, Relationship, Table
 from scavengr.infrastructure.formatters.dbml_formatter import (
     DBMLFormatter,
+    _dbml_type,
     _escape_identifier,
     _needs_escaping,
-    _normalize_postgresql_type,
 )
 from tests.unit.fuente_falsa import formateador
 
@@ -161,29 +161,29 @@ class TestPostgreSQLTypeNormalization:
 
     def test_normalize_timestamp_without_timezone(self):
         """Test que normaliza timestamp without time zone."""
-        assert _normalize_postgresql_type("timestamp without time zone") == "timestamp"
+        assert _dbml_type("timestamp without time zone") == "timestamp"
 
     def test_normalize_timestamp_with_timezone(self):
         """Test que normaliza timestamp with time zone."""
-        assert _normalize_postgresql_type("timestamp with time zone") == "timestamptz"
+        assert _dbml_type("timestamp with time zone") == "timestamptz"
 
     def test_normalize_character_varying(self):
         """Test que normaliza character varying."""
-        assert _normalize_postgresql_type("character varying") == "varchar"
-        assert _normalize_postgresql_type("character varying(100)") == "varchar(100)"
+        assert _dbml_type("character varying") == "varchar"
+        assert _dbml_type("character varying(100)") == "varchar(100)"
 
     def test_normalize_double_precision(self):
         """Test que normaliza double precision."""
-        assert _normalize_postgresql_type("double precision") == "float8"
+        assert _dbml_type("double precision") == "float8"
 
     def test_normalize_type_without_spaces(self):
         """Test que tipos sin espacios no se modifican."""
-        assert _normalize_postgresql_type("integer") == "integer"
-        assert _normalize_postgresql_type("varchar(50)") == "varchar(50)"
+        assert _dbml_type("integer") == "integer"
+        assert _dbml_type("varchar(50)") == "varchar(50)"
 
     def test_normalize_unmapped_type_with_spaces(self):
         """Test que tipos con espacios no mapeados se escapan."""
-        assert _normalize_postgresql_type("some complex type") == '"some complex type"'
+        assert _dbml_type("some complex type") == '"some complex type"'
 
 
 # ===================================================================

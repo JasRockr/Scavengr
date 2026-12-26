@@ -126,13 +126,14 @@ Lee tablas, columnas, tipos, PK, FK e índices de la base configurada y escribe 
 
 | Opción | Qué hace |
 | --- | --- |
-| `-o`, `--output` | Archivo de salida. Sin esta opción usa `<OUTPUT_FILE_PREFIX>_extracted.dbml` |
+| `-o`, `--output` | Archivo de salida: el DBML o, si termina en `.json`, el catálogo `scavengr.catalog/v1` en JSON. Sin esta opción usa `<OUTPUT_FILE_PREFIX>_extracted.dbml` |
 | `--env-file` | Archivo `.env` que quieres usar; con él no se leen los otros `.env` (ver [Configuración](configuration.md#que-archivo-gana)) |
 | `--cache` | Guarda los metadatos en la caché del usuario y los reutiliza durante 24 horas (ver [`cache`](#cache)) |
 | `--force-refresh` | Con `--cache`, descarta lo guardado y vuelve a leer la base |
 
 ```bash
 scavengr extract -o esquema.dbml
+scavengr extract -o esquema.json
 scavengr extract --env-file prod.env -o esquema-prod.dbml
 scavengr extract --cache -o esquema.dbml
 scavengr extract --cache --force-refresh -o esquema.dbml
@@ -148,6 +149,16 @@ Sesión de solo lectura: Scavengr no puede modificar la base.
 DBML generado: esquema.dbml (9 tablas, 38 columnas, 4 relaciones, 4,021 bytes)
 ```
 
+Con `-o esquema.json` escribe el catálogo, con todo lo que se extrajo; `dictionary`, `report` y `validate` lo leen igual que el DBML (ver [Catálogo](catalog.md#usarlo-en-los-demas-comandos)):
+
+```text
+$ scavengr extract --env-file pg.env -o esquema.json
+Configuración cargada desde: pg.env
+Base de datos: postgresql en localhost:5433
+Sesión de solo lectura: Scavengr no puede modificar la base.
+Catálogo generado: esquema.json (9 tablas, 38 columnas, 4 relaciones, 12,674 bytes)
+```
+
 Con `--cache`, si los metadatos salen de la caché, el resumen termina en `desde la caché` y no hay conexión a la base.
 
 Si el usuario no puede ver parte de la base, `extract` igual genera el DBML, pero lo avisa antes del resumen en lugar de terminar en un éxito silencioso. Por ejemplo, en SQL Server con un usuario sin el permiso `VIEW DEFINITION`:
@@ -156,15 +167,15 @@ Si el usuario no puede ver parte de la base, `extract` igual genera el DBML, per
 $ scavengr extract --env-file lector.env -o esquema.dbml
 Configuración cargada desde: lector.env
 Base de datos: mssql en localhost:14333
-Aviso: No se ven los valores por defecto de 2 columnas (dbo.clientes.saldo, ventas.pedidos.estado): falta el permiso VIEW DEFINITION. El DBML sale sin esos default.
-DBML generado: esquema.dbml (6 tablas, 21 columnas, 4 relaciones, 3,438 bytes)
+Aviso: No se ven los valores por defecto de 2 columnas (dbo.clientes.saldo, ventas.pedidos.estado): falta el permiso VIEW DEFINITION. Esos default no se extraen.
+DBML generado: esquema.dbml (6 tablas, 21 columnas, 4 relaciones, 3,423 bytes)
 ```
 
 También avisa si no ve ninguna tabla o si ninguna tabla tiene llave primaria visible. Estos avisos van también comentados al inicio del DBML, para que quien reciba el archivo sin ver la consola sepa que puede estar incompleto:
 
 ```text
 // Avisos de visibilidad: este DBML puede estar incompleto.
-//   No se ven los valores por defecto de 2 columnas (dbo.clientes.saldo, ventas.pedidos.estado): falta el permiso VIEW DEFINITION. El DBML sale sin esos default.
+//   No se ven los valores por defecto de 2 columnas (dbo.clientes.saldo, ventas.pedidos.estado): falta el permiso VIEW DEFINITION. Esos default no se extraen.
 ```
 
 Nada se descarta en silencio. Lo que la base tiene y DBML no puede representar va en el DBML como comentario o como nota, y `extract` lo avisa:
@@ -294,11 +305,11 @@ Las versiones anteriores guardaban la caché en `.scavengr_cache/`, dentro del d
 
 ## `validate`
 
-Revisa un archivo DBML.
+Revisa un archivo DBML o un catálogo JSON.
 
 | Opción | Qué hace |
 | --- | --- |
-| `-i`, `--input` | Archivo DBML |
+| `-i`, `--input` | Archivo DBML o catálogo JSON (`.json`) |
 
 Revisa el archivo con la gramática completa de DBML ([pydbml](https://pypi.org/project/pydbml/)): si hay un error de sintaxis, da su línea y su columna. Después informa todos los problemas de una vez, no solo el primero. Son errores, porque el parser oficial de DBML (`@dbml/core`) también los rechaza:
 
@@ -309,6 +320,8 @@ Revisa el archivo con la gramática completa de DBML ([pydbml](https://pypi.org/
 Las tablas se identifican por `schema.tabla`; un nombre sin esquema es de `public`, como en DBML. `validate` coincide con `@dbml/core` en un corpus de archivos válidos e inválidos que se prueba en cada cambio.
 
 Son advertencias, porque el archivo sigue siendo DBML válido: el esquema vacío y las tablas sin PK.
+
+Con `-i esquema.json` revisa el catálogo contra el contrato `scavengr.catalog/v1`: un JSON que no lo cumple es un error, con el campo que falla. Advierte las tablas sin PK, como con el DBML, y lo que el catálogo no vio; el resumen dice `Catálogo válido`. Hay un ejemplo en [Catálogo](catalog.md#usarlo-en-los-demas-comandos).
 
 La revisión de la gramática tarda alrededor de un segundo por cada 40 tablas de 30 columnas.
 
@@ -354,7 +367,7 @@ Genera el diccionario de datos: una fila por columna.
 
 | Opción | Qué hace |
 | --- | --- |
-| `-i`, `--input` | Archivo DBML |
+| `-i`, `--input` | Archivo DBML o catálogo JSON (`.json`) |
 | `-o`, `--output` | Archivo de salida |
 | `-f`, `--format` | `excel`, `csv` o `json`. Sin esta opción sale de la extensión: `.xlsx`, `.csv` o `.json` |
 
@@ -386,13 +399,15 @@ $ scavengr dictionary -i esquema.dbml -o diccionario.xls
 Error: Formato no soportado: .xls. Formatos válidos: csv (.csv), excel (.xlsx), json (.json)
 ```
 
-Si el DBML trae bloques que Scavengr no lee (`Enum`, `TableGroup`, `Note`, `Records`), `dictionary` y `report` lo avisan con su nombre:
+`-i` acepta también el catálogo JSON de `extract -o esquema.json`; el diccionario sale igual que desde el DBML. `dictionary` y `report` leen el DBML a través del catálogo: si el DBML trae lo que el catálogo no representa (enums, TableGroups, notas libres, relaciones muchos a muchos, acciones de las FK…), lo avisan con su nombre:
 
 ```text
 $ scavengr dictionary -i con-enum.dbml -o diccionario.xlsx
-Aviso: El DBML tiene bloques que Scavengr no lee: 1 Enum (ventas.estado_pedido).
-Diccionario generado: diccionario.xlsx (38 entradas, EXCEL, 10,507 bytes)
+Aviso: El DBML tiene elementos que el catálogo no representa y no van en él: 1 enum (ventas.estado_pedido).
+Diccionario generado: diccionario.xlsx (38 entradas, EXCEL, 10,506 bytes)
 ```
+
+También repiten lo que el usuario no pudo ver al extraer (en SQL Server sin `VIEW DEFINITION`, los valores por defecto), porque el diccionario sale sin eso. El detalle está en [Catálogo](catalog.md#usarlo-en-los-demas-comandos).
 
 El CSV va en UTF-8 con BOM, que es lo que Excel necesita para mostrar bien los acentos. El JSON va en UTF-8 sin BOM, como pide el estándar; cualquier programa lo lee sin pasos extra.
 
@@ -441,7 +456,7 @@ Genera un informe de calidad del esquema.
 
 | Opción | Qué hace |
 | --- | --- |
-| `-i`, `--input` | Archivo DBML |
+| `-i`, `--input` | Archivo DBML o catálogo JSON (`.json`) |
 | `-o`, `--output` | Archivo de salida: `.xlsx` para Excel o `.json`. Con otra extensión, el comando falla sin escribir nada |
 
 ```bash

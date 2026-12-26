@@ -183,8 +183,8 @@ class MSSQLScanner(MetadataScanner):
                 code="hidden_defaults",
                 message=(
                     f"No se ven los valores por defecto de {len(hidden)} {noun} "
-                    f"({shown}): falta el permiso VIEW DEFINITION. El DBML sale sin "
-                    "esos default."
+                    f"({shown}): falta el permiso VIEW DEFINITION. Esos default no "
+                    "se extraen."
                 ),
                 objects=hidden,
             )

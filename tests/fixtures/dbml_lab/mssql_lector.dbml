@@ -14,7 +14,7 @@ Project "Sistema de Base de Datos" {
 }
 
 // Avisos de visibilidad: este DBML puede estar incompleto.
-//   No se ven los valores por defecto de 2 columnas (dbo.clientes.saldo, ventas.pedidos.estado): falta el permiso VIEW DEFINITION. El DBML sale sin esos default.
+//   No se ven los valores por defecto de 2 columnas (dbo.clientes.saldo, ventas.pedidos.estado): falta el permiso VIEW DEFINITION. Esos default no se extraen.
 
 Table dbo.clientes {
   id int [pk, not null]

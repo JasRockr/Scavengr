@@ -124,10 +124,11 @@ class TestGenerateReport:
             with open(dbml_path, "w") as f:
                 f.write("Table usuarios { id int [pk] }")
 
-            # Mock del parser
-            with mock.patch("scavengr.application.report.DBMLParser") as mock_parser:
-                mock_parser.return_value.parse.return_value = sample_schema
-
+            # El catálogo ya leído (desde el 1e, read_schema)
+            with mock.patch(
+                "scavengr.application.report.read_schema",
+                return_value=(sample_schema, []),
+            ):
                 use_case = GenerateReport(version="0.0.3")
                 use_case.stats_service = mock_stats_service
 
@@ -157,9 +158,10 @@ class TestGenerateReport:
             with open(dbml_path, "w") as f:
                 f.write("Table usuarios { id int [pk] }")
 
-            with mock.patch("scavengr.application.report.DBMLParser") as mock_parser:
-                mock_parser.return_value.parse.return_value = sample_schema
-
+            with mock.patch(
+                "scavengr.application.report.read_schema",
+                return_value=(sample_schema, []),
+            ):
                 use_case = GenerateReport(version="0.0.3")
                 use_case.stats_service = mock_stats_service
 
@@ -180,7 +182,8 @@ class TestGenerateReport:
         assert "no encontrado" in result.error_message.lower()
 
     def test_generate_report_parse_error(self):
-        """Debe manejar error de parseo de DBML."""
+        """Un DBML que no se puede leer: el error dice por qué (desde el 1e, el del
+        lector, con línea y columna)."""
         with tempfile.TemporaryDirectory() as tmpdir:
             dbml_path = os.path.join(tmpdir, "invalid.dbml")
             output_path = os.path.join(tmpdir, "report.json")
@@ -188,15 +191,14 @@ class TestGenerateReport:
             with open(dbml_path, "w") as f:
                 f.write("Invalid DBML content")
 
-            with mock.patch("scavengr.application.report.DBMLParser") as mock_parser:
-                mock_parser.return_value.parse.return_value = None
+            use_case = GenerateReport(version="0.0.3")
 
-                use_case = GenerateReport(version="0.0.3")
+            result = use_case.execute(dbml_path, output_path)
 
-                result = use_case.execute(dbml_path, output_path)
-
-                assert result.success is False
-                assert "parsear" in result.error_message.lower()
+            assert result.success is False
+            assert "línea 1" in result.error_message
+            assert "scavengr validate" in result.error_message
+            assert not os.path.exists(output_path)
 
     def test_generate_report_creates_output_directory(
         self, sample_schema, mock_stats_service
@@ -210,9 +212,10 @@ class TestGenerateReport:
             with open(dbml_path, "w") as f:
                 f.write("Table test { id int }")
 
-            with mock.patch("scavengr.application.report.DBMLParser") as mock_parser:
-                mock_parser.return_value.parse.return_value = sample_schema
-
+            with mock.patch(
+                "scavengr.application.report.read_schema",
+                return_value=(sample_schema, []),
+            ):
                 use_case = GenerateReport(version="0.0.3")
                 use_case.stats_service = mock_stats_service
 
@@ -256,9 +259,10 @@ class TestGenerateReport:
             with open(dbml_path, "w") as f:
                 f.write("")
 
-            with mock.patch("scavengr.application.report.DBMLParser") as mock_parser:
-                mock_parser.return_value.parse.return_value = empty_schema
-
+            with mock.patch(
+                "scavengr.application.report.read_schema",
+                return_value=(empty_schema, []),
+            ):
                 use_case = GenerateReport(version="0.0.3")
                 use_case.stats_service = mock_stats_service
 
@@ -296,50 +300,6 @@ class TestGenerateReport:
             assert "archivo_origen" in metadata
             assert "archivo_salida" in metadata
             assert "usuario" in metadata
-
-    def test_parse_dbml_file_handles_dict_result(self):
-        """Debe convertir resultado dict a DatabaseSchema."""
-        use_case = GenerateReport(version="0.0.3")
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            dbml_path = os.path.join(tmpdir, "test.dbml")
-            with open(dbml_path, "w") as f:
-                f.write("Table test { id int }")
-
-            parse_result = {
-                "name": "test_db",
-                "tables": [],
-                "relationships": [],
-                "indexes": [],
-                "metadata": {},
-            }
-
-            with mock.patch("scavengr.application.report.DBMLParser") as mock_parser:
-                mock_parser.return_value.parse.return_value = parse_result
-
-                schema = use_case._parse_dbml_file(dbml_path)
-
-                assert schema is not None
-                assert isinstance(schema, DatabaseSchema)
-                assert schema.name == "test_db"
-
-    def test_parse_dbml_file_handles_schema_result(self, sample_schema):
-        """Debe aceptar DatabaseSchema directamente."""
-        use_case = GenerateReport(version="0.0.3")
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            dbml_path = os.path.join(tmpdir, "test.dbml")
-            with open(dbml_path, "w") as f:
-                f.write("Table test { id int }")
-
-            with mock.patch("scavengr.application.report.DBMLParser") as mock_parser:
-                mock_parser.return_value.parse.return_value = sample_schema
-
-                schema = use_case._parse_dbml_file(dbml_path)
-
-                assert schema is not None
-                assert isinstance(schema, DatabaseSchema)
-                assert schema == sample_schema
 
     def test_report_result_dataclass_structure(self):
         """Debe validar estructura de ReportResult."""
@@ -384,13 +344,16 @@ class TestGenerateReport:
             with open(dbml_path, "w") as f:
                 f.write("Table test { id int }")
 
-            # Mock que lanza excepción después de parsear exitosamente
-            with mock.patch("scavengr.application.report.DBMLParser") as mock_parser:
-                # Parser tiene éxito pero stats_service falla
-                mock_parser.return_value.parse.return_value = DatabaseSchema(
-                    name="test", tables=[], relationships=[], indexes=[]
-                )
-
+            # La lectura funciona; falla el análisis
+            with mock.patch(
+                "scavengr.application.report.read_schema",
+                return_value=(
+                    DatabaseSchema(
+                        name="test", tables=[], relationships=[], indexes=[]
+                    ),
+                    [],
+                ),
+            ):
                 use_case = GenerateReport(version="0.0.3")
 
                 # Crear mock para stats_service
@@ -422,9 +385,10 @@ class TestGenerateReport:
             readonly_dir = os.path.join(tmpdir, "readonly")
             os.makedirs(readonly_dir, exist_ok=True)
 
-            with mock.patch("scavengr.application.report.DBMLParser") as mock_parser:
-                mock_parser.return_value.parse.return_value = sample_schema
-
+            with mock.patch(
+                "scavengr.application.report.read_schema",
+                return_value=(sample_schema, []),
+            ):
                 # Mock para simular error de escritura
                 with mock.patch("builtins.open", side_effect=PermissionError):
                     use_case = GenerateReport(version="0.0.3")

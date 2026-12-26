@@ -35,7 +35,7 @@ from scavengr.utils import input_limits
 
 openpyxl = pytest.importorskip("openpyxl")
 
-FORMULAS = """Table "=1+2" {
+FORMULAS = """Table "=0"."=1+2" {
   id int
   "=SUM(1)" "=HYPERLINK(1)"
   telefono varchar(20)
@@ -135,7 +135,7 @@ class TestFormulasEnCSV:
         salida = tmp_path / "d.json"
         r = GenerateDictionary().execute(str(dbml_formulas), str(salida), "json")
         datos = json.loads(salida.read_text(encoding="utf-8"))
-        assert any(e["TABLA"] == "=1+2" for e in datos)
+        assert any(e["TABLA"] == "=0.=1+2" for e in datos)
         assert not [a for a in r.warnings if "fórmula" in a or "apóstrofo" in a]
 
 
@@ -146,7 +146,8 @@ class TestCaracteresQueExcelNoAdmite:
         salida = tmp_path / "d.xlsx"
         r = GenerateDictionary().execute(str(path), str(salida), "excel")
         assert r.success, r.error_message
-        assert "a\\x07b" in _textos(salida)
+        # La tabla va con su esquema (public, como en DBML)
+        assert any("a\\x07b" in texto for texto in _textos(salida))
         assert any("caracteres de control" in a for a in r.warnings)
 
 

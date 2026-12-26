@@ -381,7 +381,7 @@
   "warnings": [
     {
       "code": "hidden_defaults",
-      "message": "No se ven los valores por defecto de 2 columnas (dbo.clientes.saldo, ventas.pedidos.estado): falta el permiso VIEW DEFINITION. El DBML sale sin esos default.",
+      "message": "No se ven los valores por defecto de 2 columnas (dbo.clientes.saldo, ventas.pedidos.estado): falta el permiso VIEW DEFINITION. Esos default no se extraen.",
       "objects": [
         "dbo.clientes.saldo",
         "ventas.pedidos.estado"

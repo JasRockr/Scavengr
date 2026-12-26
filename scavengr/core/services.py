@@ -2534,10 +2534,9 @@ class StatisticsAnalyzerService:
             if to_table:
                 table_relations[to_table] = table_relations.get(to_table, 0) + 1
 
-        # Tablas más conectadas
-        top_connected = sorted(
-            table_relations.items(), key=lambda x: x[1], reverse=True
-        )[:5]
+        # Tablas más conectadas; un empate, por nombre: el orden no depende de cómo
+        # llegan las relaciones (del DBML o del catálogo)
+        top_connected = sorted(table_relations.items(), key=lambda x: (-x[1], x[0]))[:5]
 
         # Tablas huérfanas (sin relaciones); una vista no tiene FK (M2)
         connected_tables = set(table_relations.keys())

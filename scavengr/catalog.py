@@ -34,6 +34,7 @@ Examples:
 
 from __future__ import annotations
 
+import builtins
 from datetime import UTC, datetime
 from typing import Any, Final, Literal
 
@@ -47,7 +48,8 @@ from pydantic import (
     model_validator,
 )
 
-from scavengr.utils.exceptions import InvalidCatalog
+from scavengr.utils import input_limits
+from scavengr.utils.exceptions import FileNotFoundError, InvalidCatalog
 
 __all__ = [
     "JSON_SCHEMA_URL",
@@ -69,6 +71,7 @@ __all__ = [
     "Unextracted",
     "json_schema",
     "parse_catalog",
+    "read_catalog_file",
 ]
 
 SCHEMA_VERSION: Final = "scavengr.catalog/v1"
@@ -354,6 +357,37 @@ def parse_catalog(data: str | bytes) -> Catalog:
         raise InvalidCatalog(
             f"El catálogo no cumple {SCHEMA_VERSION}: {problems}"
         ) from e
+
+
+def read_catalog_file(path: str, *, max_bytes: int | None = None) -> Catalog:
+    """Lee un catálogo de un archivo JSON (``extract -o esquema.json``).
+
+    Args:
+        path: Ruta del archivo.
+        max_bytes: Tamaño máximo que se lee. Por defecto,
+            :data:`~scavengr.utils.input_limits.MAX_CATALOG_BYTES` (64 MiB).
+
+    Returns:
+        Catalog: El catálogo validado.
+
+    Raises:
+        FileNotFoundError: Si el archivo no existe.
+        InputTooLarge: Si pesa más que ``max_bytes``.
+        InvalidCatalog: Si no es JSON o no cumple el contrato.
+    """
+    try:
+        data = input_limits.read_bytes(
+            path,
+            max_bytes=input_limits.MAX_CATALOG_BYTES
+            if max_bytes is None
+            else max_bytes,
+            label="el catálogo",
+            hint="Desde Python, read_catalog_file(ruta, max_bytes=...) acepta otro "
+            "límite.",
+        )
+    except builtins.FileNotFoundError as e:
+        raise FileNotFoundError(path, "catálogo") from e
+    return parse_catalog(data)
 
 
 def json_schema() -> dict[str, Any]:
