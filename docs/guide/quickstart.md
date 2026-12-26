@@ -109,7 +109,7 @@ $ scavengr report -i esquema.dbml -o informe.xlsx
 Informe generado: informe.xlsx (XLSX, 9 tablas, 38 columnas, calidad 46.22%)
 ```
 
-Qué trae cada archivo está en [Comandos](commands.md).
+Qué trae cada archivo está en [Comandos](commands.md). Si otro programa va a leer los metadatos, `scavengr extract -o esquema.json` escribe el catálogo en JSON, y `dictionary` y `report` también lo aceptan en `-i` (ver [Catálogo](catalog.md)).
 
 ## Usarlo en scripts
 

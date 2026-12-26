@@ -6,7 +6,19 @@ El JSON Schema está publicado en <https://scavengr.jsonrivera.dev/schemas/catal
 
 ## Cómo obtenerlo
 
-Hoy se obtiene desde Python: `extract` lee la base con SQLAlchemy Inspector, arma el catálogo y lo deja en `result.catalog`; el DBML sale de ese mismo catálogo. La CLI todavía no lo escribe.
+`extract` lee la base con SQLAlchemy Inspector y arma el catálogo; el DBML sale de ese mismo catálogo. Con una salida `.json`, escribe el catálogo en lugar del DBML (contra el PostgreSQL del laboratorio):
+
+```text
+$ scavengr extract --env-file pg.env -o esquema.json
+Configuración cargada desde: pg.env
+Base de datos: postgresql en localhost:5433
+Sesión de solo lectura: Scavengr no puede modificar la base.
+Catálogo generado: esquema.json (9 tablas, 38 columnas, 4 relaciones, 12,674 bytes)
+```
+
+El recuento de tablas incluye las que no tienen columnas visibles, que el DBML deja comentadas. Lo no extraído se avisa igual que con el DBML; va en `unextracted` del catálogo.
+
+Desde Python, el resultado de `extract` lo trae en `result.catalog`:
 
 ```python
 from scavengr.application import ExtractMetadata
@@ -31,7 +43,36 @@ scavengr.catalog/v1 mssql 6
 hidden_defaults ['dbo.clientes.saldo', 'ventas.pedidos.estado']
 ```
 
-Para leer un catálogo, `scavengr.catalog.parse_catalog(texto)` lo valida y devuelve el objeto; si no cumple el contrato, lanza `InvalidCatalog` con el campo que falla.
+Para leer un catálogo, `scavengr.catalog.read_catalog_file(ruta)` (o `parse_catalog(texto)`) lo valida y devuelve el objeto; si no cumple el contrato, lanza `InvalidCatalog` con el campo que falla. Lee hasta 64 MiB; `max_bytes=` cambia el límite.
+
+## Usarlo en los demás comandos
+
+`validate`, `dictionary` y `report` aceptan el catálogo en `-i`: si el archivo termina en `.json` es un catálogo; si no, un DBML. `dictionary` y `report` dan lo mismo desde el DBML de `extract` que desde su catálogo, porque los dos llevan el mismo catálogo:
+
+```text
+$ scavengr validate -i esquema.json
+Aviso: Tabla 'public.eventos' no tiene primary key definida
+Aviso: Tabla 'public.eventos_2026' no tiene primary key definida
+Aviso: Tabla 'ventas.items_hist' no tiene primary key definida
+Catálogo válido: esquema.json (9 tablas, 4 relaciones)
+3 advertencias encontradas (3 tablas sin PK)
+
+$ scavengr dictionary -i esquema.json -o diccionario.xlsx
+Diccionario generado: diccionario.xlsx (38 entradas, EXCEL, 10,506 bytes)
+
+$ scavengr report -i esquema.json -o informe.xlsx
+Informe generado: informe.xlsx (XLSX, 9 tablas, 38 columnas, calidad 46.22%)
+```
+
+`validate` revisa un catálogo contra el contrato. Una tabla sin columnas o una FK hacia una tabla de fuera no son errores, porque el catálogo los admite y los avisa.
+
+`dictionary` y `report` repiten los avisos del catálogo que afectan su salida: lo que el usuario no pudo ver y lo que se perdió al leer un DBML editado o de otra herramienta. No repiten lo no extraído, que ya avisa `extract`, ni la nota de que un DBML externo no trae el motor, la base ni la fecha, que no cambian el diccionario. Con el DBML del usuario de solo lectura de SQL Server:
+
+```text
+$ scavengr dictionary -i sqlserver.dbml -o diccionario.xlsx
+Aviso: No se ven los valores por defecto de 2 columnas (dbo.clientes.saldo, ventas.pedidos.estado): falta el permiso VIEW DEFINITION. Esos default no se extraen.
+Diccionario generado: diccionario.xlsx (21 entradas, EXCEL, 8,565 bytes)
+```
 
 ## Forma
 
@@ -221,7 +262,15 @@ for aviso in externo.warnings:
 ```text
 engine='postgresql' database=None server_version=None None
 from_dbml El catálogo viene de un DBML sin el catálogo de Scavengr: no trae la base ni la fecha de extracción, que van como null. []
-from_dbml El DBML tiene elementos que el catálogo no representa y no van en él: 1 enum, 1 columna con increment. ['enum public.estado', 'public.clientes.id (increment)']
+from_dbml El DBML tiene elementos que el catálogo no representa y no van en él: 1 enum (public.estado), 1 columna con increment (public.clientes.id). ['enum public.estado', 'public.clientes.id (increment)']
+```
+
+Un DBML sin esquema en el nombre de una tabla es de `public`, como en DBML: `clientes` es `public.clientes`. Así aparece también en `dictionary` y `report`, que leen el DBML a través del catálogo:
+
+```text
+$ scavengr dictionary -i tienda.dbml -o diccionario.xlsx
+Aviso: El DBML tiene elementos que el catálogo no representa y no van en él: 1 enum (public.estado), 1 columna con increment (public.clientes.id).
+Diccionario generado: diccionario.xlsx (5 entradas, EXCEL, 6,623 bytes)
 ```
 
 Un DBML que pydbml rechaza lanza `InvalidDBML` con la línea, la columna y la sugerencia de revisarlo con `scavengr validate`.
