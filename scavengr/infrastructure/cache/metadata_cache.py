@@ -37,7 +37,8 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from scavengr.utils.exceptions import InvalidFormatError
+from scavengr.utils import input_limits
+from scavengr.utils.exceptions import InputTooLarge, InvalidFormatError
 from scavengr.utils.validators import expand_path
 
 logger = logging.getLogger(__name__)
@@ -212,8 +213,13 @@ class MetadataCache:
             with open(path, "rb") as f:
                 data: dict[str, Any] = pickle.load(f)  # nosec B301
             return data
-        with open(path, encoding="utf-8") as f:
-            loaded: dict[str, Any] = json.load(f)
+        loaded: dict[str, Any] = json.loads(
+            input_limits.read_bytes(
+                str(path),
+                max_bytes=input_limits.MAX_CATALOG_BYTES,
+                label="la entrada de la caché",
+            )
+        )
         return loaded
 
     def _age(self, data: dict[str, Any]) -> timedelta:
@@ -253,6 +259,13 @@ class MetadataCache:
             else:
                 # Se convierte antes de abrir el archivo: si falla, no queda a medias
                 content = json.dumps(_to_json(cache_data), ensure_ascii=False)
+                if len(content.encode("utf-8")) > input_limits.MAX_CATALOG_BYTES:
+                    # Una entrada que load() no leería: mejor no escribirla
+                    raise InputTooLarge(
+                        str(cache_path),
+                        "la entrada de la caché",
+                        input_limits.MAX_CATALOG_BYTES,
+                    )
                 with open(cache_path, "w", encoding="utf-8", newline="\n") as f:
                     f.write(content)
             if os.name == "posix":

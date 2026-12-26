@@ -8,6 +8,7 @@ orden de precedencia está en ``EnvConfigManager``.
 Author: Json Rivera
 """
 
+import io
 import logging
 import os
 import warnings
@@ -15,9 +16,11 @@ from typing import Any
 
 from dotenv import dotenv_values
 
+from scavengr.utils import input_limits
+
 # ConfigError vive en utils.exceptions; se reexporta aquí para no romper la ruta de
 # import vieja
-from scavengr.utils.exceptions import ConfigError
+from scavengr.utils.exceptions import ConfigError, InputTooLarge
 
 logger = logging.getLogger(__name__)
 
@@ -61,17 +64,23 @@ def _read_env_file(path: str) -> dict[str, str]:
     ``echo X > .env`` en Windows PowerShell 5.1.
 
     Raises:
-        ConfigError: Si el archivo no está en ninguna de esas codificaciones.
+        ConfigError: Si el archivo no está en ninguna de esas codificaciones o pesa
+            más de ``input_limits.MAX_ENV_BYTES`` (1 MiB).
     """
-    with open(path, "rb") as f:
-        head = f.read(2)
-    encoding = "utf-16" if head in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"
     try:
-        values = dotenv_values(path, encoding=encoding)
+        raw = input_limits.read_bytes(
+            path, max_bytes=input_limits.MAX_ENV_BYTES, label="el archivo .env"
+        )
+    except InputTooLarge as e:
+        raise ConfigError(str(e)) from e
+    encoding = "utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"
+    try:
+        text = raw.decode(encoding)
     except UnicodeDecodeError:
         raise ConfigError(
             f"No se pudo leer {path}: guárdalo en UTF-8 (o UTF-16 con BOM)."
         ) from None
+    values = dotenv_values(stream=io.StringIO(text))
     return {k: v for k, v in values.items() if v is not None}
 
 

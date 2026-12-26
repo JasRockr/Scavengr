@@ -36,6 +36,7 @@ from scavengr.catalog import (
 )
 from scavengr.core import embedded_catalog
 from scavengr.infrastructure.parsers.dbml_syntax import parse_dbml
+from scavengr.utils import input_limits
 from scavengr.utils.exceptions import FileNotFoundError, InvalidDBML
 
 __all__ = ["read_dbml", "read_dbml_file"]
@@ -129,22 +130,24 @@ def read_dbml(text: str) -> Catalog:
         ) from e
 
 
-def read_dbml_file(path: str) -> Catalog:
+def read_dbml_file(path: str, *, max_bytes: int | None = None) -> Catalog:
     """Lee un archivo DBML al catálogo.
 
     Args:
         path: Ruta del archivo, en UTF-8.
+        max_bytes: Tamaño máximo que se lee. Por defecto,
+            :data:`~scavengr.utils.input_limits.MAX_DBML_BYTES` (32 MiB).
 
     Returns:
         Catalog: El catálogo (ver :func:`read_dbml`).
 
     Raises:
         FileNotFoundError: Si el archivo no existe.
+        InputTooLarge: Si pesa más que ``max_bytes``.
         InvalidDBML: Si no está en UTF-8, está vacío o pydbml lo rechaza.
     """
     try:
-        with open(path, encoding="utf-8") as f:
-            text = f.read()
+        text = input_limits.read_dbml(path, max_bytes=max_bytes, encoding="utf-8")
     except builtins.FileNotFoundError as e:
         raise FileNotFoundError(path, "archivo DBML") from e
     except UnicodeDecodeError as e:

@@ -16,6 +16,7 @@ __all__ = [
     "UnsupportedSource",
     "InvalidCatalog",
     "InvalidDBML",
+    "InputTooLarge",
     "InvalidSchema",
     "MissingDependency",
     "NotWritable",
@@ -175,6 +176,33 @@ class InvalidCatalog(ScavengrError, ValueError):
 class InvalidDBML(ScavengrError, ValueError):
     """Archivo DBML vacío o que no se puede leer. El error original queda en
     ``__cause__``."""
+
+
+class InputTooLarge(ScavengrError, ValueError):
+    """Un archivo de entrada pesa más que el límite que Scavengr lee.
+
+    Args:
+        path: Ruta del archivo.
+        label: Qué es, con su artículo (``"el DBML"``, ``"la entrada de la caché"``).
+        limit: El límite, en bytes.
+        hint: Cómo cambiar el límite, si se puede; va al final del mensaje.
+    """
+
+    def __init__(self, path: str, label: str, limit: int, hint: str = ""):
+        self.path = path
+        self.label = label
+        self.limit = limit
+        message = (
+            f"{label[:1].upper()}{label[1:]} {path} pesa más de {_size(limit)}, el "
+            "límite que Scavengr lee: no se abre para no agotar la memoria."
+        )
+        super().__init__(f"{message} {hint}" if hint else message)
+
+
+def _size(size: int) -> str:
+    """``1 MiB``, ``64 MiB``; menos de 1 MiB, en bytes."""
+    mib = 1024 * 1024
+    return f"{size // mib} MiB" if size >= mib and size % mib == 0 else f"{size} bytes"
 
 
 class InvalidSchema(ScavengrError, ValueError):

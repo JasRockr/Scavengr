@@ -14,7 +14,7 @@ valores de las filas (reglas del catálogo).
 
 El hash detecta ediciones; no es una firma. Quien puede escribir el DBML puede
 escribir también el bloque, así que el catálogo merece la misma confianza que el
-archivo. Al leer, el bloque se descomprime con un límite (:data:`MAX_BYTES`) y se
+archivo. Al leer, el bloque se descomprime con un límite (:func:`limit_for`) y se
 valida contra el contrato.
 """
 
@@ -26,13 +26,21 @@ import zlib
 from dataclasses import dataclass
 
 from scavengr.catalog import SCHEMA_VERSION, Catalog, InvalidCatalog, parse_catalog
+from scavengr.utils import input_limits
 
-__all__ = ["MARKER", "MAX_BYTES", "Embedded", "embed", "find"]
+__all__ = ["MARKER", "MAX_BYTES", "RATIO", "Embedded", "embed", "find", "limit_for"]
 
 MARKER = "// scavengr-catalog v1 sha256="
-# Un catálogo de 100 000 columnas ocupa unos 12 MB en JSON; el límite deja margen y
-# evita que un bloque malicioso agote la memoria al descomprimirse
-MAX_BYTES = 256 * 1024 * 1024
+MAX_BYTES = input_limits.MAX_CATALOG_BYTES
+"""Lo más que se descomprime, sea cual sea el DBML (64 MiB)."""
+RATIO = 16
+"""Cuántas veces el tamaño del DBML puede ocupar su catálogo en JSON.
+
+El JSON del catálogo ocupa entre 2 y 6 veces el DBML que lo acompaña (2,3 con 100 000
+columnas; 5,5 en el laboratorio, donde pesa el encabezado). zlib comprime hasta unas
+1000 veces, así que un bloque de pocos KB podría pedir cientos de MiB: con este límite,
+leer el bloque nunca cuesta mucho más que leer el propio DBML.
+"""
 _EXPLANATION = (
     f"// Catálogo {SCHEMA_VERSION} de este DBML, comprimido. Scavengr lo lee\n"
     "// sin pérdida mientras el DBML no cambie; si se edita, lee las tablas del\n"
@@ -81,18 +89,26 @@ class Embedded:
     problem: str | None = None
 
 
-def _content(data: list[str]) -> bytes | str:
+def limit_for(body_size: int) -> int:
+    """Lo más que se descomprime el bloque de un DBML de ``body_size`` caracteres:
+    :data:`RATIO` veces el DBML más 1 MiB, y nunca más de :data:`MAX_BYTES`."""
+    return min(MAX_BYTES, RATIO * body_size + 1024 * 1024)
+
+
+def _content(data: list[str], limit: int) -> bytes | str:
     """El JSON del bloque, o por qué no se puede sacar."""
     if not data:
         return "no trae datos"
     try:
         compressed = base64.b64decode("".join(data), validate=True)
         decompressor = zlib.decompressobj()
-        content = decompressor.decompress(compressed, MAX_BYTES)
+        content = decompressor.decompress(compressed, limit)
     except (binascii.Error, zlib.error) as e:
         return str(e)
     if decompressor.unconsumed_tail:
-        return f"supera {MAX_BYTES // (1024 * 1024)} MiB al descomprimirse, el límite"
+        return (
+            f"supera {limit:,} bytes al descomprimirse, el límite para este DBML"
+        ).replace(",", " ")
     return content
 
 
@@ -125,7 +141,7 @@ def find(text: str) -> Embedded | None:
     unchanged = (
         bool(_HASH.match(expected)) and _digest(body) == expected and not edited_after
     )
-    content = _content(data)
+    content = _content(data, limit_for(len(body)))
     if isinstance(content, str):
         return Embedded(catalog=None, unchanged=False, problem=content)
     try:
