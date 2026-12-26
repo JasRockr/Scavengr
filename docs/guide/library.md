@@ -1,0 +1,109 @@
+# Usar Scavengr desde Python
+
+Todo lo que hace la CLI también se puede hacer desde Python, con la fachada `import scavengr as sg`: cinco funciones, una por paso.
+
+| Función | Qué hace | Devuelve |
+| --- | --- | --- |
+| `sg.scan(...)` | Lee la base, en solo lectura | El catálogo (`sg.Catalog`) |
+| `sg.load(ruta)` | Lee un DBML o un catálogo JSON | El catálogo |
+| `sg.export(catalogo, ruta)` | Escribe el DBML (`.dbml`) o el catálogo (`.json`) | `sg.ExportResult` |
+| `sg.dictionary(entrada, ruta)` | Escribe el diccionario (`.xlsx`, `.csv` o `.json`) | `sg.DictionaryResult` |
+| `sg.report(entrada, ruta)` | Escribe el informe (`.xlsx` o `.json`) | `sg.ReportResult` |
+
+`entrada` es el catálogo o la ruta de un DBML o de un catálogo JSON. El paquete trae sus tipos (`py.typed`): un proyecto que usa la fachada pasa `mypy --strict`.
+
+## Un ejemplo completo
+
+`examples/demo.py`, en el repositorio, escanea una base y exporta el DBML y el catálogo:
+
+```python
+import sys
+
+import scavengr as sg
+
+catalogo = sg.scan(env_file=sys.argv[1] if len(sys.argv) > 1 else None)
+fuente = catalogo.source
+print(f"{fuente.engine} {fuente.database}: {len(catalogo.tables)} tablas")
+for aviso in catalogo.warnings:
+    print(f"Aviso [{aviso.code}]: {aviso.message}")
+for ruta in ("esquema.dbml", "esquema.json"):
+    salida = sg.export(catalogo, ruta)
+    print(f"{salida.path}: {salida.format}, {salida.file_size} bytes")
+```
+
+Contra el PostgreSQL del laboratorio, con el usuario de solo lectura:
+
+```text
+$ python examples/demo.py pg.env
+postgresql scv: 9 tablas
+esquema.dbml: dbml, 4000 bytes
+esquema.json: json, 12674 bytes
+```
+
+El DBML pesa un poco menos que el de `scavengr extract`, que llama al bloque `Project` con el sistema de origen del `.env`: aquí lleva el nombre de la base. `project_name=` lo cambia.
+
+Después, el diccionario y el informe, desde el catálogo o desde un archivo:
+
+```python
+import scavengr as sg
+
+catalogo = sg.load("esquema.json")
+diccionario = sg.dictionary(catalogo, "diccionario.xlsx")
+print(diccionario.entries_count, diccionario.format, diccionario.sensitivity_counts)
+informe = sg.report("esquema.dbml", "informe.json")
+print(informe.tables_analyzed, informe.quality_score)
+```
+
+```text
+38 excel {'CRÍTICO': 3, 'ALTO': 11, 'MEDIO': 0, 'BAJO': 24}
+9 46.22
+```
+
+## De dónde sale la conexión
+
+`sg.scan` acepta:
+
+- nada: la misma configuración que la CLI (las variables del proceso, `.env.local`, `.env` y `~/.scavengr.env`; ver [Configuración](configuration.md));
+- `env_file="lector.env"`: solo ese archivo, más las variables del proceso;
+- una URL de SQLAlchemy, en texto o como `sqlalchemy.engine.URL`: `sg.scan("postgresql://lector:clave@localhost:5433/scv")`. El driver lo elige Scavengr (psycopg2, mysql-connector o pyodbc). Una contraseña con `@`, `:`, `/` o `%` va codificada (`urllib.parse.quote(clave, safe="")`). En SQL Server, la query lleva `driver`, `Encrypt` y `TrustServerCertificate`; `odbc_connect` no se acepta, porque lleva la contraseña dentro de una cadena que se mostraría al imprimir la URL;
+- el diccionario de configuración, con las claves de `EnvConfigManager.get_db_config()` (`type`, `host`, `port`, `name`, `user`, `password`…);
+- un `Engine` de SQLAlchemy propio: se usa tal cual y no se cierra.
+
+Con la URL, la configuración o el `.env`, la sesión se abre en solo lectura en PostgreSQL y MySQL/MariaDB, como con `scavengr extract`, y la contraseña nunca va a los logs ni a los mensajes de error. `progress=` recibe el paso en curso (`"Leyendo columnas…"`) para mostrarlo.
+
+## Errores y avisos
+
+Si un paso no se puede hacer, la función lanza una excepción que hereda de `sg.ScavengrError`, con el mensaje de la CLI: `sg.ConfigError`, `sg.ConnectionFailed`, `sg.MissingDependency`, `sg.FileNotFoundError`, `sg.InvalidDBML` (con la línea y la columna), `sg.InvalidCatalog`, `sg.InputTooLarge`, `sg.InvalidFormatError`, `sg.NotWritable` o `sg.ProcessingError`:
+
+```python
+try:
+    sg.report(catalogo, "informe.csv")
+except sg.InvalidFormatError as error:
+    print(type(error).__name__, error)
+```
+
+```text
+InvalidFormatError Formato no soportado: .csv. Formatos válidos: .xlsx, .json
+```
+
+Lo que sale bien pero incompleto no es un error: va en los avisos. `catalogo.warnings` dice qué no se pudo ver (con un código estable, ver [Catálogo](catalog.md#avisos-y-objetos-no-extraidos)); `ExportResult.warnings`, lo que el DBML dejó comentado; `DictionaryResult.warnings` y `ReportResult.warnings`, los avisos del catálogo que afectan su salida.
+
+Los riesgos de la conexión se avisan con `sg.ScavengrSecurityWarning` (una `UserWarning`), que Python muestra por defecto. En SQL Server, que no tiene sesión de solo lectura, con un usuario que puede escribir:
+
+```text
+<string>:3: ScavengrSecurityWarning: El usuario de la conexión puede escribir en la base (INSERT, UPDATE, DELETE, ALTER, CREATE TABLE). Scavengr solo ejecuta consultas de lectura sobre el catálogo y no modifica datos, pero SQL Server no permite abrir la sesión en modo de solo lectura. Usa un usuario de solo lectura (db_datareader).
+```
+
+También avisa si un `Engine` propio no abrió la sesión en solo lectura. Para que un aviso corte el programa: `warnings.simplefilter("error", sg.ScavengrSecurityWarning)`.
+
+## Nombres de versiones anteriores
+
+`from scavengr import DBMLParser` (y `DBMLFormatter`, `OutputWriter`, `DatabaseConnector`, `MetadataScanner`, `EnvConfigManager` y las entidades `Column`, `Table`, `Relationship`, `Index`, `DatabaseSchema`) sigue funcionando, con un `DeprecationWarning` que dice qué usar:
+
+```text
+DeprecationWarning: scavengr.DBMLParser está obsoleto en el primer nivel del paquete: usa scavengr.load, o impórtalo de scavengr.infrastructure.parsers.DBMLParser.
+```
+
+Mientras Scavengr esté en alfa (antes de la 1.0), la API de Python puede cambiar en cualquier versión menor; cada cambio va en el [CHANGELOG](../changelog.md) con cómo migrar.
+
+La referencia completa está en [API Reference](../api/fachada.md).

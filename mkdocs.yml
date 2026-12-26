@@ -108,8 +108,10 @@ nav:
       - Configuración: guide/configuration.md
       - Comandos CLI: guide/commands.md
       - Catálogo (JSON): guide/catalog.md
+      - Usar desde Python: guide/library.md
   - Fuentes legales: legal/fuentes.md
   - API Reference:
+      - Fachada (sg): api/fachada.md
       - Catálogo: api/catalog.md
       - Config:
           - EnvConfigManager: api/config/env_config.md
@@ -124,6 +126,7 @@ nav:
           - Validate: api/application/validate.md
           - Dictionary: api/application/dictionary.md
           - Report: api/application/report.md
+          - Exportar: api/application/export.md
           - Entrada del catálogo: api/application/catalog_input.md
       - Infrastructure:
           - Source (SQLAlchemy): api/infrastructure/source.md

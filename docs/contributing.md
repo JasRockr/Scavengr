@@ -93,12 +93,13 @@ En Windows, una consola clásica en cp1252 se simula en la terminal con `PYTHONL
 
 | Comando | En CI |
 | --- | --- |
-| `ruff check scavengr tests scripts` | Bloquea: pycodestyle (líneas de 88 columnas incluidas), pyflakes, bugbear, pyupgrade y el orden de los imports |
-| `ruff format --check scavengr tests scripts` | Bloquea: el formato del código |
+| `ruff check scavengr tests scripts examples` | Bloquea: pycodestyle (líneas de 88 columnas incluidas), pyflakes, bugbear, pyupgrade y el orden de los imports |
+| `ruff format --check scavengr tests scripts examples` | Bloquea: el formato del código |
 | `bandit -r scavengr -ll` | Bloquea: problemas de seguridad de severidad media o alta |
 | `mypy scavengr` | Bloquea: tipos en modo estricto |
+| Consumidor tipado | Bloquea: `tests/typing/consumidor.py` usa solo la fachada y pasa `mypy --strict` con el wheel instalado en un entorno limpio (job `lint`); `tests/unit/test_api_tipada.py` hace lo mismo desde el repositorio |
 
-ruff es el único linter y formateador: `ruff format scavengr tests scripts` da formato y `ruff check --fix` ordena los imports. `pre-commit` corre los dos antes de cada commit, con la misma versión que el CI. Los commits que solo cambian el formato (el que reformateó todo el código y el de las anotaciones modernas) están en `.git-blame-ignore-revs`: GitHub lo salta solo en la vista *blame*; en local, `git config blame.ignoreRevsFile .git-blame-ignore-revs`. Las líneas son de 88 caracteres y los docstrings, estilo Google: la [referencia de la API](api/core/entities.md) se genera desde ellos.
+ruff es el único linter y formateador: `ruff format scavengr tests scripts examples` da formato y `ruff check --fix` ordena los imports. `pre-commit` corre los dos antes de cada commit, con la misma versión que el CI. Los commits que solo cambian el formato (el que reformateó todo el código y el de las anotaciones modernas) están en `.git-blame-ignore-revs`: GitHub lo salta solo en la vista *blame*; en local, `git config blame.ignoreRevsFile .git-blame-ignore-revs`. Las líneas son de 88 caracteres y los docstrings, estilo Google: la [referencia de la API](api/fachada.md) se genera desde ellos.
 
 Para reportar una vulnerabilidad no abras un issue: sigue la [política de seguridad](https://github.com/JasRockr/Scavengr/blob/main/SECURITY.md).
 
