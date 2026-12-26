@@ -302,6 +302,7 @@ DBML generado: esquema.dbml
     <p class="etiqueta">seguridad primero</p>
     <h2 class="seccion" id="seguridad">Solo lee. Y lo dice.</h2>
     <p class="tenue">En PostgreSQL y MySQL la sesión se abre en modo de solo lectura: una escritura fallaría aunque el usuario pudiera hacerla. SQL Server no tiene ese modo, así que si el usuario puede escribir, el aviso de seguridad cierra la salida, para que no se pierda.</p>
+    <p class="tenue">Lo que viene de la base o de un DBML se trata como ajeno: ningún nombre llega a Excel como fórmula, ningún archivo se lee sin límite y ningún carácter de control llega a tu terminal.</p>
   </div>
   <figure class="terminal">
     <div class="terminal-barra" aria-hidden="true"><span class="punto"></span><span class="punto"></span><span class="punto ambar"></span><span class="titulo">laboratorio · sql server · usuario sa</span></div>

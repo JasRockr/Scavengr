@@ -129,7 +129,9 @@ nav:
               - Connector: api/infrastructure/database/connector.md
               - Scanners: api/infrastructure/database/scanners.md
           - Cache: api/infrastructure/cache/metadata_cache.md
-          - Exporters: api/infrastructure/exporters/output_writer.md
+          - Exporters:
+              - Output Writer: api/infrastructure/exporters/output_writer.md
+              - Celdas seguras: api/infrastructure/exporters/cell_safety.md
           - Formatters: api/infrastructure/formatters/dbml_formatter.md
           - Parsers:
               - DBML Parser: api/infrastructure/parsers/dbml_parser.md
@@ -137,6 +139,7 @@ nav:
       - Utils:
           - Constants: api/utils/constants.md
           - Exceptions: api/utils/exceptions.md
+          - Input limits: api/utils/input_limits.md
           - Logging: api/utils/logging_config.md
           - Validators: api/utils/validators.md
   - Contribuir: contributing.md
