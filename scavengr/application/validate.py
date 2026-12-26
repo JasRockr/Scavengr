@@ -18,6 +18,8 @@ import os
 from dataclasses import dataclass, field
 
 from scavengr.core.entities import DatabaseSchema, Table
+from scavengr.utils import input_limits
+from scavengr.utils.exceptions import InputTooLarge
 
 logger = logging.getLogger(__name__)
 
@@ -155,8 +157,11 @@ class ValidateDBML:
 
         # Validación 2: Lectura del archivo
         try:
-            with open(file_path, encoding="utf-8-sig") as f:
-                content = f.read()
+            content = input_limits.read_dbml(file_path, encoding="utf-8-sig")
+        except InputTooLarge as e:
+            issue = ValidationIssue(severity="error", message=str(e))
+            logger.debug(issue.message)
+            return ValidationResult(is_valid=False, file_path=file_path, issues=[issue])
         except (OSError, UnicodeDecodeError) as e:
             issue = ValidationIssue(
                 severity="error", message=f"Error al leer archivo: {str(e)}"

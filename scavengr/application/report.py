@@ -23,10 +23,20 @@ from typing import Any
 
 from scavengr.core.entities import DatabaseSchema
 from scavengr.core.services import StatisticsAnalyzerService
+from scavengr.infrastructure.exporters.cell_safety import CellGuard
 from scavengr.infrastructure.parsers import DBMLParser
 from scavengr.utils.exceptions import InvalidFormatError
 
 logger = logging.getLogger(__name__)
+
+
+# La hoja del Excel donde va cada parte del análisis, para nombrarla en los avisos
+_SHEETS = {
+    "calidad_datos": "Calidad de Datos",
+    "distribucion_tipos": "Tipos de Datos",
+    "seguridad_sensibilidad": "Seguridad",
+    "recomendaciones": "Recomendaciones",
+}
 
 
 @dataclass
@@ -42,7 +52,8 @@ class ReportResult:
         quality_score (float): Score de calidad general (0-100).
         file_size (int): Tamaño del archivo generado en bytes.
         error_message (Optional[str]): Mensaje de error si la generación falló.
-        warnings (List[str]): Lo que el DBML trae y el informe no usa (N24).
+        warnings (List[str]): Lo que el DBML trae y el informe no usa (N24), y las
+            celdas del Excel que se neutralizaron para que no se ejecuten (N34).
     """
 
     success: bool
@@ -86,6 +97,7 @@ class GenerateReport:
         self.version = version
         self.stats_service = StatisticsAnalyzerService()
         self._parser_warnings: list[str] = []
+        self._output_warnings: list[str] = []
 
     def execute(self, input_path: str, output_path: str) -> ReportResult:
         """Ejecutar la generación de informe analítico.
@@ -164,7 +176,7 @@ class GenerateReport:
                 columns_analyzed=resumen.get("total_columnas", 0),
                 quality_score=calidad.get("score_general", 0.0),
                 file_size=file_size,
-                warnings=list(self._parser_warnings),
+                warnings=list(self._parser_warnings) + self._output_warnings,
             )
 
         except Exception as e:
@@ -321,6 +333,14 @@ class GenerateReport:
             from openpyxl import Workbook
             from openpyxl.styles import Font, PatternFill
 
+            # Los nombres y tipos vienen de la base o del DBML: ni caracteres que Excel
+            # no admite ni fórmulas (N34)
+            guard = CellGuard(places="hojas")
+            metadata = guard.excel_tree(metadata, "Resumen General")
+            stats = {
+                key: guard.excel_tree(value, _SHEETS.get(key, "Resumen General"))
+                for key, value in stats.items()
+            }
             wb = Workbook()
 
             # Estilos reutilizables
@@ -416,6 +436,8 @@ class GenerateReport:
                 ws_recs, header_font, header_fill, stats["recomendaciones"]
             )
 
+            guard.workbook(wb)
+            self._output_warnings = guard.warnings()
             wb.save(output_path)
             logger.info(f"Informe Excel generado: {output_path}")
             return True

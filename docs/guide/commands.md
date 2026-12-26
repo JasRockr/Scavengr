@@ -71,6 +71,35 @@ Con `--verbose`, además del resumen sale el detalle de cada paso por la salida 
 
 En una consola de Windows que no usa UTF-8, los caracteres que la consola no puede mostrar salen como `?` en lugar de detener el comando.
 
+Los nombres y comentarios que muestra Scavengr vienen de la base o del DBML, y alguien más los puede haber escrito. Por eso los caracteres que manejan la terminal (los de control, como el que abre las secuencias que borran la pantalla o cambian el título, el retorno de carro que reescribe la línea y los que invierten la dirección del texto) se muestran escritos, nunca se envían tal cual:
+
+```text
+$ scavengr validate -i escape.dbml
+Aviso: Tabla 'public.clientes\x1b[2J' no tiene primary key definida
+DBML válido: escape.dbml (1 tabla, 0 relaciones)
+1 advertencia encontrada (1 tabla sin PK)
+```
+
+## Archivos que lee
+
+Scavengr lee un archivo hasta un límite y no lo abre si pesa más. Así, un archivo enorme o uno que no termina nunca no agota la memoria del equipo:
+
+| Archivo | Límite | Para qué alcanza |
+| --- | --- | --- |
+| DBML (`validate`, `dictionary`, `report`) | 32 MiB | Unas 600 000 columnas |
+| `.env` | 1 MiB | |
+| Entrada de la caché | 64 MiB | Unas 500 000 columnas; una entrada mayor no se guarda y se avisa |
+
+```text
+$ scavengr validate -i enorme.dbml
+Error: El DBML enorme.dbml pesa más de 32 MiB, el límite que Scavengr lee: no se abre para no agotar la memoria. Desde Python, read_dbml_file(ruta, max_bytes=...) acepta otro límite.
+Error: DBML inválido: enorme.dbml (1 error)
+```
+
+La CLI no tiene una opción para cambiar los límites: un DBML de 32 MiB ya tiene cientos de miles de columnas, el diccionario se acerca al máximo de filas de Excel (1 048 576) y validarlo tarda minutos. Desde Python, `read_dbml_file(ruta, max_bytes=...)` acepta otro límite para el DBML, y los demás están en `scavengr.utils.input_limits`.
+
+El catálogo incrustado al final de un DBML tampoco puede pedir más memoria que el propio DBML: se descomprime hasta 16 veces el tamaño del DBML más 1 MiB, y nunca más de 64 MiB. Un bloque que pasa de ahí, armado para agotar la memoria (una bomba de descompresión), no se lee: las tablas salen del DBML y se avisa.
+
 ## `init`
 
 Crea el archivo `.env` con la plantilla de configuración, la misma que [`.env.example`](https://github.com/JasRockr/Scavengr/blob/main/.env.example): cada variable con lo que hace, las opcionales comentadas con su valor por defecto y, aparte, las variables de la consola que no van en un `.env`. Si ya existe, pregunta antes de sobrescribirlo.
@@ -367,6 +396,27 @@ Diccionario generado: diccionario.xlsx (38 entradas, EXCEL, 10,507 bytes)
 
 El CSV va en UTF-8 con BOM, que es lo que Excel necesita para mostrar bien los acentos. El JSON va en UTF-8 sin BOM, como pide el estándar; cualquier programa lo lee sin pasos extra.
 
+Una hoja de cálculo ejecuta como fórmula el texto que empieza con `=`, y en un CSV también el que empieza con `+`, `-`, `@`, tabulador o retorno. Un nombre o un comentario como `=HYPERLINK(…)`, escrito en la base o en el DBML por alguien más, terminaría activo en el archivo de quien lo abre. Por eso, en Excel esas celdas van como texto (se ven igual, pero no se ejecutan) y en CSV llevan un apóstrofo delante, como recomienda OWASP. `dictionary` lo avisa con las columnas afectadas; el JSON no cambia. Con una tabla llamada `=2+5`:
+
+```text
+$ scavengr dictionary -i peligro.dbml -o diccionario.xlsx
+Aviso: 2 celdas empiezan con «=» y van como texto, no como fórmula, para que Excel no las ejecute (columnas MODULO).
+Diccionario generado: diccionario.xlsx (2 entradas, EXCEL, 5,945 bytes)
+$ scavengr dictionary -i peligro.dbml -o diccionario.csv
+Aviso: 4 celdas empiezan con =, +, -, @, tabulador o retorno: van con un apóstrofo delante para que una hoja de cálculo no las ejecute como fórmula (columnas MODULO, MASCARA, EJEMPLOS_VALIDOS).
+Diccionario generado: diccionario.csv (2 entradas, CSV, 1,170 bytes)
+```
+
+La máscara de un teléfono (`+XX XXX XXX XXXX`) también empieza con `+`: en el CSV va como `'+XX XXX XXX XXXX`. Sin el apóstrofo, Excel intentaría calcularla como fórmula. En el laboratorio de PostgreSQL:
+
+```text
+$ scavengr dictionary -i esquema.dbml -o diccionario.csv
+Aviso: 2 celdas empiezan con =, +, -, @, tabulador o retorno: van con un apóstrofo delante para que una hoja de cálculo no las ejecute como fórmula (columnas MASCARA, EJEMPLOS_VALIDOS).
+Diccionario generado: diccionario.csv (38 entradas, CSV, 16,493 bytes)
+```
+
+Los caracteres de control que Excel no admite (un `\x07` en el nombre de una tabla, por ejemplo) ya no hacen fallar la exportación: van escritos como `\x07`, y se avisa.
+
 Los 19 campos de cada fila:
 
 | Campo | Contenido |
@@ -414,7 +464,7 @@ Contenido:
 - **Seguridad:** distribución de sensibilidad y campos críticos.
 - **Recomendaciones.**
 
-En Excel, cada punto es una hoja. El JSON trae además el análisis de relaciones y de normalización. No hay salida CSV:
+En Excel, cada punto es una hoja. Como en `dictionary`, ninguna celda que venga de la base o del DBML se guarda como fórmula, y se avisa con las hojas afectadas. El JSON trae además el análisis de relaciones y de normalización. No hay salida CSV:
 
 ```text
 $ scavengr report -i esquema.dbml -o informe.csv

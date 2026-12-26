@@ -83,6 +83,7 @@ def test_ningun_raise_de_python_fuera_de_las_permitidas():
     [
         ("UnsupportedSource", ValueError),
         ("InvalidDBML", ValueError),
+        ("InputTooLarge", ValueError),
         ("InvalidSchema", ValueError),
         ("MissingDependency", ImportError),
         ("NotWritable", PermissionError),

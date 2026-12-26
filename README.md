@@ -155,7 +155,7 @@ Genera una fila por columna con 19 campos: `TABLA`, `NOMBRE_DATO`, `TIPO_DE_DATO
 
 La sensibilidad va de `BAJO` a `CRÍTICO` (`BAJO`, `MEDIO`, `ALTO`, `CRÍTICO`) y se decide por el nombre de la columna; Scavengr no lee los datos.
 
-El formato sale de la extensión de `-o` (`.xlsx`, `.csv` o `.json`), o lo fijas con `-f excel|csv|json`. El CSV va con BOM para que Excel lea bien los acentos; el JSON, sin BOM.
+El formato sale de la extensión de `-o` (`.xlsx`, `.csv` o `.json`), o lo fijas con `-f excel|csv|json`. El CSV va con BOM para que Excel lea bien los acentos; el JSON, sin BOM. Ningún nombre ni comentario de la base o del DBML se guarda como fórmula: en Excel va como texto y en CSV, con un apóstrofo delante si empieza con `=`, `+`, `-` o `@`, y se avisa.
 
 ### `report`
 
