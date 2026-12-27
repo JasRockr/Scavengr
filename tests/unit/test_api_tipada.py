@@ -38,6 +38,41 @@ def test_consumidor_pasa_mypy_estricto():
     assert salida.returncode == 0, salida.stdout + salida.stderr
 
 
+def test_mypy_rechaza_lo_que_no_es_api_publica():
+    """Un nombre que no existe, uno de la 0.0.5 (siguen en ejecución, con aviso) o una
+    errata no pasan ``mypy --strict``: el paquete no los tipa como ``Any``."""
+    negativo = RAIZ / "tests" / "typing" / "negativo.py"
+    salida = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "mypy",
+            "--strict",
+            "--no-incremental",
+            "--config-file",
+            str(RAIZ / "tests" / "typing" / "mypy.ini"),
+            str(negativo),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=RAIZ / "tests" / "typing",
+        check=False,
+    )
+    esperadas = [
+        numero
+        for numero, linea in enumerate(negativo.read_text("utf-8").splitlines(), 1)
+        if "  # error" in linea
+    ]
+    marcadas = sorted(
+        {
+            int(linea.split(":")[1])
+            for linea in salida.stdout.splitlines()
+            if "negativo.py:" in linea and ": error:" in linea
+        }
+    )
+    assert marcadas == esperadas, salida.stdout
+
+
 def test_consumidor_solo_usa_la_fachada():
     texto = CONSUMIDOR.read_text(encoding="utf-8")
     imports = [
