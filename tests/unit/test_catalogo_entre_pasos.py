@@ -120,7 +120,8 @@ class TestEsquemaDesdeElCatalogo:
         assert id_.is_pk and not id_.is_nullable
         assert email.type == "varchar(255)" and email.note == "Correo de contacto"
         assert alta.type == "timestamp" and alta.default == "now()"
-        assert saldo.default == "(0)" and nota.default is None
+        # El default va con el texto del motor (1i): solo el DBML lo limpia
+        assert saldo.default == "((0))" and nota.default == "NULL"
         assert [c.is_pk for c in items.columns] == [True, True]  # PK compuesta
         (rel,) = esquema.relationships
         assert (rel.from_table, rel.columns, rel.to_table, rel.ref_columns) == (
@@ -146,18 +147,35 @@ class TestEsquemaDesdeElCatalogo:
 
     @pytest.mark.parametrize("caso", CASOS)
     def test_diccionario_igual_al_del_parser_propio(self, caso):
+        """Los mismos campos que con el parser propio. OBSERVACIONES conserva cada
+        observación y suma los índices y el comentario de la tabla (1i); el default
+        va con el texto del motor."""
         viejo = GenerateDictionary()._generate_dictionary_entries(_esquema_viejo(caso))
         nuevo = GenerateDictionary()._generate_dictionary_entries(
             to_database_schema(_catalogo_dorado(caso))
         )
-        assert nuevo == viejo
+        assert len(nuevo) == len(viejo)
+        for antes, ahora in zip(viejo, nuevo, strict=True):
+            campos = [c for c in antes if c != "OBSERVACIONES"]
+            assert {c: ahora[c] for c in campos} == {c: antes[c] for c in campos}
+            partes = set(ahora["OBSERVACIONES"].split(" | "))
+            for parte in antes["OBSERVACIONES"].split(" | "):
+                if parte == "Sin observaciones especiales":
+                    continue
+                if parte.startswith("🔧 Default: "):
+                    assert any(p.startswith("🔧 Default: ") for p in partes)
+                else:
+                    assert parte in partes, (ahora["NOMBRE_DATO"], parte)
 
     @pytest.mark.parametrize("caso", CASOS)
     def test_informe_igual_al_del_parser_propio(self, caso):
+        """Igual, más la sección ``estructura`` (1i)."""
         viejo = StatisticsAnalyzerService().analyze_schema(_esquema_viejo(caso))
         nuevo = StatisticsAnalyzerService().analyze_schema(
             to_database_schema(_catalogo_dorado(caso))
         )
+        nuevo.pop("estructura")
+        viejo.pop("estructura")
         assert nuevo == viejo
 
 
