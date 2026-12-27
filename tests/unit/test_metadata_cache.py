@@ -8,7 +8,6 @@ Version: 0.1.0
 """
 
 import json
-import pickle
 import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -70,15 +69,6 @@ class TestMetadataCache:
         assert cache.ttl == timedelta(hours=48)
         assert cache.serialization == "json"
 
-    def test_initialization_invalid_serialization(self, temp_cache_dir: Path) -> None:
-        """Test error con formato de serialización inválido."""
-        # InvalidFormatError sigue siendo ValueError (M1, PR 10g)
-        with pytest.raises(
-            ValueError,
-            match="Formato no soportado: xml. Formatos válidos: json, pickle",
-        ):
-            MetadataCache(cache_dir=str(temp_cache_dir), serialization="xml")
-
     def test_generate_cache_key_consistency(
         self, temp_cache_dir: Path, sample_db_config: dict[str, Any]
     ) -> None:
@@ -102,26 +92,6 @@ class TestMetadataCache:
         key2 = cache._generate_cache_key(config2)
 
         assert key1 != key2
-
-    def test_save_and_load_pickle(
-        self,
-        temp_cache_dir: Path,
-        sample_db_config: dict[str, Any],
-        sample_metadata: dict[str, Any],
-    ) -> None:
-        """Test guardar y cargar con formato pickle."""
-        with pytest.warns(DeprecationWarning, match="pickle"):
-            cache = MetadataCache(cache_dir=str(temp_cache_dir), serialization="pickle")
-
-        # Guardar
-        result = cache.save(sample_db_config, sample_metadata)
-        assert result is True
-
-        # Cargar
-        loaded = cache.load(sample_db_config)
-        assert loaded is not None
-        assert loaded["tables"] == sample_metadata["tables"]
-        assert loaded["columns"] == sample_metadata["columns"]
 
     def test_save_and_load_json(
         self,
@@ -226,61 +196,6 @@ class TestMetadataCache:
         assert cache.load(config1) is None
         assert cache.load(config2) is None
 
-    def test_get_cache_info_valid(
-        self,
-        temp_cache_dir: Path,
-        sample_db_config: dict[str, Any],
-        sample_metadata: dict[str, Any],
-    ) -> None:
-        """Test obtener información de cache válido."""
-        cache = MetadataCache(cache_dir=str(temp_cache_dir))
-
-        # Guardar
-        cache.save(sample_db_config, sample_metadata)
-
-        # Obtener info
-        info = cache.get_cache_info(sample_db_config)
-
-        assert info is not None
-        assert "timestamp" in info
-        assert "age_hours" in info
-        assert info["is_valid"] is True
-        assert info["serialization"] == "json"
-        assert info["size_bytes"] > 0
-
-    def test_get_cache_info_nonexistent(
-        self, temp_cache_dir: Path, sample_db_config: dict[str, Any]
-    ) -> None:
-        """Test obtener información de cache inexistente."""
-        cache = MetadataCache(cache_dir=str(temp_cache_dir))
-
-        info = cache.get_cache_info(sample_db_config)
-        assert info is None
-
-    def test_cache_file_format_pickle(
-        self,
-        temp_cache_dir: Path,
-        sample_db_config: dict[str, Any],
-        sample_metadata: dict[str, Any],
-    ) -> None:
-        """Test que archivo pickle tiene estructura correcta."""
-        with pytest.warns(DeprecationWarning, match="pickle"):
-            cache = MetadataCache(cache_dir=str(temp_cache_dir), serialization="pickle")
-
-        cache.save(sample_db_config, sample_metadata)
-
-        # Leer archivo directamente
-        cache_key = cache._generate_cache_key(sample_db_config)
-        cache_path = cache._get_cache_path(cache_key)
-
-        with open(cache_path, "rb") as f:
-            cache_data = pickle.load(f)
-
-        assert "timestamp" in cache_data
-        assert "db_config" in cache_data
-        assert "metadata" in cache_data
-        assert cache_data["metadata"] == sample_metadata
-
     def test_cache_file_format_json(
         self,
         temp_cache_dir: Path,
@@ -315,11 +230,10 @@ class TestMetadataCache:
 
         cache.save(sample_db_config, sample_metadata)
 
-        info = cache.get_cache_info(sample_db_config)
-        assert info is not None
+        (entrada,) = cache.list_entries()
 
         # Validar que es parseable como ISO datetime
-        timestamp = datetime.fromisoformat(info["timestamp"])
+        timestamp = datetime.fromisoformat(entrada["timestamp"])
         assert isinstance(timestamp, datetime)
 
     def test_cache_db_config_storage(
@@ -354,28 +268,25 @@ class TestVersionDelFormato:
     vieja no sirve."""
 
     def test_cache_sin_version_no_se_usa(self, tmp_path: Path) -> None:
-        import pickle
         from datetime import datetime
 
-        with pytest.warns(DeprecationWarning, match="pickle"):
-            cache = MetadataCache(cache_dir=str(tmp_path), serialization="pickle")
+        cache = MetadataCache(cache_dir=str(tmp_path))
         config = {"type": "postgresql", "host": "h", "name": "n"}
         path = cache._get_cache_path(cache._generate_cache_key(config))
         # Así guardaba la versión anterior: FK de 5 campos y sin versión de formato
         vieja = {
             "timestamp": datetime.now().isoformat(),
             "db_config": config,
-            "metadata": {"foreign_keys": [("fk", "t", "c", "u", "id")]},
+            "metadata": {"foreign_keys": [["fk", "t", "c", "u", "id"]]},
         }
-        path.write_bytes(pickle.dumps(vieja))
+        path.write_text(json.dumps(vieja), encoding="utf-8")
 
         assert cache.load(config) is None
 
     def test_cache_de_la_version_actual_se_usa(self, tmp_path: Path) -> None:
-        with pytest.warns(DeprecationWarning, match="pickle"):
-            cache = MetadataCache(cache_dir=str(tmp_path), serialization="pickle")
+        cache = MetadataCache(cache_dir=str(tmp_path))
         config = {"type": "postgresql", "host": "h", "name": "n"}
-        datos = {"foreign_keys": [("fk", "s", "t", "c", "s", "u", "id", 1)]}
+        datos = {"foreign_keys": [["fk", "s", "t", "c", "s", "u", "id", 1]]}
 
         assert cache.save(config, datos)
         assert cache.load(config) == datos

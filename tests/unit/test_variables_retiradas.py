@@ -53,9 +53,9 @@ def test_sin_definir_no_hay_aviso():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         config = manager.get_generation_config()
-    # Las claves siguen, por compatibilidad
-    assert config["source_system"]["version"] == "1.0"
-    assert config["source_system"]["environment"] == "production"
+    # Desde la 0.5.0 sus claves ya no están (PR 1g)
+    assert "version" not in config["source_system"]
+    assert "environment" not in config["source_system"]
 
 
 def test_definidas_en_un_env_se_avisan(tmp_path):
@@ -67,9 +67,10 @@ def test_definidas_en_un_env_se_avisan(tmp_path):
     avisos = manager.retired_warnings()
     assert len(avisos) == 1
     assert avisos[0].startswith("SOURCE_ENVIRONMENT no tiene efecto")
-    with pytest.warns(DeprecationWarning, match="SOURCE_ENVIRONMENT"):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
         config = manager.get_generation_config()
-    assert config["source_system"]["environment"] == "staging"
+    assert config["source_system"] == {"name": "ERP"}
 
 
 def test_dictionary_lo_avisa(capsys, monkeypatch, tmp_path):

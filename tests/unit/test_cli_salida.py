@@ -274,13 +274,6 @@ class TestLibreriaSinEfectos:
         setup_logging(verbose=True)
         assert (list(root.handlers), root.level, sys.stdout) == antes
 
-    def test_provide_user_feedback_obsoleto(self, capsys):
-        from scavengr.utils import provide_user_feedback
-
-        with pytest.warns(DeprecationWarning):
-            provide_user_feedback("hola", "info")
-        capsys.readouterr()
-
 
 class TestSalidaDeLaCli:
     def test_validate_cada_mensaje_una_vez(self, capsys, dbml, sin_color):

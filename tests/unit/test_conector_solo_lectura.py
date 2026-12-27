@@ -1,36 +1,28 @@
-"""El conector solo lee: nunca escribe ni confirma una transacción (PR 10f, seguridad).
+"""El conector solo lee: nunca envía al motor algo que no sea un ``SELECT`` (PR 10f).
 
-``DatabaseConnector.execute_query`` es API pública y hacía ``commit`` de cualquier
-consulta que no empezara por ``SELECT``: quien usara la librería podía borrar datos con
-ella, y en SQL Server ninguna sesión de solo lectura lo frenaba. Ahora solo ejecuta
-consultas que empiezan por ``SELECT`` (después de espacios y comentarios), nunca hace
-``commit``, y lo demás se rechaza sin llegar al motor. Como ningún conector activa
-``autocommit``, una escritura que pasara por un ``SELECT … INTO`` queda en una
-transacción que se revierte al cerrar.
+``DatabaseConnector.execute_query`` hacía ``commit`` de cualquier consulta que no
+empezara por ``SELECT``. Desde el PR 10f solo ejecuta las que empiezan por ``SELECT``
+(después de espacios y comentarios) y rechaza lo demás sin llegar al motor. Desde la
+0.5.0 (PR 1g) la barrera vive en la clase base: la conexión de la fuente
+(``ConnectionQueries``) solo implementa la ejecución.
 """
 
-from unittest import mock
+from typing import Any
 
 import pytest
 
-from scavengr.infrastructure.database.connector import PostgreSQLConnector
+from scavengr.infrastructure.database.connector import DatabaseConnector
 from scavengr.utils.exceptions import ProcessingError
 
-# Prueban a propósito los conectores y fábricas de la 0.0.5, obsoletos hasta la 0.7
-pytestmark = pytest.mark.filterwarnings(
-    "ignore:.*se quitará en la 0.7:DeprecationWarning"
-)
 
+class _Conector(DatabaseConnector):
+    def __init__(self) -> None:
+        super().__init__()
+        self.ejecutadas: list[str] = []
 
-@pytest.fixture
-def conector():
-    c = PostgreSQLConnector(
-        {"type": "postgresql", "host": "h", "name": "n", "user": "u", "password": "p"}
-    )
-    c.connection = mock.MagicMock()
-    c.cursor = mock.MagicMock()
-    c.cursor.fetchall.return_value = [(1,)]
-    return c
+    def _run(self, query: str, params: list[Any] | None) -> Any:
+        self.ejecutadas.append(query)
+        return [(1,)]
 
 
 @pytest.mark.parametrize(
@@ -42,10 +34,10 @@ def conector():
         "/* comentario */ SELECT 1",
     ],
 )
-def test_lee_y_devuelve_las_filas_sin_commit(conector, consulta):
+def test_lee_y_devuelve_las_filas(consulta):
+    conector = _Conector()
     assert conector.execute_query(consulta) == [(1,)]
-    conector.cursor.execute.assert_called_once()
-    conector.connection.commit.assert_not_called()
+    assert conector.ejecutadas == [consulta]
 
 
 @pytest.mark.parametrize(
@@ -62,15 +54,13 @@ def test_lee_y_devuelve_las_filas_sin_commit(conector, consulta):
         "",
     ],
 )
-def test_rechaza_lo_que_no_es_una_lectura_sin_ejecutarlo(conector, consulta):
+def test_rechaza_lo_que_no_es_una_lectura_sin_ejecutarlo(consulta):
+    conector = _Conector()
     with pytest.raises(ProcessingError, match="solo ejecuta consultas de lectura"):
         conector.execute_query(consulta)
-    conector.cursor.execute.assert_not_called()
-    conector.connection.commit.assert_not_called()
+    assert conector.ejecutadas == []
 
 
-def test_un_error_del_motor_no_se_confirma(conector):
-    conector.cursor.execute.side_effect = RuntimeError("fallo del driver")
-    with pytest.raises(ProcessingError):
-        conector.execute_query("SELECT 1")
-    conector.connection.commit.assert_not_called()
+def test_la_base_no_se_puede_instanciar():
+    with pytest.raises(TypeError):
+        DatabaseConnector()  # type: ignore[abstract]

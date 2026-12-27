@@ -122,10 +122,6 @@ class TestFormato:
         assert archivo.suffix == ".json"
         assert json.loads(archivo.read_text(encoding="utf-8"))["metadata"] == DATOS
 
-    def test_pickle_obsoleto(self, cache_dir):
-        with pytest.warns(DeprecationWarning, match="pickle"):
-            MetadataCache(serialization="pickle")
-
     @pytest.mark.skipif(sys.platform == "win32", reason="permisos POSIX")
     def test_permisos_solo_del_usuario(self, cache_dir):
         MetadataCache().save(CONFIG, DATOS)
