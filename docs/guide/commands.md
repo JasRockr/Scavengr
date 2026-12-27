@@ -381,7 +381,7 @@ Salida:
 
 ```text
 $ scavengr dictionary -i esquema.dbml -o diccionario.xlsx
-Diccionario generado: diccionario.xlsx (38 entradas, EXCEL, 10,506 bytes)
+Diccionario generado: diccionario.xlsx (38 entradas, EXCEL, 10,583 bytes)
 ```
 
 Si un campo no se puede calcular para alguna columna (la máscara, los criterios de calidad o el tipo de relación), el diccionario se genera igual con ese campo vacío, pero `dictionary` lo avisa antes del resumen, un aviso por campo y error, con las columnas afectadas (hasta 10):
@@ -404,7 +404,7 @@ Error: Formato no soportado: .xls. Formatos válidos: csv (.csv), excel (.xlsx),
 ```text
 $ scavengr dictionary -i con-enum.dbml -o diccionario.xlsx
 Aviso: El DBML tiene elementos que el catálogo no representa y no van en él: 1 enum (ventas.estado_pedido).
-Diccionario generado: diccionario.xlsx (38 entradas, EXCEL, 10,506 bytes)
+Diccionario generado: diccionario.xlsx (38 entradas, EXCEL, 10,627 bytes)
 ```
 
 También repiten lo que el usuario no pudo ver al extraer (en SQL Server sin `VIEW DEFINITION`, los valores por defecto), porque el diccionario sale sin eso. El detalle está en [Catálogo](catalog.md#usarlo-en-los-demas-comandos).
@@ -416,10 +416,10 @@ Una hoja de cálculo ejecuta como fórmula el texto que empieza con `=`, y en un
 ```text
 $ scavengr dictionary -i peligro.dbml -o diccionario.xlsx
 Aviso: 2 celdas empiezan con «=» y van como texto, no como fórmula, para que Excel no las ejecute (columnas MODULO).
-Diccionario generado: diccionario.xlsx (2 entradas, EXCEL, 5,945 bytes)
+Diccionario generado: diccionario.xlsx (2 entradas, EXCEL, 5,928 bytes)
 $ scavengr dictionary -i peligro.dbml -o diccionario.csv
 Aviso: 4 celdas empiezan con =, +, -, @, tabulador o retorno: van con un apóstrofo delante para que una hoja de cálculo no las ejecute como fórmula (columnas MODULO, MASCARA, EJEMPLOS_VALIDOS).
-Diccionario generado: diccionario.csv (2 entradas, CSV, 1,170 bytes)
+Diccionario generado: diccionario.csv (2 entradas, CSV, 1,088 bytes)
 ```
 
 La máscara de un teléfono (`+XX XXX XXX XXXX`) también empieza con `+`: en el CSV va como `'+XX XXX XXX XXXX`. Sin el apóstrofo, Excel intentaría calcularla como fórmula. En el laboratorio de PostgreSQL:
@@ -427,7 +427,7 @@ La máscara de un teléfono (`+XX XXX XXX XXXX`) también empieza con `+`: en el
 ```text
 $ scavengr dictionary -i esquema.dbml -o diccionario.csv
 Aviso: 2 celdas empiezan con =, +, -, @, tabulador o retorno: van con un apóstrofo delante para que una hoja de cálculo no las ejecute como fórmula (columnas MASCARA, EJEMPLOS_VALIDOS).
-Diccionario generado: diccionario.csv (38 entradas, CSV, 16,493 bytes)
+Diccionario generado: diccionario.csv (38 entradas, CSV, 16,905 bytes)
 ```
 
 Los caracteres de control que Excel no admite (un `\x07` en el nombre de una tabla, por ejemplo) ya no hacen fallar la exportación: van escritos como `\x07`, y se avisa.
@@ -446,7 +446,16 @@ Los 19 campos de cada fila:
 | `EJEMPLOS_VALIDOS` | Valores de ejemplo inventados, no leídos de la base |
 | `FUENTE_CAPTURA`, `MODULO` | Sistema de origen y módulo funcional estimado |
 | `SENSIBILIDAD` | `BAJO`, `MEDIO`, `ALTO` o `CRÍTICO` |
-| `OBSERVACIONES` | Advertencias y recomendaciones |
+| `OBSERVACIONES` | Advertencias y recomendaciones; el comentario de la columna; el valor por defecto, tal como lo da el motor; los índices que incluyen la columna (por nombre, por una expresión que la nombra o en su `INCLUDE`), y el comentario de la tabla |
+
+Por ejemplo, `OBSERVACIONES` de dos columnas del laboratorio de PostgreSQL: `public.clientes.email`, con un índice único y el comentario de su tabla, y `ventas.pedidos.estado`, con un valor por defecto y un índice por expresión que la nombra:
+
+```text
+⚠️ Email obligatorio puede causar problemas de registro | 📊 Alta cardinalidad esperada - Distribución uniforme - B-Tree index recomendado | 📝 Correo de contacto | 🗂 Índice único clientes_email_key (email) | 📋 Tabla: Maestro de clientes
+💡 Definir ENUM o CHECK constraint para valores válidos | 💡 Documentar estados posibles y transiciones válidas | ⚡ Baja cardinalidad: índice bitmap (Oracle) o parcial (PostgreSQL) puede ser eficiente | 📊 Baja cardinalidad - Pocos valores únicos - Considerar índice bitmap/parcial | 🔧 Default: 'nuevo'::character varying | 🗂 Índice idx_ped_lower (lower(estado::text))
+```
+
+El valor por defecto va como lo da el motor: en SQL Server, `((0))`, con los paréntesis que agrega el motor. Solo el DBML lo limpia (`(0)`), porque no admite esos paréntesis.
 
 La sensibilidad se decide por el nombre de la columna; Scavengr no lee los datos. Separa el nombre en palabras (`NumeroDocumento`, `numero_documento` y `numeroDocumento` dan lo mismo), ignora las tildes y descarta una coincidencia si el contexto dice que no es de una persona (`genero_producto`, `ips_count`). Cada categoría cita su norma; el detalle, con el texto literal y la huella de cada documento consultado, está en [Fuentes legales](../legal/fuentes.md). Es una sugerencia: no reemplaza la revisión del responsable del tratamiento. La clasificación se basa solo en el nombre de la columna y en un catálogo fijo en el código: un nombre que no está en el catálogo queda en BAJO. Las reglas configurables y el muestreo opcional de valores llegan en la Fase 2 (C5).
 
@@ -478,8 +487,9 @@ Contenido:
 - **Tipos de Datos:** los tipos más usados y su distribución por categoría.
 - **Seguridad:** distribución de sensibilidad y campos críticos.
 - **Recomendaciones.**
+- **Estructura:** el tipo de cada tabla (tabla, vista, tabla particionada, partición), su comentario y sus índices, incluidas las restricciones UNIQUE, con sus elementos (columnas o expresiones) y sus columnas `INCLUDE`. Lo que el diccionario, una fila por columna, no muestra entero.
 
-En Excel, cada punto es una hoja. Como en `dictionary`, ninguna celda que venga de la base o del DBML se guarda como fórmula, y se avisa con las hojas afectadas. El JSON trae además el análisis de relaciones y de normalización. No hay salida CSV:
+En Excel, cada punto es una hoja. Como en `dictionary`, ninguna celda que venga de la base o del DBML se guarda como fórmula, y se avisa con las hojas afectadas. El JSON trae además el análisis de relaciones y de normalización, y la estructura va en `analisis.estructura`. No hay salida CSV:
 
 ```text
 $ scavengr report -i esquema.dbml -o informe.csv

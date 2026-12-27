@@ -54,7 +54,7 @@ Catálogo válido: esquema.json (9 tablas, 4 relaciones)
 3 advertencias encontradas (3 tablas sin PK)
 
 $ scavengr dictionary -i esquema.json -o diccionario.xlsx
-Diccionario generado: diccionario.xlsx (38 entradas, EXCEL, 10,506 bytes)
+Diccionario generado: diccionario.xlsx (38 entradas, EXCEL, 10,585 bytes)
 
 $ scavengr report -i esquema.json -o informe.xlsx
 Informe generado: informe.xlsx (XLSX, 9 tablas, 38 columnas, calidad 46.22%)
@@ -67,7 +67,7 @@ Informe generado: informe.xlsx (XLSX, 9 tablas, 38 columnas, calidad 46.22%)
 ```text
 $ scavengr dictionary -i sqlserver.dbml -o diccionario.xlsx
 Aviso: No se ven los valores por defecto de 2 columnas (dbo.clientes.saldo, ventas.pedidos.estado): falta el permiso VIEW DEFINITION. Esos default no se extraen.
-Diccionario generado: diccionario.xlsx (21 entradas, EXCEL, 8,565 bytes)
+Diccionario generado: diccionario.xlsx (21 entradas, EXCEL, 8,656 bytes)
 ```
 
 ## Forma
@@ -264,7 +264,7 @@ Un DBML sin esquema en el nombre de una tabla es de `public`, como en DBML: `cli
 ```text
 $ scavengr dictionary -i tienda.dbml -o diccionario.xlsx
 Aviso: El DBML tiene elementos que el catálogo no representa y no van en él: 1 enum (public.estado), 1 columna con increment (public.clientes.id).
-Diccionario generado: diccionario.xlsx (5 entradas, EXCEL, 6,623 bytes)
+Diccionario generado: diccionario.xlsx (5 entradas, EXCEL, 6,649 bytes)
 ```
 
 Un DBML que pydbml rechaza lanza `InvalidDBML` con la línea, la columna y la sugerencia de revisarlo con `scavengr validate`.
