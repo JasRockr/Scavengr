@@ -253,12 +253,23 @@ class TestNoExtraidos:
 
 
 def test_ningun_modulo_usa_odbc_connect():
-    # F2: odbc_connect lleva la cadena con PWD y str(url) la mostraría
+    # F2: odbc_connect lleva la cadena con PWD y str(url) la mostraría. Solo se admite
+    # en una comparación: la que lo rechaza en una URL ajena (sg.scan, PR 1f)
     usos = []
     for archivo in (RAIZ / "scavengr").rglob("*.py"):
         arbol = ast.parse(archivo.read_text(encoding="utf-8"))
+        comparados = {
+            id(hijo)
+            for nodo in ast.walk(arbol)
+            if isinstance(nodo, ast.Compare)
+            for hijo in ast.walk(nodo)
+        }
         for nodo in ast.walk(arbol):
-            if isinstance(nodo, ast.Constant) and nodo.value == "odbc_connect":
+            if (
+                isinstance(nodo, ast.Constant)
+                and nodo.value == "odbc_connect"
+                and id(nodo) not in comparados
+            ):
                 usos.append(f"{archivo.relative_to(RAIZ)}:{nodo.lineno}")
     assert usos == []
 

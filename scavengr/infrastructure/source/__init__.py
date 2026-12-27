@@ -8,7 +8,17 @@
 'postgresql'
 """
 
-from scavengr.infrastructure.source.engine import build_url, create_engine_from_config
+from scavengr.infrastructure.source.engine import (
+    build_url,
+    config_from_url,
+    create_engine_from_config,
+)
 from scavengr.infrastructure.source.inspector import ScanResult, scan
 
-__all__ = ["ScanResult", "build_url", "create_engine_from_config", "scan"]
+__all__ = [
+    "ScanResult",
+    "build_url",
+    "config_from_url",
+    "create_engine_from_config",
+    "scan",
+]

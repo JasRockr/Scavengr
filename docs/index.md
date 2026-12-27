@@ -2,7 +2,7 @@
 
 > _"Descubre lo que tus bases esconden."_
 
-Scavengr es una herramienta de línea de comandos que lee los metadatos de una base de datos (PostgreSQL, MySQL/MariaDB o SQL Server) y genera un archivo DBML, un diccionario de datos con la sensibilidad de cada columna y un informe de calidad del esquema.
+Scavengr es una herramienta de línea de comandos que lee los metadatos de una base de datos (PostgreSQL, MySQL/MariaDB o SQL Server) y genera un archivo DBML, un diccionario de datos con la sensibilidad de cada columna y un informe de calidad del esquema. También se usa desde Python: `import scavengr as sg` hace lo mismo, una función por paso.
 
 ```bash
 curl -fsSL https://scavengr.jsonrivera.dev/install.sh | sh   # Windows: irm https://scavengr.jsonrivera.dev/install.ps1 | iex
@@ -23,7 +23,8 @@ scavengr info      # versión, drivers instalados y entorno
 - [Primeros pasos](guide/quickstart.md): de la instalación al informe, con la salida de cada comando y cómo probarlo contra el laboratorio
 - [Configuración](guide/configuration.md)
 - [Comandos](guide/commands.md)
-- [Referencia de la API](api/core/entities.md), generada desde los docstrings
+- [Usar Scavengr desde Python](guide/library.md): la fachada `sg.*`, con un ejemplo completo
+- [Referencia de la API](api/fachada.md), generada desde los docstrings
 - [Cómo contribuir](contributing.md)
 
 ## Arquitectura

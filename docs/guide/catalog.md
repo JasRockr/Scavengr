@@ -18,22 +18,18 @@ Catálogo generado: esquema.json (9 tablas, 38 columnas, 4 relaciones, 12,674 by
 
 El recuento de tablas incluye las que no tienen columnas visibles, que el DBML deja comentadas. Lo no extraído se avisa igual que con el DBML; va en `unextracted` del catálogo.
 
-Desde Python, el resultado de `extract` lo trae en `result.catalog`:
+Desde Python, `sg.scan` lo devuelve y `sg.export` lo escribe (ver [Usar Scavengr desde Python](library.md)):
 
 ```python
-from scavengr.application import ExtractMetadata
-from scavengr.config.env_config import EnvConfigManager
+import scavengr as sg
 
-config = EnvConfigManager("lector.env").get_db_config()
-result = ExtractMetadata(config).execute("esquema.dbml")
-catalogo = result.catalog
+catalogo = sg.scan(env_file="lector.env")
 
 print(catalogo.schema_version, catalogo.source.engine, len(catalogo.tables))
 for aviso in catalogo.warnings:
     print(aviso.code, aviso.objects)
 
-with open("catalogo.json", "w", encoding="utf-8") as f:
-    f.write(catalogo.to_json())
+sg.export(catalogo, "catalogo.json")
 ```
 
 Contra el SQL Server del laboratorio, con un usuario sin el permiso `VIEW DEFINITION`:
@@ -43,7 +39,7 @@ scavengr.catalog/v1 mssql 6
 hidden_defaults ['dbo.clientes.saldo', 'ventas.pedidos.estado']
 ```
 
-Para leer un catálogo, `scavengr.catalog.read_catalog_file(ruta)` (o `parse_catalog(texto)`) lo valida y devuelve el objeto; si no cumple el contrato, lanza `InvalidCatalog` con el campo que falla. Lee hasta 64 MiB; `max_bytes=` cambia el límite.
+Para leer un catálogo, `sg.load(ruta)` (o `scavengr.catalog.read_catalog_file(ruta)` y `parse_catalog(texto)`) lo valida y devuelve el objeto; si no cumple el contrato, lanza `InvalidCatalog` con el campo que falla. Lee hasta 64 MiB; `max_bytes=` cambia el límite.
 
 ## Usarlo en los demás comandos
 
@@ -208,18 +204,16 @@ Los objetos que la base tiene y esta versión no extrae van en `unextracted`, ca
 
 ## Leer un DBML
 
-`read_dbml_file(ruta)` (o `read_dbml(texto)`), en `scavengr.infrastructure.parsers`, lee un DBML al catálogo.
+`sg.load(ruta)` lee un DBML al catálogo (por dentro, `read_dbml_file`; `read_dbml(texto)`, en `scavengr.infrastructure.parsers`, lee un texto).
 
 El DBML que escribe `extract` termina con el catálogo de la extracción, comprimido, en unas líneas de comentario que empiezan por `// scavengr-catalog v1 sha256=`. Si el DBML no cambió desde entonces (el hash lo comprueba), el catálogo sale de ahí: es exactamente el de la extracción, con lo que DBML no puede decir (la grafía de los tipos, los nombres de las llaves, los avisos, lo que va comentado), y se lee sin analizar el DBML. Contra el PostgreSQL del laboratorio:
 
 ```python
-from scavengr.infrastructure.parsers import read_dbml_file
+catalogo = sg.scan(env_file="pg.env")
+sg.export(catalogo, "esquema.dbml")
 
-config = EnvConfigManager("pg.env").get_db_config()
-result = ExtractMetadata(config).execute("esquema.dbml")
-
-catalogo = read_dbml_file("esquema.dbml")
-print(catalogo == result.catalog, catalogo.source.engine, len(catalogo.tables))
+leido = sg.load("esquema.dbml")
+print(leido == catalogo, leido.source.engine, len(leido.tables))
 ```
 
 ```text
@@ -253,7 +247,7 @@ Table pedidos {
 ```
 
 ```python
-externo = read_dbml_file("tienda.dbml")
+externo = sg.load("tienda.dbml")
 print(externo.source, externo.extracted_at)
 for aviso in externo.warnings:
     print(aviso.code, aviso.message, aviso.objects)

@@ -142,7 +142,7 @@ Lee tablas, columnas, tipos, PK, FK e índices, y escribe un archivo DBML que se
 | `--cache` | Guarda los metadatos en la caché del usuario y los reutiliza durante 24 horas |
 | `--force-refresh` | Con `--cache`, descarta lo guardado y vuelve a leer la base |
 
-Con `-o esquema.json`, `extract` escribe el catálogo: los mismos metadatos en JSON con un contrato versionado (`scavengr.catalog/v1`), para que los lea otro programa, sin nada fuera. Desde Python, el resultado de `extract` lo trae en `catalog`. El DBML lo lleva incrustado al final, en un comentario, así que `read_dbml_file` vuelve de un DBML al catálogo sin pérdida; un DBML de otra herramienta también se lee, con avisos de lo que no trae. Ver [Catálogo](https://scavengr.jsonrivera.dev/docs/guide/catalog/).
+Con `-o esquema.json`, `extract` escribe el catálogo: los mismos metadatos en JSON con un contrato versionado (`scavengr.catalog/v1`), para que los lea otro programa, sin nada fuera. Desde Python, `sg.scan` lo devuelve (ver [Desde Python](#desde-python)). El DBML lo lleva incrustado al final, en un comentario, así que `sg.load` vuelve de un DBML al catálogo sin pérdida; un DBML de otra herramienta también se lee, con avisos de lo que no trae. Ver [Catálogo](https://scavengr.jsonrivera.dev/docs/guide/catalog/).
 
 La caché vive en la carpeta de caché del usuario (`%LOCALAPPDATA%\Scavengr\Cache` en Windows, `~/.cache/scavengr` en Linux, `~/Library/Caches/Scavengr` en macOS; `SCAVENGR_CACHE_DIR` la cambia). Guarda en JSON solo la estructura de la base, nunca valores de las filas ni contraseñas, con una entrada por tipo, host, puerto, base y usuario. Lo vencido se borra solo; `scavengr cache info` muestra qué hay y `scavengr cache clear` lo borra.
 
@@ -174,6 +174,24 @@ Crea el archivo `.env` con la plantilla. Si ya existe, pregunta antes de sobresc
 
 Muestra la versión de Scavengr y de Python, los drivers instalados de cada motor (o la orden para instalar el que falte, con el gestor que instaló Scavengr), qué archivos `.env` se cargarían (nunca su contenido), la carpeta de la caché y los enlaces a la documentación. Avisa, sin tocar nada, de otras instalaciones de Scavengr en el `PATH`. Sirve para revisar el entorno o adjuntarlo a un reporte.
 
+### Desde Python
+
+La fachada `import scavengr as sg` hace lo mismo que la CLI, una función por paso. El paquete trae sus tipos (`py.typed`):
+
+```python
+import scavengr as sg
+
+catalogo = sg.scan(env_file="lector.env")   # o una URL de SQLAlchemy, un Engine o nada
+for aviso in catalogo.warnings:
+    print(aviso.code, aviso.message)
+sg.export(catalogo, "esquema.dbml")         # o .json
+sg.dictionary(catalogo, "diccionario.xlsx")
+sg.report(catalogo, "informe.json")
+otro = sg.load("esquema.dbml")              # DBML o JSON
+```
+
+Los errores se lanzan como `sg.ScavengrError` (con subclases como `sg.ConnectionFailed` o `sg.InvalidDBML`), y los riesgos de la conexión, como un usuario de SQL Server que puede escribir, se avisan con `sg.ScavengrSecurityWarning`. Ver [Usar Scavengr desde Python](https://scavengr.jsonrivera.dev/docs/guide/library/).
+
 ## Permisos en la base de datos
 
 Scavengr solo ejecuta consultas de lectura sobre el catálogo del motor. En PostgreSQL y MySQL/MariaDB abre la sesión en modo de solo lectura, así que no puede escribir aunque el usuario tenga permisos. SQL Server no tiene ese modo: si el usuario puede escribir, `extract` lo avisa. En cualquier motor, lo recomendable es un usuario sin permisos de escritura.
@@ -197,7 +215,7 @@ pre-commit install
 | `docker compose -f tests/lab/docker-compose.yml up -d --wait` | Levanta el laboratorio: PostgreSQL 16, MariaDB 10.11 y SQL Server 2022 |
 | `npm ci --prefix tests/lab` | Instala `@dbml/core`, el parser oficial de DBML (una vez) |
 | `pytest tests/integration -m lab -q` | Pruebas contra el laboratorio |
-| `ruff check scavengr tests scripts` | pycodestyle, pyflakes, bugbear, pyupgrade y el orden de los imports, con líneas de 88 columnas. Bloquea en CI |
+| `ruff check scavengr tests scripts examples` | pycodestyle, pyflakes, bugbear, pyupgrade y el orden de los imports, con líneas de 88 columnas. Bloquea en CI |
 | `ruff format scavengr tests scripts` | Da formato al código (88 columnas); en CI, `--check` bloquea |
 | `bandit -r scavengr -ll` | Problemas de seguridad de severidad media o alta. Bloquea en CI |
 | `mypy scavengr` | Tipos, en modo estricto. Bloquea en CI |

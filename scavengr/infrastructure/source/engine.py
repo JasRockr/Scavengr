@@ -16,7 +16,8 @@ import logging
 from typing import Any
 
 from sqlalchemy import Engine, create_engine, event
-from sqlalchemy.engine import URL
+from sqlalchemy.engine import URL, make_url
+from sqlalchemy.exc import ArgumentError
 from sqlalchemy.pool import NullPool
 
 from scavengr.infrastructure.database.connector import (
@@ -24,7 +25,7 @@ from scavengr.infrastructure.database.connector import (
     driver_unavailable,
 )
 from scavengr.utils.constants import DatabaseDefaults
-from scavengr.utils.exceptions import UnsupportedSource
+from scavengr.utils.exceptions import ConfigError, UnsupportedSource
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +90,73 @@ def build_url(config: dict[str, Any]) -> URL:
         database=config.get("name"),
         query=query,
     )
+
+
+# Backend de una URL de SQLAlchemy → motor de Scavengr
+_BACKENDS = {
+    "postgresql": "postgresql",
+    "mysql": "mysql",
+    "mariadb": "mysql",
+    "mssql": "mssql",
+}
+
+
+def config_from_url(url: str | URL) -> dict[str, Any]:
+    """La configuración de Scavengr de una URL de SQLAlchemy.
+
+    Solo cuenta el motor (``postgresql``, ``mysql``/``mariadb``, ``mssql``): el driver
+    lo elige Scavengr, como con el ``.env``. De SQL Server se leen ``driver``,
+    ``Encrypt`` y ``TrustServerCertificate`` de la query. Ningún mensaje de error
+    lleva la URL, que puede llevar la contraseña.
+
+    Args:
+        url: La URL, en texto (``postgresql+psycopg2://usuario:clave@host:5433/base``)
+            o como ``sqlalchemy.engine.URL``.
+
+    Returns:
+        dict: La configuración, la misma forma que ``EnvConfigManager.get_db_config``.
+
+    Raises:
+        ConfigError: Si el texto no es una URL o trae ``odbc_connect`` (llevaría la
+            contraseña dentro de una cadena que ``str(url)`` muestra, F2).
+        UnsupportedSource: Si el motor no es PostgreSQL, MySQL ni SQL Server.
+    """
+    if isinstance(url, str):
+        try:
+            url = make_url(url)
+        except ArgumentError:
+            raise ConfigError(
+                "La URL de la base no es una URL de SQLAlchemy válida "
+                "(motor://usuario:clave@host:puerto/base)."
+            ) from None
+    query = {key.lower(): value for key, value in url.query.items()}
+    if "odbc_connect" in query:
+        raise ConfigError(
+            "La URL trae odbc_connect, que lleva la contraseña dentro de la cadena "
+            "ODBC: arma la URL por partes (usuario, clave, host, puerto, base y "
+            "driver en la query) o pasa la configuración."
+        )
+    backend = url.get_backend_name()
+    if backend not in _BACKENDS:
+        raise UnsupportedSource(f"Tipo de base de datos no soportado: {backend}")
+    config: dict[str, Any] = {
+        "type": _BACKENDS[backend],
+        "host": url.host,
+        "port": url.port,
+        "name": url.database,
+        "user": url.username,
+        "password": url.password,
+    }
+    if config["type"] == "mssql":
+        for key, name in (
+            ("driver", "driver"),
+            ("encrypt", "encrypt"),
+            ("trustservercertificate", "trust_server_certificate"),
+        ):
+            value = query.get(key)
+            if value is not None:
+                config[name] = value if isinstance(value, str) else value[0]
+    return {key: value for key, value in config.items() if value is not None}
 
 
 def _read_only_failed(record: Any, error: Exception) -> None:

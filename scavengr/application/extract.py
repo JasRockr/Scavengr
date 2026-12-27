@@ -15,7 +15,6 @@ Author: Json Rivera
 """
 
 import logging
-import os
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -24,17 +23,16 @@ from typing import Any
 from pydantic import ValidationError as PydanticValidationError
 from sqlalchemy import Engine
 
-from scavengr.application.catalog_input import is_catalog_path
+from scavengr.application.export import ExportResult, export_catalog
 from scavengr.catalog import UNEXTRACTED_KINDS, Catalog
 from scavengr.core import catalog_warnings
 from scavengr.infrastructure.cache import MetadataCache
-from scavengr.infrastructure.formatters import DBMLFormatter
-from scavengr.infrastructure.formatters.dbml_formatter import DBMLCounts
 from scavengr.infrastructure.source import (
     ScanResult,
     create_engine_from_config,
     scan,
 )
+from scavengr.utils.validators import is_catalog_path
 
 logger = logging.getLogger(__name__)
 
@@ -181,28 +179,34 @@ class ExtractMetadata:
                         {"catalog": catalog.model_dump(mode="json", by_alias=True)},
                     )
 
-            if is_catalog_path(output_path):
-                # El catálogo tal cual, en JSON (D5): nada queda fuera
-                counts = self._write_catalog(catalog, output_path)
-                warnings = self._catalog_warnings(catalog)
-            else:
-                # El DBML sale directo del catálogo, con lo que no se pudo ver
-                # comentado (N30)
-                formatter = self._generate_dbml(catalog, output_path)
-                counts = formatter.counts
-                warnings = self._visibility_warnings(formatter)
-            file_size = os.path.getsize(output_path)
+            # El catálogo en JSON (D5), o el DBML con lo que no se pudo ver comentado
+            # (N30)
+            self._step(
+                "Escribiendo el catálogo…"
+                if is_catalog_path(output_path)
+                else "Escribiendo el DBML…"
+            )
+            exported = export_catalog(
+                catalog,
+                output_path,
+                project_name=str(
+                    self.generation_config.get("source_system", {}).get(
+                        "name", "Unknown"
+                    )
+                ),
+                generated_at=datetime.now(),
+            )
 
             result = ExtractionResult(
                 success=True,
                 output_path=output_path,
-                tables_count=counts.tables,
-                columns_count=counts.columns,
-                relationships_count=counts.relationships,
-                indexes_count=counts.indexes,
-                file_size=file_size,
+                tables_count=exported.tables,
+                columns_count=exported.columns,
+                relationships_count=exported.relationships,
+                indexes_count=exported.indexes,
+                file_size=exported.file_size,
                 from_cache=from_cache,
-                warnings=warnings,
+                warnings=self._warnings(catalog, exported),
                 security_warnings=(
                     list(scan_result.security_warnings) if scan_result else []
                 ),
@@ -258,33 +262,22 @@ class ExtractMetadata:
         self.engine = create_engine_from_config(self.db_config)
         return scan(self.engine, progress=self._progress)
 
-    def _visibility_warnings(self, formatter: DBMLFormatter) -> list[str]:
+    @staticmethod
+    def _warnings(catalog: Catalog, exported: ExportResult) -> list[str]:
         """Avisos de visibilidad incompleta: nunca un éxito silencioso con datos a
         medias.
 
-        Args:
-            formatter: El que escribió el DBML, con los avisos de su cabecera, los
-                objetos no extraídos y lo que no pudo escribir tal cual.
-
-        Returns:
-            List[str]: Avisos para ``ExtractionResult.warnings``.
+        Los del catálogo (en el DBML, sin las FK fuera del catálogo, que van entre lo
+        que el DBML deja comentado), lo no extraído y lo que el DBML no pudo
+        escribir tal cual.
         """
-        warnings = list(formatter.visibility_warnings)
-        unextracted = catalog_warnings.summarize_unextracted(formatter.unextracted)
-        if unextracted:
-            warnings.append(
-                f"La base tiene objetos que esta versión no extrae: {unextracted}. "
-                "Van listados al inicio del DBML."
-            )
-        warnings.extend(formatter.gaps)
-        return warnings
-
-    @staticmethod
-    def _catalog_warnings(catalog: Catalog) -> list[str]:
-        """Los avisos de una extracción a JSON: los mismos de visibilidad que con un
-        DBML, y lo no extraído, que va en ``unextracted`` del catálogo. No hay nada
-        que el JSON no pueda escribir."""
-        warnings = [w.message for w in catalog.warnings if w.code != "unextracted"]
+        json_output = exported.format == "json"
+        warnings = [
+            w.message
+            for w in catalog.warnings
+            if w.code != "unextracted"
+            and (json_output or w.code != "fk_outside_catalog")
+        ]
         unextracted = catalog_warnings.summarize_unextracted(
             sorted(
                 (_UNEXTRACTED_LABELS.get(item.kind, "otro objeto"), item.name)
@@ -292,66 +285,22 @@ class ExtractMetadata:
             )
         )
         if unextracted:
+            where = (
+                "Van en `unextracted` del catálogo."
+                if json_output
+                else "Van listados al inicio del DBML."
+            )
             warnings.append(
                 f"La base tiene objetos que esta versión no extrae: {unextracted}. "
-                "Van en `unextracted` del catálogo."
+                f"{where}"
             )
+        warnings.extend(exported.warnings)
         return warnings
-
-    def _write_catalog(self, catalog: Catalog, output_path: str) -> DBMLCounts:
-        """Escribe el catálogo en JSON (legible, UTF-8, fin de línea ``\\n``).
-
-        Returns:
-            DBMLCounts: Tablas (todas, también las que no tienen columnas visibles),
-            columnas, FK e índices del catálogo.
-        """
-        logger.info("Escribiendo el catálogo JSON...")
-        self._step("Escribiendo el catálogo…")
-        output_dir = os.path.dirname(output_path)
-        if output_dir and not os.path.exists(output_dir):
-            os.makedirs(output_dir, exist_ok=True)
-        with open(output_path, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(catalog.to_json())
-        logger.info(f"Catálogo guardado: {output_path}")
-        return DBMLCounts(
-            tables=len(catalog.tables),
-            columns=sum(len(table.columns) for table in catalog.tables),
-            relationships=sum(len(table.foreign_keys) for table in catalog.tables),
-            indexes=sum(len(table.indexes) for table in catalog.tables),
-        )
 
     def _step(self, message: str) -> None:
         """Avisa el paso en curso a quien llama, si pidió saberlo."""
         if self._progress:
             self._progress(message)
-
-    def _generate_dbml(self, catalog: Catalog, output_path: str) -> DBMLFormatter:
-        """Escribe el DBML del catálogo.
-
-        Args:
-            catalog: El catálogo de la base.
-            output_path: Ruta del archivo de salida.
-
-        Returns:
-            DBMLFormatter: El que lo escribió, con sus avisos y recuentos.
-        """
-        logger.info("Generando archivo DBML...")
-        self._step("Escribiendo el DBML…")
-
-        output_dir = os.path.dirname(output_path)
-        if output_dir and not os.path.exists(output_dir):
-            os.makedirs(output_dir, exist_ok=True)
-
-        formatter = DBMLFormatter(
-            catalog,
-            project_name=str(
-                self.generation_config.get("source_system", {}).get("name", "Unknown")
-            ),
-            generated_at=datetime.now(),
-        )
-        formatter.save_to_file(output_path)
-        logger.info(f"Archivo DBML guardado: {output_path}")
-        return formatter
 
     def _disconnect(self) -> None:
         """Libera el ``Engine`` (y su conexión, si quedó alguna)."""

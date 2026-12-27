@@ -25,7 +25,12 @@ from scavengr.application.catalog_input import read_schema
 from scavengr.catalog import Catalog
 from scavengr.core.services import StatisticsAnalyzerService
 from scavengr.infrastructure.exporters.cell_safety import CellGuard
-from scavengr.utils.exceptions import InvalidFormatError, ScavengrError
+from scavengr.utils.exceptions import (
+    InvalidFormatError,
+    MissingDependency,
+    ProcessingError,
+    ScavengrError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +105,26 @@ class GenerateReport:
         self._input_warnings: list[str] = []
         self._output_warnings: list[str] = []
 
+    def run(self, input_path: str | Catalog, output_path: str) -> ReportResult:
+        """Genera el informe y lanza los errores en lugar de devolverlos.
+
+        Lo usa ``sg.report``. Args y resultado, como :meth:`execute`.
+
+        Raises:
+            InvalidFormatError: Si la salida no es ``.xlsx`` ni ``.json``.
+            FileNotFoundError, InputTooLarge, InvalidCatalog, InvalidDBML: Si la
+                entrada no se puede leer.
+            MissingDependency: Si falta openpyxl para el Excel.
+            ProcessingError: Si no se puede escribir, o ante otro fallo.
+        """
+        try:
+            return self._generate(input_path, output_path)
+        except ScavengrError:
+            raise
+        except Exception as e:
+            logger.debug("Error generando el informe", exc_info=True)
+            raise ProcessingError("la generación del informe", str(e)) from e
+
     def execute(self, input_path: str | Catalog, output_path: str) -> ReportResult:
         """Ejecutar la generación de informe analítico.
 
@@ -112,75 +137,57 @@ class GenerateReport:
             ReportResult: Resultado de la operación con estadísticas.
 
         Los errores no se lanzan: llegan con ``success=False`` y el mensaje en
-        ``error_message``. Solo se aceptan las extensiones ``.xlsx`` y ``.json``; con
-        cualquier otra no se escribe nada.
+        ``error_message`` (:meth:`run` los lanza). Solo se aceptan las extensiones
+        ``.xlsx`` y ``.json``; con cualquier otra no se escribe nada.
         """
         try:
-            if isinstance(input_path, str):
-                logger.info(f"Iniciando generación de informe desde: {input_path}")
-
-            # El formato se decide antes de cualquier trabajo: una extensión que no es
-            # .xlsx ni .json no debe terminar en un archivo con otro contenido (N6)
-            try:
-                output_format = self._detect_output_format(output_path)
-            except InvalidFormatError as e:
-                logger.debug(str(e))
-                return ReportResult(success=False, error_message=str(e))
-
-            # El catálogo (de un DBML o de un JSON) y sus avisos que afectan al
-            # informe (A5); un archivo que no existe o no se puede leer dice por qué
-            try:
-                schema, self._input_warnings = read_schema(input_path)
-            except ScavengrError as e:
-                logger.debug(str(e))
-                return ReportResult(success=False, error_message=str(e))
-
-            # Generar análisis estadístico avanzado
-            logger.info("Analizando esquema con estadísticas avanzadas...")
-            advanced_stats = self.stats_service.analyze_schema(schema)
-
-            # Generar metadatos del informe
-            metadata = self._generate_metadata(input_path, output_path)
-
-            # Crear directorio de salida si no existe
-            self._ensure_output_directory(output_path)
-
-            # Generar archivo
-            success = self._write_report_file(
-                output_path, output_format, metadata, advanced_stats
-            )
-
-            if not success:
-                error_msg = "No se pudo escribir el archivo de informe"
-                return ReportResult(success=False, error_message=error_msg)
-
-            # Calcular estadísticas del resultado
-            file_size = (
-                os.path.getsize(output_path) if os.path.exists(output_path) else 0
-            )
-            resumen = advanced_stats.get("resumen_general", {})
-            calidad = advanced_stats.get("calidad_datos", {})
-
-            logger.info(f"Informe generado: {output_path}")
-            logger.info(f"Tablas analizadas: {resumen.get('total_tablas', 0)}")
-            logger.info(f"Columnas analizadas: {resumen.get('total_columnas', 0)}")
-            logger.info(f"Score de calidad: {calidad.get('score_general', 0)}%")
-
-            return ReportResult(
-                success=True,
-                output_path=output_path,
-                format=output_format,
-                tables_analyzed=resumen.get("total_tablas", 0),
-                columns_analyzed=resumen.get("total_columnas", 0),
-                quality_score=calidad.get("score_general", 0.0),
-                file_size=file_size,
-                warnings=list(self._input_warnings) + self._output_warnings,
-            )
-
+            return self._generate(input_path, output_path)
+        except ScavengrError as e:
+            logger.debug(str(e))
+            return ReportResult(success=False, error_message=str(e))
         except Exception as e:
             error_msg = f"No se pudo generar el informe: {str(e)}"
             logger.debug(error_msg, exc_info=True)
             return ReportResult(success=False, error_message=error_msg)
+
+    def _generate(self, input_path: str | Catalog, output_path: str) -> ReportResult:
+        """El informe; cualquier fallo se lanza."""
+        if isinstance(input_path, str):
+            logger.info(f"Iniciando generación de informe desde: {input_path}")
+
+        # El formato se decide antes de cualquier trabajo: una extensión que no es
+        # .xlsx ni .json no debe terminar en un archivo con otro contenido (N6)
+        output_format = self._detect_output_format(output_path)
+
+        # El catálogo (de un DBML o de un JSON) y sus avisos que afectan al informe
+        # (A5); un archivo que no existe o no se puede leer dice por qué
+        schema, self._input_warnings = read_schema(input_path)
+
+        logger.info("Analizando esquema con estadísticas avanzadas...")
+        advanced_stats = self.stats_service.analyze_schema(schema)
+        metadata = self._generate_metadata(input_path, output_path)
+        self._ensure_output_directory(output_path)
+        self._write_report_file(output_path, output_format, metadata, advanced_stats)
+
+        file_size = os.path.getsize(output_path) if os.path.exists(output_path) else 0
+        resumen = advanced_stats.get("resumen_general", {})
+        calidad = advanced_stats.get("calidad_datos", {})
+
+        logger.info(f"Informe generado: {output_path}")
+        logger.info(f"Tablas analizadas: {resumen.get('total_tablas', 0)}")
+        logger.info(f"Columnas analizadas: {resumen.get('total_columnas', 0)}")
+        logger.info(f"Score de calidad: {calidad.get('score_general', 0)}%")
+
+        return ReportResult(
+            success=True,
+            output_path=output_path,
+            format=output_format,
+            tables_analyzed=resumen.get("total_tablas", 0),
+            columns_analyzed=resumen.get("total_columnas", 0),
+            quality_score=calidad.get("score_general", 0.0),
+            file_size=file_size,
+            warnings=list(self._input_warnings) + self._output_warnings,
+        )
 
     def _generate_metadata(
         self, input_path: str | Catalog, output_path: str
@@ -241,7 +248,7 @@ class GenerateReport:
         format: str,
         metadata: dict[str, Any],
         stats: dict[str, Any],
-    ) -> bool:
+    ) -> None:
         """Escribir archivo de informe en el formato especificado.
 
         Args:
@@ -250,30 +257,34 @@ class GenerateReport:
             metadata: Metadatos del informe.
             stats: Estadísticas analizadas.
 
-        Returns:
-            True si se escribió exitosamente, False en caso contrario.
+        Raises:
+            MissingDependency: Si falta openpyxl para el Excel.
+            ProcessingError: Si no se puede escribir, con la causa.
         """
         try:
             if format == "xlsx":
-                return self._write_excel_report(output_path, metadata, stats)
+                self._write_excel_report(output_path, metadata, stats)
             else:
-                return self._write_json_report(output_path, metadata, stats)
+                self._write_json_report(output_path, metadata, stats)
+        except ImportError as e:
+            # Sin openpyxl no hay .xlsx; escribir JSON con ese nombre sería mentir (N6)
+            raise MissingDependency(
+                "No se puede generar el Excel: falta openpyxl (pip install openpyxl)"
+            ) from e
         except Exception as e:
-            logger.error(f"Error escribiendo archivo {format}: {str(e)}")
-            return False
+            raise ProcessingError(
+                f"la escritura del informe {output_path}", str(e) or type(e).__name__
+            ) from e
 
     def _write_json_report(
         self, output_path: str, metadata: dict[str, Any], stats: dict[str, Any]
-    ) -> bool:
+    ) -> None:
         """Escribir informe en formato JSON.
 
         Args:
             output_path: Ruta del archivo de salida.
             metadata: Metadatos del informe.
             stats: Estadísticas analizadas.
-
-        Returns:
-            True si se escribió exitosamente.
         """
         import json
 
@@ -283,11 +294,10 @@ class GenerateReport:
             json.dump(report, f, indent=2, ensure_ascii=False)
 
         logger.info(f"Informe JSON generado: {output_path}")
-        return True
 
     def _write_excel_report(
         self, output_path: str, metadata: dict[str, Any], stats: dict[str, Any]
-    ) -> bool:
+    ) -> None:
         """Escribir informe avanzado en formato Excel con múltiples hojas.
 
         Args:
@@ -295,131 +305,119 @@ class GenerateReport:
             metadata: Metadatos del informe.
             stats: Estadísticas analizadas.
 
-        Returns:
-            True si se escribió exitosamente.
+        Raises:
+            ImportError: Si falta openpyxl.
         """
-        try:
-            from openpyxl import Workbook
-            from openpyxl.styles import Font, PatternFill
+        from openpyxl import Workbook
+        from openpyxl.styles import Font, PatternFill
 
-            # Los nombres y tipos vienen de la base o del DBML: ni caracteres que Excel
-            # no admite ni fórmulas (N34)
-            guard = CellGuard(places="hojas")
-            metadata = guard.excel_tree(metadata, "Resumen General")
-            stats = {
-                key: guard.excel_tree(value, _SHEETS.get(key, "Resumen General"))
-                for key, value in stats.items()
-            }
-            wb = Workbook()
+        # Los nombres y tipos vienen de la base o del DBML: ni caracteres que Excel
+        # no admite ni fórmulas (N34)
+        guard = CellGuard(places="hojas")
+        metadata = guard.excel_tree(metadata, "Resumen General")
+        stats = {
+            key: guard.excel_tree(value, _SHEETS.get(key, "Resumen General"))
+            for key, value in stats.items()
+        }
+        wb = Workbook()
 
-            # Estilos reutilizables
-            header_font = Font(bold=True, size=14, color="FFFFFF")
-            header_fill = PatternFill(
-                start_color="366092", end_color="366092", fill_type="solid"
-            )
-            subheader_font = Font(bold=True, size=12)
+        # Estilos reutilizables
+        header_font = Font(bold=True, size=14, color="FFFFFF")
+        header_fill = PatternFill(
+            start_color="366092", end_color="366092", fill_type="solid"
+        )
+        subheader_font = Font(bold=True, size=12)
 
-            # === HOJA 1: RESUMEN GENERAL ===
-            ws_resumen = wb.active
-            ws_resumen.title = "Resumen General"
+        # === HOJA 1: RESUMEN GENERAL ===
+        ws_resumen = wb.active
+        ws_resumen.title = "Resumen General"
 
-            ws_resumen["A1"] = "📊 INFORME DE ANÁLISIS DE BASE DE DATOS"
-            ws_resumen["A1"].font = Font(bold=True, size=18, color="FFFFFF")
-            ws_resumen["A1"].fill = PatternFill(
-                start_color="1F4E78", end_color="1F4E78", fill_type="solid"
-            )
-            ws_resumen.merge_cells("A1:C1")
+        ws_resumen["A1"] = "📊 INFORME DE ANÁLISIS DE BASE DE DATOS"
+        ws_resumen["A1"].font = Font(bold=True, size=18, color="FFFFFF")
+        ws_resumen["A1"].fill = PatternFill(
+            start_color="1F4E78", end_color="1F4E78", fill_type="solid"
+        )
+        ws_resumen.merge_cells("A1:C1")
 
-            # Metadatos
-            row = 3
-            ws_resumen[f"A{row}"] = "Fecha de Generación:"
-            ws_resumen[f"B{row}"] = metadata["fecha_generacion"]
-            row += 1
-            ws_resumen[f"A{row}"] = "Versión Scavengr:"
-            ws_resumen[f"B{row}"] = metadata["version_scavengr"]
-            row += 1
-            ws_resumen[f"A{row}"] = "Usuario:"
-            ws_resumen[f"B{row}"] = metadata["usuario"]
+        # Metadatos
+        row = 3
+        ws_resumen[f"A{row}"] = "Fecha de Generación:"
+        ws_resumen[f"B{row}"] = metadata["fecha_generacion"]
+        row += 1
+        ws_resumen[f"A{row}"] = "Versión Scavengr:"
+        ws_resumen[f"B{row}"] = metadata["version_scavengr"]
+        row += 1
+        ws_resumen[f"A{row}"] = "Usuario:"
+        ws_resumen[f"B{row}"] = metadata["usuario"]
 
-            # Resumen General
-            row += 2
-            resumen = stats["resumen_general"]
-            ws_resumen[f"A{row}"] = "MÉTRICAS GENERALES"
-            ws_resumen[f"A{row}"].font = subheader_font
-            row += 1
+        # Resumen General
+        row += 2
+        resumen = stats["resumen_general"]
+        ws_resumen[f"A{row}"] = "MÉTRICAS GENERALES"
+        ws_resumen[f"A{row}"].font = subheader_font
+        row += 1
 
-            metricas_generales = [
-                ("📋 Total de Tablas", resumen["total_tablas"]),
-                ("📊 Total de Columnas", resumen["total_columnas"]),
-                ("🔗 Total de Relaciones", resumen["total_relaciones"]),
-                ("📈 Promedio Columnas/Tabla", resumen["promedio_columnas_por_tabla"]),
-                ("🏢 Tablas Maestras", resumen["tablas_maestras"]),
-                ("💼 Tablas Transaccionales", resumen["tablas_transaccionales"]),
-            ]
+        metricas_generales = [
+            ("📋 Total de Tablas", resumen["total_tablas"]),
+            ("📊 Total de Columnas", resumen["total_columnas"]),
+            ("🔗 Total de Relaciones", resumen["total_relaciones"]),
+            ("📈 Promedio Columnas/Tabla", resumen["promedio_columnas_por_tabla"]),
+            ("🏢 Tablas Maestras", resumen["tablas_maestras"]),
+            ("💼 Tablas Transaccionales", resumen["tablas_transaccionales"]),
+        ]
 
-            for label, valor in metricas_generales:
-                ws_resumen[f"A{row}"] = label
-                ws_resumen[f"B{row}"] = valor
-                ws_resumen[f"A{row}"].font = Font(bold=True)
-                row += 1
-
-            # Score de Calidad
-            row += 1
-            calidad = stats["calidad_datos"]
-            ws_resumen[f"A{row}"] = "SCORE DE CALIDAD"
-            ws_resumen[f"A{row}"].font = subheader_font
+        for label, valor in metricas_generales:
+            ws_resumen[f"A{row}"] = label
+            ws_resumen[f"B{row}"] = valor
+            ws_resumen[f"A{row}"].font = Font(bold=True)
             row += 1
 
-            ws_resumen[f"A{row}"] = "⭐ Score General"
-            ws_resumen[f"B{row}"] = f"{calidad['score_general']}%"
-            ws_resumen[f"B{row}"].font = Font(
-                bold=True,
-                size=14,
-                color="FF0000" if calidad["score_general"] < 50 else "00B050",
-            )
+        # Score de Calidad
+        row += 1
+        calidad = stats["calidad_datos"]
+        ws_resumen[f"A{row}"] = "SCORE DE CALIDAD"
+        ws_resumen[f"A{row}"].font = subheader_font
+        row += 1
 
-            ws_resumen.column_dimensions["A"].width = 30
-            ws_resumen.column_dimensions["B"].width = 20
+        ws_resumen[f"A{row}"] = "⭐ Score General"
+        ws_resumen[f"B{row}"] = f"{calidad['score_general']}%"
+        ws_resumen[f"B{row}"].font = Font(
+            bold=True,
+            size=14,
+            color="FF0000" if calidad["score_general"] < 50 else "00B050",
+        )
 
-            # === HOJA 2: CALIDAD DE DATOS ===
-            ws_calidad = wb.create_sheet("Calidad de Datos")
-            self._write_quality_sheet(
-                ws_calidad, header_font, header_fill, stats["calidad_datos"]
-            )
+        ws_resumen.column_dimensions["A"].width = 30
+        ws_resumen.column_dimensions["B"].width = 20
 
-            # === HOJA 3: DISTRIBUCIÓN DE TIPOS ===
-            ws_tipos = wb.create_sheet("Tipos de Datos")
-            self._write_types_sheet(
-                ws_tipos, header_font, header_fill, stats["distribucion_tipos"]
-            )
+        # === HOJA 2: CALIDAD DE DATOS ===
+        ws_calidad = wb.create_sheet("Calidad de Datos")
+        self._write_quality_sheet(
+            ws_calidad, header_font, header_fill, stats["calidad_datos"]
+        )
 
-            # === HOJA 4: SEGURIDAD ===
-            ws_seguridad = wb.create_sheet("Seguridad")
-            self._write_security_sheet(
-                ws_seguridad, header_font, header_fill, stats["seguridad_sensibilidad"]
-            )
+        # === HOJA 3: DISTRIBUCIÓN DE TIPOS ===
+        ws_tipos = wb.create_sheet("Tipos de Datos")
+        self._write_types_sheet(
+            ws_tipos, header_font, header_fill, stats["distribucion_tipos"]
+        )
 
-            # === HOJA 5: RECOMENDACIONES ===
-            ws_recs = wb.create_sheet("Recomendaciones")
-            self._write_recommendations_sheet(
-                ws_recs, header_font, header_fill, stats["recomendaciones"]
-            )
+        # === HOJA 4: SEGURIDAD ===
+        ws_seguridad = wb.create_sheet("Seguridad")
+        self._write_security_sheet(
+            ws_seguridad, header_font, header_fill, stats["seguridad_sensibilidad"]
+        )
 
-            guard.workbook(wb)
-            self._output_warnings = guard.warnings()
-            wb.save(output_path)
-            logger.info(f"Informe Excel generado: {output_path}")
-            return True
+        # === HOJA 5: RECOMENDACIONES ===
+        ws_recs = wb.create_sheet("Recomendaciones")
+        self._write_recommendations_sheet(
+            ws_recs, header_font, header_fill, stats["recomendaciones"]
+        )
 
-        except ImportError:
-            # Sin openpyxl no hay .xlsx; escribir JSON con ese nombre sería mentir (N6)
-            logger.error(
-                "No se puede generar el Excel: falta openpyxl (pip install openpyxl)"
-            )
-            return False
-        except Exception as e:
-            logger.error(f"Error generando Excel: {str(e)}")
-            return False
+        guard.workbook(wb)
+        self._output_warnings = guard.warnings()
+        wb.save(output_path)
+        logger.info(f"Informe Excel generado: {output_path}")
 
     def _write_quality_sheet(
         self, ws: Any, header_font: Any, header_fill: Any, calidad_datos: dict[str, Any]

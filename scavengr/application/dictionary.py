@@ -37,6 +37,7 @@ from scavengr.core.services import (
     SensitivityAnalyzerService,
 )
 from scavengr.infrastructure.exporters import OutputWriter
+from scavengr.utils.exceptions import ProcessingError, ScavengrError
 
 logger = logging.getLogger(__name__)
 
@@ -122,6 +123,32 @@ class GenerateDictionary:
         self.observation_service = ObservationGeneratorService()
         self.description_service = DescriptionGeneratorService()
 
+    def run(
+        self,
+        input_path: str | Catalog,
+        output_path: str,
+        output_format: str = "excel",
+    ) -> DictionaryResult:
+        """Genera el diccionario y lanza los errores en lugar de devolverlos.
+
+        Lo usa ``sg.dictionary``. Args y resultado, como :meth:`execute`.
+
+        Raises:
+            FileNotFoundError, InputTooLarge, InvalidCatalog, InvalidDBML: Si la
+                entrada no se puede leer.
+            InvalidFormatError: Si el formato no es excel, csv ni json.
+            NotWritable: Si no se puede escribir en la carpeta de salida.
+            MissingDependency: Si falta openpyxl para el Excel.
+            ProcessingError: Si falla la escritura, o ante otro fallo.
+        """
+        try:
+            return self._generate(input_path, output_path, output_format)
+        except ScavengrError:
+            raise
+        except Exception as e:
+            logger.debug("Error generando diccionario", exc_info=True)
+            raise ProcessingError("la generación del diccionario", str(e)) from e
+
     def execute(
         self,
         input_path: str | Catalog,
@@ -139,58 +166,64 @@ class GenerateDictionary:
         Returns:
             DictionaryResult: Resultado de la operación. Los errores (archivo que no
             existe, formato no soportado, fallo al escribir) no se lanzan: llegan con
-            ``success=False`` y el mensaje en ``error_message``.
+            ``success=False`` y el mensaje en ``error_message`` (:meth:`run` los
+            lanza).
         """
         try:
-            if isinstance(input_path, str):
-                logger.info(f"Generando diccionario desde: {input_path}")
-            logger.debug(f"Formato de salida: {output_format.upper()}")
-            logger.debug(f"Archivo destino: {output_path}")
-
-            # Pasos 1 y 2: el catálogo (de un DBML o de un JSON) y sus avisos que
-            # afectan al diccionario (A5)
-            logger.debug("Pasos 1 y 2: leyendo el catálogo...")
-            schema, self._input_warnings = read_schema(input_path)
-            logger.debug(f"Catálogo leído: {len(schema.tables)} tablas")
-
-            # Paso 3: Generar entradas del diccionario
-            logger.debug("Paso 3: Generando entradas del diccionario...")
-            entries = self._generate_dictionary_entries(schema)
-            logger.debug(f"Diccionario generado: {len(entries)} entradas procesadas")
-
-            # Paso 4: Exportar a formato deseado
-            logger.debug(f"Paso 4: Exportando a formato {output_format.upper()}...")
-            self._export_dictionary(entries, output_path, output_format)
-
-            # Paso 5: Construir resultado
-            file_size = os.path.getsize(output_path)
-
-            result = DictionaryResult(
-                success=True,
-                output_path=output_path,
-                entries_count=len(entries),
-                format=output_format,
-                file_size=file_size,
-                warnings=list(self._input_warnings)
-                + self._field_warnings()
-                + self._output_warnings,
-                sensitivity_counts={
-                    nivel: sum(1 for e in entries if e.get("SENSIBILIDAD") == nivel)
-                    for nivel in ("CRÍTICO", "ALTO", "MEDIO", "BAJO")
-                },
-            )
-
-            logger.info(
-                f"Diccionario generado: "
-                f"{result.entries_count} entradas en formato {output_format}"
-            )
-
-            return result
-
+            return self._generate(input_path, output_path, output_format)
         except Exception as e:
             logger.debug("Error generando diccionario", exc_info=True)
 
             return DictionaryResult(success=False, error_message=str(e))
+
+    def _generate(
+        self, input_path: str | Catalog, output_path: str, output_format: str
+    ) -> DictionaryResult:
+        """El diccionario; cualquier fallo se lanza."""
+        if isinstance(input_path, str):
+            logger.info(f"Generando diccionario desde: {input_path}")
+        logger.debug(f"Formato de salida: {output_format.upper()}")
+        logger.debug(f"Archivo destino: {output_path}")
+
+        # Pasos 1 y 2: el catálogo (de un DBML o de un JSON) y sus avisos que
+        # afectan al diccionario (A5)
+        logger.debug("Pasos 1 y 2: leyendo el catálogo...")
+        schema, self._input_warnings = read_schema(input_path)
+        logger.debug(f"Catálogo leído: {len(schema.tables)} tablas")
+
+        # Paso 3: Generar entradas del diccionario
+        logger.debug("Paso 3: Generando entradas del diccionario...")
+        entries = self._generate_dictionary_entries(schema)
+        logger.debug(f"Diccionario generado: {len(entries)} entradas procesadas")
+
+        # Paso 4: Exportar a formato deseado
+        logger.debug(f"Paso 4: Exportando a formato {output_format.upper()}...")
+        self._export_dictionary(entries, output_path, output_format)
+
+        # Paso 5: Construir resultado
+        file_size = os.path.getsize(output_path)
+
+        result = DictionaryResult(
+            success=True,
+            output_path=output_path,
+            entries_count=len(entries),
+            format=output_format,
+            file_size=file_size,
+            warnings=list(self._input_warnings)
+            + self._field_warnings()
+            + self._output_warnings,
+            sensitivity_counts={
+                nivel: sum(1 for e in entries if e.get("SENSIBILIDAD") == nivel)
+                for nivel in ("CRÍTICO", "ALTO", "MEDIO", "BAJO")
+            },
+        )
+
+        logger.info(
+            f"Diccionario generado: "
+            f"{result.entries_count} entradas en formato {output_format}"
+        )
+
+        return result
 
     def _generate_dictionary_entries(
         self, schema: DatabaseSchema
