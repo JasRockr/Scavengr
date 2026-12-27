@@ -146,7 +146,7 @@ $ scavengr extract --env-file pg.env -o esquema.dbml
 Configuración cargada desde: pg.env
 Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
-DBML generado: esquema.dbml (9 tablas, 38 columnas, 4 relaciones, 4,021 bytes)
+DBML generado: esquema.dbml (9 tablas, 38 columnas, 4 relaciones, 3,993 bytes)
 ```
 
 Con `-o esquema.json` escribe el catálogo, con todo lo que se extrajo; `dictionary`, `report` y `validate` lo leen igual que el DBML (ver [Catálogo](catalog.md#usarlo-en-los-demas-comandos)):
@@ -156,7 +156,7 @@ $ scavengr extract --env-file pg.env -o esquema.json
 Configuración cargada desde: pg.env
 Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
-Catálogo generado: esquema.json (9 tablas, 38 columnas, 4 relaciones, 12,674 bytes)
+Catálogo generado: esquema.json (9 tablas, 38 columnas, 4 relaciones, 12,647 bytes)
 ```
 
 Con `--cache`, si los metadatos salen de la caché, el resumen termina en `desde la caché` y no hay conexión a la base.
@@ -168,7 +168,7 @@ $ scavengr extract --env-file lector.env -o esquema.dbml
 Configuración cargada desde: lector.env
 Base de datos: mssql en localhost:14333
 Aviso: No se ven los valores por defecto de 2 columnas (dbo.clientes.saldo, ventas.pedidos.estado): falta el permiso VIEW DEFINITION. Esos default no se extraen.
-DBML generado: esquema.dbml (6 tablas, 21 columnas, 4 relaciones, 3,423 bytes)
+DBML generado: esquema.dbml (6 tablas, 21 columnas, 4 relaciones, 3,395 bytes)
 ```
 
 También avisa si no ve ninguna tabla o si ninguna tabla tiene llave primaria visible. Estos avisos van también comentados al inicio del DBML, para que quien reciba el archivo sin ver la consola sepa que puede estar incompleto:
@@ -217,14 +217,14 @@ Table ventas.v_resumen {
 
 `validate` no pide llave primaria a una tabla cuya nota empieza por `Vista en la base`. Lo que esta versión todavía no extrae (tablas foráneas, vistas materializadas, tablas sin columnas, funciones, procedimientos y triggers) se lista al inicio del DBML, en `// Objetos de la base que esta versión no extrae:`, y se avisa con su recuento.
 
-Al final del DBML va el catálogo de la extracción, comprimido, en unas líneas de comentario. Con él, Scavengr vuelve a leer el DBML sin perder lo que DBML no puede decir: la grafía de los tipos, los nombres de las llaves, los avisos y lo que va comentado (ver [Leer un DBML](catalog.md#leer-un-dbml)). Un hash de lo anterior detecta si el DBML se editó; en ese caso Scavengr lee las tablas del DBML y lo avisa. dbdiagram y los demás programas que leen DBML lo ignoran, porque es un comentario. Lleva lo mismo que el catálogo: nunca host, puerto, usuario ni contraseña. Por eso el archivo pesa más: en el laboratorio de PostgreSQL pasa de 2,058 a 4,021 bytes. Así termina (los datos, recortados):
+Al final del DBML va el catálogo de la extracción, comprimido, en unas líneas de comentario. Con él, Scavengr vuelve a leer el DBML sin perder lo que DBML no puede decir: la grafía de los tipos, los nombres de las llaves, los avisos y lo que va comentado (ver [Leer un DBML](catalog.md#leer-un-dbml)). Un hash de lo anterior detecta si el DBML se editó; en ese caso Scavengr lee las tablas del DBML y lo avisa. dbdiagram y los demás programas que leen DBML lo ignoran, porque es un comentario. Lleva lo mismo que el catálogo: nunca host, puerto, usuario ni contraseña. Por eso el archivo pesa más: en el laboratorio de PostgreSQL pasa de 2,058 a 3,993 bytes. Así termina (los datos, recortados):
 
 ```text
-// scavengr-catalog v1 sha256=50cd50ce0f8fa5c9beb3796b4a088af0618d05252855f2ac48ec9a2d45606055
+// scavengr-catalog v1 sha256=ee0d99a80d92e1ceb2db19ed74947c4166353dc452f9ef6538a8734cd8cc6e4e
 // Catálogo scavengr.catalog/v1 de este DBML, comprimido. Scavengr lo lee
 // sin pérdida mientras el DBML no cambie; si se edita, lee las tablas del
 // DBML y lo avisa.
-// eNrtWU1zszYQ/iseLkmmfl1D7CTm2o9be+j01E6GkaW1rfcVEhGCJM3kv3cFBoMNFIw97aFHS2gf
+// eNrtWctu6zYQ/RWDmziAr2s5cZxo28euXRRdtQgEmhrbvJciFYpSkgb59w4l62VLupJlo110aYqc
 // ...
 ```
 
@@ -237,7 +237,7 @@ $ scavengr extract --env-file pg.env -o esquema.dbml
 Configuración cargada desde: pg.env
 Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
-DBML generado: esquema.dbml (9 tablas, 38 columnas, 4 relaciones, 4,021 bytes)
+DBML generado: esquema.dbml (9 tablas, 38 columnas, 4 relaciones, 3,993 bytes)
 ```
 
 SQL Server no permite abrir la sesión en solo lectura. Si el usuario puede escribir, `extract` termina con un aviso de seguridad en un recuadro, al final de la salida para que no se pierda:
@@ -246,7 +246,7 @@ SQL Server no permite abrir la sesión en solo lectura. Si el usuario puede escr
 $ scavengr extract --env-file sa.env -o esquema.dbml
 Configuración cargada desde: sa.env
 Base de datos: mssql en localhost:14333
-DBML generado: esquema.dbml (6 tablas, 21 columnas, 4 relaciones, 3,084 bytes)
+DBML generado: esquema.dbml (6 tablas, 21 columnas, 4 relaciones, 3,060 bytes)
 +==============================================================================+
 | AVISO DE SEGURIDAD                                                           |
 |                                                                              |
@@ -281,13 +281,13 @@ Muestra o borra la caché que crea `extract --cache`.
 ```text
 $ scavengr cache info
 Caché: C:\Users\ana\AppData\Local\Scavengr\Cache
-3 entradas, 9.3 KB
-  mssql localhost:14333/scv (sa)  hace 1 min  vigente  2.6 KB
-  postgresql localhost:5433/scv (lector)  hace 1 min  vigente  3.9 KB
-  mssql localhost:14333/scv (lector)  hace 1 min  vigente  2.8 KB
+3 entradas, 18.5 KB
+  mssql localhost:14333/scv (sa)  hace 1 min  vigente  5.2 KB
+  postgresql localhost:5433/scv (lector)  hace 1 min  vigente  7.8 KB
+  mssql localhost:14333/scv (lector)  hace 1 min  vigente  5.5 KB
 
 $ scavengr cache clear
-¿Borrar 3 entradas (9.3 KB) de la caché? (y/N): y
+¿Borrar 3 entradas (18.5 KB) de la caché? (y/N): y
 Se borraron 3 entradas de la caché.
 ```
 

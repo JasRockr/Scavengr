@@ -36,8 +36,8 @@ Contra el PostgreSQL del laboratorio, con el usuario de solo lectura:
 ```text
 $ python examples/demo.py pg.env
 postgresql scv: 9 tablas
-esquema.dbml: dbml, 4000 bytes
-esquema.json: json, 12674 bytes
+esquema.dbml: dbml, 3968 bytes
+esquema.json: json, 12647 bytes
 ```
 
 El DBML pesa un poco menos que el de `scavengr extract`, que llama al bloque `Project` con el sistema de origen del `.env`: aquí lleva el nombre de la base. `project_name=` lo cambia.
@@ -103,6 +103,8 @@ También avisa si un `Engine` propio no abrió la sesión en solo lectura. Para 
 ```text
 DeprecationWarning: scavengr.DBMLParser está obsoleto en el primer nivel del paquete y se quita en la 0.6: usa scavengr.load, o impórtalo de scavengr.infrastructure.parsers.DBMLParser.
 ```
+
+Para mypy esos nombres ya no existen: solo la API pública tiene tipos, así que usarlos, o una errata como `sg.scaan`, es un error de tipos y no un `Any`.
 
 Mientras Scavengr esté en alfa (antes de la 1.0), la API de Python puede cambiar en cualquier versión menor; cada cambio va en el [CHANGELOG](../changelog.md) con cómo migrar.
 

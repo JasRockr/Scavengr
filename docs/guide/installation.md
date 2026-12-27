@@ -183,7 +183,7 @@ Con cualquier forma de instalar, además de `pyodbc` necesitas un [driver ODBC d
 
 ```text
 $ scavengr --version
-Scavengr 0.0.5
+Scavengr 0.5.0
 $ scavengr --help
 Uso: scavengr [-h] [-v] [--verbose]
               {extract,validate,dictionary,report,cache,init,info} ...

@@ -8,7 +8,8 @@ Solo la última versión publicada en [PyPI](https://pypi.org/project/scavengr/)
 
 | Versión | Correcciones de seguridad |
 | --- | --- |
-| 0.0.5 y posteriores | Sí, la última publicada |
+| 0.5.0 y posteriores | Sí, la última publicada |
+| 0.0.5 | No. Actualiza a la 0.5.0 |
 | 0.0.4.post1 y anteriores | No. Actualiza: la 0.0.4.post1 fija `python-dotenv==1.1`, afectada por PYSEC-2026-2270 |
 
 ## Cómo reportar una vulnerabilidad
