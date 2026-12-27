@@ -195,3 +195,43 @@ def test_comentarios_sobreviven(lab_env_file, tmp_path):
         if (fila["TABLA"], fila["NOMBRE_DATO"]) == ("public.clientes", "email")
     ]
     assert "Correo de contacto" in email["DESCRIPCION"]
+
+
+@pytest.mark.parametrize("engine", list(CATALOGO))
+def test_indices_y_comentarios_de_tabla_llegan_a_las_salidas(
+    lab_env_file, tmp_path, engine
+):
+    """[A5] Puerta de la Fase 1, al pie de la letra (gate-reviewer, 27 dic 2026): cada
+    índice, restricción UNIQUE y comentario de tabla del catálogo aparece en el
+    diccionario (OBSERVACIONES de sus columnas) y en el informe (``estructura``)."""
+    from scavengr.catalog import read_catalog_file
+
+    config = EnvConfigManager(str(lab_env_file(engine))).get_db_config()
+    entrada = tmp_path / "esquema.json"
+    assert ExtractMetadata(config).execute(str(entrada)).success
+    catalogo = read_catalog_file(str(entrada))
+    observaciones = " ".join(
+        f["OBSERVACIONES"] for f in _diccionario(entrada, tmp_path)
+    )
+    informe = tmp_path / "r.json"
+    assert GenerateReport(version="x").execute(str(entrada), str(informe)).success
+    estructura = {
+        e["tabla"]: e
+        for e in json.loads(informe.read_text(encoding="utf-8"))["analisis"][
+            "estructura"
+        ]
+    }
+
+    for tabla in catalogo.tables:
+        nombre = f"{tabla.schema_name}.{tabla.name}"
+        nombres = {i.name for i in tabla.indexes} | {
+            u.name for u in tabla.unique_constraints
+        }
+        en_informe = {i["nombre"] for i in estructura[nombre]["indices"]}
+        assert nombres <= en_informe, (nombre, nombres - en_informe)
+        for indice in nombres:
+            assert f" {indice} " in observaciones, (nombre, indice)
+        if tabla.comment:
+            assert estructura[nombre]["comentario"] == tabla.comment
+            if tabla.columns:
+                assert f"📋 Tabla: {tabla.comment}" in observaciones

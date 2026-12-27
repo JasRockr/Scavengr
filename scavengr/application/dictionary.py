@@ -18,6 +18,7 @@ Author: Json Rivera
 
 import logging
 import os
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -334,12 +335,25 @@ class GenerateDictionary:
             "SENSIBILIDAD": self.sensitivity_service.analyze_sensitivity(
                 column.name
             ).get("nivel", "BAJO"),
-            "OBSERVACIONES": self.observation_service.generate_observation(
-                column, relationship
-            ),
+            "OBSERVACIONES": self._observations(table, column, relationship),
         }
 
         return entry
+
+    def _observations(
+        self, table: Table, column: Column, relationship: Any | None
+    ) -> str:
+        """Las observaciones del servicio, más los índices que incluyen la columna y
+        el comentario de la tabla (A5: ninguno se pierde en el diccionario)."""
+        observation = self.observation_service.generate_observation(
+            column, relationship
+        )
+        notes = _structure_notes(table, column)
+        if not notes:
+            return observation
+        if observation == "Sin observaciones especiales":
+            return " | ".join(notes)
+        return " | ".join([observation, *notes])
 
     # ---------------- Helper methods para estructura del diccionario ----------------
     def _generate_description(
@@ -458,3 +472,38 @@ class GenerateDictionary:
         self._output_warnings = writer.warnings
 
         logger.info(f"Diccionario exportado: {output_path}")
+
+
+def _mentions(expression: str, column: str) -> bool:
+    """True si la expresión nombra la columna como identificador (``lower(email)``
+    nombra ``email``; ``lower(email2)`` no)."""
+    return (
+        re.search(
+            rf'(?<![\w."]){re.escape(column)}(?![\w"])|"{re.escape(column)}"',
+            expression,
+            re.IGNORECASE,
+        )
+        is not None
+    )
+
+
+def _structure_notes(table: Table, column: Column) -> list[str]:
+    """Los índices de la tabla que incluyen la columna (por nombre, por una expresión
+    que la nombra o en el ``INCLUDE``) y el comentario de la tabla."""
+    notes = []
+    for index in table.indexes:
+        name = index.name or "sin nombre"
+        in_key = any(
+            _mentions(element, column.name) if is_expression else element == column.name
+            for element, is_expression in zip(
+                index.columns, index.expressions, strict=True
+            )
+        )
+        if in_key:
+            unique = " único" if index.unique else ""
+            notes.append(f"🗂 Índice{unique} {name} ({', '.join(index.columns)})")
+        elif column.name in index.include:
+            notes.append(f"🗂 Incluida en el índice {name}")
+    if table.comment:
+        notes.append(f"📋 Tabla: {table.comment}")
+    return notes

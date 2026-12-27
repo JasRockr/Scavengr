@@ -103,7 +103,7 @@ Las advertencias no hacen fallar el comando. Abre el archivo en [dbdiagram.io](h
 
 ```text
 $ scavengr dictionary -i esquema.dbml -o diccionario.xlsx
-Diccionario generado: diccionario.xlsx (38 entradas, EXCEL, 10,506 bytes)
+Diccionario generado: diccionario.xlsx (38 entradas, EXCEL, 10,583 bytes)
 
 $ scavengr report -i esquema.dbml -o informe.xlsx
 Informe generado: informe.xlsx (XLSX, 9 tablas, 38 columnas, calidad 46.22%)
