@@ -136,15 +136,16 @@ class TestEscaneres:
         ]
 
     def test_mysql_tipos_completos(self):
-        connector = _connector([])
-        MySQLScanner(connector).get_columns()
-        assert "COLUMN_TYPE" in connector.execute_query.call_args[0][0]
+        # Desde la 0.5.0 los tipos salen de la consulta de la fuente (PR 1g)
+        from scavengr.infrastructure.source.native import _COLUMNS_SQL
+
+        assert "COLUMN_TYPE" in _COLUMNS_SQL["mysql"]
 
     def test_mssql_tipos_completos(self):
-        connector = _connector([])
-        MSSQLScanner(connector).get_columns()
-        query = connector.execute_query.call_args[0][0]
-        assert "c.scale" in query and "'max'" in query
+        from scavengr.infrastructure.source.native import _COLUMNS_SQL
+
+        assert "c.scale" in _COLUMNS_SQL["mssql"]
+        assert "'max'" in _COLUMNS_SQL["mssql"]
 
 
 class TestDbml:

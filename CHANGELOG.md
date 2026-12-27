@@ -51,8 +51,17 @@ Los cambios notables de cada versión. El formato sigue [Keep a Changelog](https
 
 ### Deprecated
 
-- Los nombres de primer nivel de la 0.0.5 (`scavengr.DBMLParser`, `DBMLFormatter`, `OutputWriter`, `DatabaseConnector`, `MetadataScanner`, `EnvConfigManager`, `Column`, `Table`, `Relationship`, `Index` y `DatabaseSchema`): siguen funcionando, con un `DeprecationWarning` que dice qué usar (la fachada o el módulo de cada uno). Antes de la 0.5.0 se decide cuáles se quitan.
-- `create_connector`, `create_scanner` y las clases `PostgreSQLConnector`, `MySQLConnector` y `MSSQLConnector` (y su alias `SQLServerConnector`) de `scavengr.infrastructure.database`: avisan con un `DeprecationWarning` y se quitan en la 0.7. La extracción usa `create_engine_from_config` y `scan` de `scavengr.infrastructure.source`. Las clases de escáner no avisan: la fuente nueva usa su SQL para los avisos y los objetos no extraídos.
+- Los nombres de primer nivel de la 0.0.5 (`scavengr.DBMLParser`, `DBMLFormatter`, `OutputWriter`, `DatabaseConnector`, `MetadataScanner`, `EnvConfigManager`, `Column`, `Table`, `Relationship`, `Index` y `DatabaseSchema`): siguen funcionando, con un `DeprecationWarning` que dice qué usar (la fachada o el módulo de cada uno). Se quitan en la 0.6.
+
+### Removed
+
+Lo obsoleto o sin uso de la 0.0.5 se quita antes de publicar la 0.5.0 (Scavengr está en alfa: la API de Python puede cambiar en una versión menor, con esta entrada y cómo migrar):
+
+- La pila de base de datos de la 0.0.5: `create_connector`, `create_scanner`, `PostgreSQLConnector`, `MySQLConnector`, `MSSQLConnector` y su alias `SQLServerConnector`, `ConnectionManager` y las claves `DB_PORT` y `DB_DRIVER` en el diccionario de configuración de un conector. Para migrar: `sg.scan` (o `create_engine_from_config` y `scan` de `scavengr.infrastructure.source`). Los escáneres (`MSSQLScanner`, `MySQLScanner`, `PostgreSQLScanner`) y la base `DatabaseConnector` quedan como detalle interno de la fuente, sin `get_columns`, `get_primary_keys`, `get_foreign_keys` (la estructura sale de Inspector), `get_stored_procedures`, `get_triggers`, `get_functions`, `get_table_statistics`, `get_schema_info` ni `close_cursor`, que nada usaba. `driver_unavailable` pasa a `scavengr.infrastructure.source.drivers`.
+- Las interfaces `IFormatter`, `IParser`, `IExporter` e `IMetadataScanner` (`scavengr.core.interfaces`): nadie las implementaba y sus firmas no coincidían con las clases reales. El contrato es el catálogo `scavengr.catalog/v1`.
+- La caché en pickle (`MetadataCache(serialization="pickle")`): cargar un pickle puede ejecutar código (N37). Pedirla da `InvalidFormatError`; la caché es JSON. Los `.pkl` que queden no se abren, `scavengr cache info` los lista como formato anterior y `scavengr cache clear` los borra. `MetadataCache.get_cache_info` también se quita: `list_entries` da lo mismo de cada entrada.
+- `ConfigManager` (`scavengr.config.config_manager`), los getters de valores fijos de `EnvConfigManager` (`get_logging_config`, `get_security_config`, `get_advanced_config` y `get_all_config`), `load_env_config` y `get_database_config`. Para migrar: `EnvConfigManager(...).get_db_config()` y `get_generation_config()`, o `sg.scan(env_file=...)`. `get_generation_config()` ya no devuelve `source_system.version` ni `source_system.environment`; si `SOURCE_SYSTEM_VERSION` o `SOURCE_ENVIRONMENT` siguen en un `.env`, la CLI lo avisa como antes.
+- `provide_user_feedback` (`scavengr.utils.ui_helpers`): la librería no escribe en la consola. Y las constantes sin uso `Messages`, `Commands.INIT`, `DatabaseDefaults.MSSQL_PORT` y `PostgreSQLOIDs`.
 
 ### Fixed
 

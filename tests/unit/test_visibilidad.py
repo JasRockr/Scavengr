@@ -3,8 +3,6 @@ es incompleta, también en el DBML."""
 
 from unittest import mock
 
-import pytest
-
 from scavengr import cli
 from scavengr.application import ExtractMetadata
 from scavengr.application.extract import ExtractionResult
@@ -31,28 +29,13 @@ COLUMNAS = [
 
 
 class _Escaner(MetadataScanner):
-    """Escáner concreto mínimo: devuelve las filas que se le pasan."""
+    """Escáner concreto mínimo, sin índices ni avisos propios."""
 
-    def __init__(self, columnas=(), pks=(), fks=(), indices=()):
+    def __init__(self):
         super().__init__(mock.MagicMock())
-        self.filas = {
-            "columnas": list(columnas),
-            "pks": list(pks),
-            "fks": list(fks),
-            "indices": list(indices),
-        }
-
-    def get_columns(self):
-        return self.filas["columnas"]
-
-    def get_primary_keys(self):
-        return self.filas["pks"]
-
-    def get_foreign_keys(self):
-        return self.filas["fks"]
 
     def get_indexes(self):
-        return self.filas["indices"]
+        return []
 
 
 def _catalogo(pks=(), avisos=(), sin_tablas=False):
@@ -299,34 +282,3 @@ class TestCliSeguridad:
             "Sesión de solo lectura: Scavengr no puede modificar la base." in salida.out
         )
         assert "AVISO DE SEGURIDAD" not in salida.err
-
-
-class TestSchemaInfo:
-    """[N14] get_schema_info agrupa por schema.tabla."""
-
-    @pytest.fixture
-    def scanner(self):
-        return _Escaner(
-            columnas=COLUMNAS,
-            pks=[("public", "clientes", "id", 1), ("rrhh", "clientes", "codigo", 1)],
-            fks=[("fk_x", "rrhh", "clientes", "id", "public", "clientes", "id", 1)],
-        )
-
-    def test_dos_tablas_con_el_mismo_nombre(self, scanner):
-        info = {
-            f"{t['schema']}.{t['table']}": t
-            for t in scanner.get_schema_info()["tables"]
-        }
-
-        assert set(info) == {"public.clientes", "rrhh.clientes"}
-        assert info["public.clientes"]["primary_key"] == ["id"]
-        assert info["rrhh.clientes"]["primary_key"] == ["codigo"]
-        assert info["rrhh.clientes"]["foreign_keys"] == [
-            {
-                "name": "fk_x",
-                "columns": ["id"],
-                "references_table": "public.clientes",
-                "references_columns": ["id"],
-            }
-        ]
-        assert info["public.clientes"]["foreign_keys"] == []

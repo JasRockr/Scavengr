@@ -16,7 +16,6 @@ import pytest
 from scavengr import cli
 from scavengr.application import GenerateDictionary
 from scavengr.application.dictionary import DictionaryResult
-from scavengr.utils.exceptions import ConfigError
 
 DBML = """Table ventas.clientes {
   id int [pk]
@@ -117,54 +116,3 @@ class TestDiccionario:
 
         assert codigo == 0
         assert salida.err.count("Aviso:") == 1 and "la máscara" in salida.err
-
-
-class TestConfigManagerObsoleto:
-    """[N17]"""
-
-    @pytest.fixture
-    def sin_config(self, tmp_path, monkeypatch):
-        for var in [k for k in os.environ if k.startswith("DB_")]:
-            monkeypatch.delenv(var)
-        monkeypatch.chdir(tmp_path)
-        monkeypatch.setenv("HOME", str(tmp_path))
-        monkeypatch.setenv("USERPROFILE", str(tmp_path))
-
-    def _manager(self):
-        from scavengr.config.config_manager import ConfigManager
-
-        with pytest.warns(DeprecationWarning, match="EnvConfigManager"):
-            return ConfigManager()
-
-    def test_obsoleto(self, sin_config):
-        self._manager()
-
-    @pytest.mark.parametrize(
-        "metodo", ["load_config", "get_db_config", "get_available_connections"]
-    )
-    def test_sin_configuracion_es_error(self, sin_config, metodo):
-        with pytest.raises(ConfigError, match="DB_TYPE"):
-            getattr(self._manager(), metodo)()
-
-    def test_valida_las_claves_de_la_configuracion_real(self, sin_config):
-        """Antes exigía DB_TYPE/DB_NAME…, que la configuración normalizada no tiene."""
-        manager = self._manager()
-        normalizada = {
-            "type": "postgresql",
-            "host": "h",
-            "name": "scv",
-            "user": "u",
-            "password": "p",
-        }
-
-        assert manager.validate_connection_config(normalizada) is True
-        with pytest.raises(ConfigError, match="name"):
-            manager.validate_connection_config({**normalizada, "name": ""})
-        with pytest.raises(ConfigError, match="oracle"):
-            manager.validate_connection_config({**normalizada, "type": "oracle"})
-
-    def test_connection_manager_obsoleto(self, sin_config):
-        from scavengr.infrastructure.database.connector import ConnectionManager
-
-        with pytest.warns(DeprecationWarning, match="create_connector"):
-            ConnectionManager()

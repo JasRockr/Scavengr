@@ -15,8 +15,8 @@ RAIZ = Path(__file__).resolve().parents[2]
 # La consola y el proceso son de la CLI
 CLI = {"scavengr/cli.py", "scavengr/__main__.py"}
 
-# Obsoleta desde la 0.0.5 (CHANGELOG, Deprecated) y se retira en la 0.7
-PERMITIDAS = {("scavengr/utils/ui_helpers.py", "provide_user_feedback", "print")}
+# Ninguna excepción: provide_user_feedback, la última, se quitó en la 0.5.0 (PR 1g)
+PERMITIDAS: set[tuple[str, str, str]] = set()
 
 
 def _llamada(nodo: ast.Call) -> str:

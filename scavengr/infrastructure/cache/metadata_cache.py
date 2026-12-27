@@ -8,8 +8,9 @@ extracciones repetidas.
   de trabajo; ``SCAVENGR_CACHE_DIR`` la cambia.
 - Cada entrada se identifica por tipo, host, puerto, base y usuario (nunca la
   contraseña).
-- Se guarda en JSON: leer la caché no puede ejecutar código. ``serialization="pickle"``
-  sigue disponible pero está obsoleto: cargar un pickle sí puede ejecutar código.
+- Se guarda en JSON: leer la caché no puede ejecutar código. La caché en pickle de la
+  0.0.5 se quitó en la 0.5.0 (cargar un pickle sí puede ejecutar código, N37): los
+  ``.pkl`` que queden no se abren y ``clear`` los borra.
 - Las entradas vencen a las 24 horas y se borran solas al guardar otra.
 - Solo contiene la estructura de la base (tablas, columnas, restricciones, índices),
   nunca valores de las filas ni contraseñas. En Linux y macOS, la carpeta y los archivos
@@ -28,10 +29,8 @@ import hashlib
 import json
 import logging
 import os
-import pickle  # nosec B403
 import re
 import sys
-import warnings
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -132,7 +131,8 @@ class MetadataCache:
     Args:
         cache_dir: Carpeta de la caché. Por defecto, ``default_cache_dir()``.
         ttl_hours: Horas de validez de una entrada. Default: 24.
-        serialization: ``"json"`` (por defecto) u ``"pickle"`` (obsoleto).
+        serialization: Solo ``"json"``; se conserva para dar un error claro a quien
+            todavía pide ``"pickle"``.
 
     Attributes:
         cache_dir (Path): Carpeta de la caché.
@@ -149,17 +149,11 @@ class MetadataCache:
         """Inicializa la caché y crea su carpeta si no existe.
 
         Raises:
-            InvalidFormatError: Si serialization no es "json" ni "pickle".
+            InvalidFormatError: Si serialization no es "json" (la caché en pickle se
+                quitó en la 0.5.0).
         """
-        if serialization not in ("pickle", "json"):
-            raise InvalidFormatError(serialization, ["json", "pickle"])
-        if serialization == "pickle":
-            warnings.warn(
-                "serialization='pickle' está obsoleto: cargar un pickle puede ejecutar "
-                "código. Usa el formato por defecto, JSON.",
-                DeprecationWarning,
-                stacklevel=2,
-            )
+        if serialization != "json":
+            raise InvalidFormatError(serialization, ["json"])
 
         self.cache_dir = (
             Path(cache_dir) if cache_dir is not None else default_cache_dir()
@@ -193,8 +187,7 @@ class MetadataCache:
 
     def _get_cache_path(self, cache_key: str) -> Path:
         """Ruta del archivo de una entrada."""
-        extension = "pkl" if self.serialization == "pickle" else "json"
-        return self.cache_dir / f"{cache_key}.{extension}"
+        return self.cache_dir / f"{cache_key}.json"
 
     def _cache_files(self) -> list[Path]:
         """Archivos de la caché en la carpeta; ignora cualquier otro archivo."""
@@ -207,12 +200,7 @@ class MetadataCache:
         )
 
     def _read(self, path: Path) -> dict[str, Any]:
-        """Lee una entrada en el formato que indica su extensión."""
-        if path.suffix == ".pkl":
-            # Solo en modo pickle (obsoleto) y solo archivos que generó la propia caché
-            with open(path, "rb") as f:
-                data: dict[str, Any] = pickle.load(f)  # nosec B301
-            return data
+        """Lee una entrada JSON."""
         loaded: dict[str, Any] = json.loads(
             input_limits.read_bytes(
                 str(path),
@@ -253,21 +241,17 @@ class MetadataCache:
                 "db_config": _db_summary(db_config),
                 "metadata": metadata,
             }
-            if self.serialization == "pickle":
-                with open(cache_path, "wb") as f:
-                    pickle.dump(cache_data, f, protocol=pickle.HIGHEST_PROTOCOL)
-            else:
-                # Se convierte antes de abrir el archivo: si falla, no queda a medias
-                content = json.dumps(_to_json(cache_data), ensure_ascii=False)
-                if len(content.encode("utf-8")) > input_limits.MAX_CATALOG_BYTES:
-                    # Una entrada que load() no leería: mejor no escribirla
-                    raise InputTooLarge(
-                        str(cache_path),
-                        "la entrada de la caché",
-                        input_limits.MAX_CATALOG_BYTES,
-                    )
-                with open(cache_path, "w", encoding="utf-8", newline="\n") as f:
-                    f.write(content)
+            # Se convierte antes de abrir el archivo: si falla, no queda a medias
+            content = json.dumps(_to_json(cache_data), ensure_ascii=False)
+            if len(content.encode("utf-8")) > input_limits.MAX_CATALOG_BYTES:
+                # Una entrada que load() no leería: mejor no escribirla
+                raise InputTooLarge(
+                    str(cache_path),
+                    "la entrada de la caché",
+                    input_limits.MAX_CATALOG_BYTES,
+                )
+            with open(cache_path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(content)
             if os.name == "posix":
                 os.chmod(cache_path, 0o600)
             logger.info(f"Metadatos guardados en la caché: {cache_path.name}")
@@ -336,7 +320,7 @@ class MetadataCache:
                 "is_valid": False,
             }
             try:
-                if path.suffix == ".pkl" and self.serialization != "pickle":
+                if path.suffix == ".pkl":
                     timestamp = datetime.fromtimestamp(path.stat().st_mtime)
                     entry["format"] = "pickle (versión anterior)"
                 else:
@@ -363,11 +347,10 @@ class MetadataCache:
         Returns:
             int: Número de archivos borrados.
         """
-        extension = ".pkl" if self.serialization == "pickle" else ".json"
         deleted = 0
         for entry in self.list_entries():
             path = Path(entry["path"])
-            if path.suffix == extension and not entry["is_valid"]:
+            if path.suffix == ".json" and not entry["is_valid"]:
                 path.unlink(missing_ok=True)
                 deleted += 1
         if deleted:
@@ -402,18 +385,3 @@ class MetadataCache:
             deleted += 1
         logger.info(f"{deleted} archivo(s) de cache eliminados")
         return deleted
-
-    def get_cache_info(self, db_config: dict[str, Any]) -> dict[str, Any] | None:
-        """Información de la entrada de una base, o None si no existe."""
-        cache_path = self._get_cache_path(self._generate_cache_key(db_config))
-        for entry in self.list_entries():
-            if entry["path"] == str(cache_path) and entry["timestamp"] is not None:
-                return {
-                    "path": entry["path"],
-                    "timestamp": entry["timestamp"],
-                    "age_hours": entry["age_hours"],
-                    "is_valid": entry["is_valid"],
-                    "size_bytes": entry["size_bytes"],
-                    "serialization": self.serialization,
-                }
-        return None

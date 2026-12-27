@@ -15,17 +15,10 @@ import pytest
 
 from scavengr.utils import exceptions as E
 
-# Prueban a propósito los conectores y fábricas de la 0.0.5, obsoletos hasta la 0.7
-pytestmark = pytest.mark.filterwarnings(
-    "ignore:.*se quitará en la 0.7:DeprecationWarning"
-)
-
 RAIZ = Path(__file__).resolve().parents[2]
 
 # Las únicas excepciones de Python que el paquete lanza a propósito
 PERMITIDAS = {
-    # Método abstracto: la convención de Python para "las hijas deben implementarlo"
-    ("scavengr/infrastructure/database/connector.py", "NotImplementedError"),
     # Se lanza al importar, antes de cargar el resto del paquete, que en un Python
     # viejo ni siquiera se puede importar
     ("scavengr/__init__.py", "RuntimeError"),
@@ -100,10 +93,10 @@ def test_heredan_de_scavengr_y_del_tipo_que_reemplazan(clase, base):
 
 
 def test_motor_no_soportado():
-    from scavengr.infrastructure.database.connector import create_connector
+    from scavengr.infrastructure.source import create_engine_from_config
 
     with pytest.raises(E.UnsupportedSource, match="(?i)oracle"):
-        create_connector({"type": "oracle"})
+        create_engine_from_config({"type": "oracle"})
 
 
 def test_dbml_vacio_e_ilegible(tmp_path):
@@ -158,15 +151,16 @@ def test_formatter_sin_esquema_y_fk_despareja():
 
 
 def test_driver_que_falta(monkeypatch):
-    from scavengr.infrastructure.database import connector as modulo
+    from scavengr.infrastructure.source import engine as modulo
 
-    monkeypatch.setattr(modulo, "PGSQL_AVAILABLE", False)
-    monkeypatch.setattr(modulo, "PGSQL_IMPORT_ERROR", None)
-    c = modulo.PostgreSQLConnector(
-        {"type": "postgresql", "host": "h", "name": "n", "user": "u", "password": "p"}
-    )
+    def sin_driver(nombre):
+        raise ModuleNotFoundError(f"No module named '{nombre}'", name=nombre)
+
+    monkeypatch.setattr(modulo.importlib, "import_module", sin_driver)
     with pytest.raises(E.MissingDependency, match=r"scavengr\[postgres\]"):
-        c.connect()
+        modulo.create_engine_from_config(
+            {"type": "postgresql", "host": "h", "name": "n", "user": "u"}
+        )
 
 
 def test_carpeta_sin_permiso(monkeypatch, tmp_path):

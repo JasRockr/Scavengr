@@ -31,12 +31,6 @@ from scavengr.utils.validators import (
 # ===================================================================
 
 
-# Prueban a propósito los conectores y fábricas de la 0.0.5, obsoletos hasta la 0.7
-pytestmark = pytest.mark.filterwarnings(
-    "ignore:.*se quitará en la 0.7:DeprecationWarning"
-)
-
-
 class TestScavengrErrorException:
     """Tests para la excepción base ScavengrError."""
 
@@ -299,71 +293,6 @@ class TestValidatorErrorScenarios:
 # ===================================================================
 # TESTS DE ESCENARIOS DE ERROR - CONEXIONES BD
 # ===================================================================
-
-
-class TestDatabaseConnectionErrors:
-    """Tests de errores de conexión a base de datos."""
-
-    def test_postgresql_connection_error_simulation(self):
-        """Simular error de conexión PostgreSQL."""
-        from scavengr.infrastructure.database.connector import PostgreSQLConnector
-
-        bad_config = {
-            "host": "invalid-host.example.com",
-            "database": "nonexistent_db",
-            "user": "invalid_user",
-            "password": "wrong_password",
-            "port": 5432,
-        }
-
-        connector = PostgreSQLConnector(bad_config)
-
-        # La conexión debería fallar o retornar None
-        with pytest.raises((Exception, ConnectionError)):
-            connection = connector.connect()
-            if connection is None:
-                raise ConnectionError("Failed to connect")
-
-    def test_mysql_connection_error_simulation(self):
-        """Simular error de conexión MySQL."""
-        from scavengr.infrastructure.database.connector import MySQLConnector
-
-        bad_config = {
-            "host": "invalid-host.example.com",
-            "database": "nonexistent_db",
-            "user": "invalid_user",
-            "password": "wrong_password",
-            "port": 3306,
-        }
-
-        connector = MySQLConnector(bad_config)
-
-        # La conexión debería fallar o retornar None
-        with pytest.raises((Exception, ConnectionError)):
-            connection = connector.connect()
-            if connection is None:
-                raise ConnectionError("Failed to connect")
-
-    def test_mssql_connection_error_simulation(self):
-        """Simular error de conexión SQL Server."""
-        from scavengr.infrastructure.database.connector import MSSQLConnector
-
-        bad_config = {
-            "host": "invalid-host.example.com",
-            "database": "nonexistent_db",
-            "user": "invalid_user",
-            "password": "wrong_password",
-            "port": 1433,
-            "driver": "ODBC Driver 17 for SQL Server",
-        }
-
-        connector = MSSQLConnector(bad_config)
-
-        # La conexión debería fallar o retornar None
-        with pytest.raises((Exception, ConnectionError)):
-            connection = connector.connect()
-            if connection is None:
-                raise ConnectionError("Failed to connect")
 
 
 # ===================================================================

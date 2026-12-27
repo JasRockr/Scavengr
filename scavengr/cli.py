@@ -1076,13 +1076,8 @@ def _welcome(console: Console) -> None:
 
 
 def _generation_config(env_manager: Any) -> dict[str, Any]:
-    """``get_generation_config()`` sin su DeprecationWarning: la CLI ya lo avisa en la
-    consola con ``retired_warnings()``."""
-    import warnings
-
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)
-        config: dict[str, Any] = env_manager.get_generation_config()
+    """El contexto de las salidas (sistema de origen y prefijo de archivo)."""
+    config: dict[str, Any] = env_manager.get_generation_config()
     return config
 
 

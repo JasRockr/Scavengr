@@ -116,8 +116,8 @@ _LAZY = {
     "ReportResult": "scavengr.application.report",
 }
 
-# Los nombres de primer nivel de la 0.0.5: siguen, con aviso; el PR 1g decide
-# cuáles se quitan
+# Los nombres de primer nivel de la 0.0.5: siguen con aviso en 0.5.x y se quitan en la
+# 0.6 (decisión del autor, 27 dic 2026)
 _DEPRECATED = {
     "DBMLParser": ("scavengr.infrastructure.parsers", "scavengr.load"),
     "DBMLFormatter": ("scavengr.infrastructure.formatters", "scavengr.export"),
@@ -142,8 +142,8 @@ def __getattr__(name: str) -> Any:
     if name in _DEPRECATED:
         module, replacement = _DEPRECATED[name]
         warnings.warn(
-            f"scavengr.{name} está obsoleto en el primer nivel del paquete: usa "
-            f"{replacement}, o impórtalo de {module}.{name}.",
+            f"scavengr.{name} está obsoleto en el primer nivel del paquete y se "
+            f"quita en la 0.6: usa {replacement}, o impórtalo de {module}.{name}.",
             DeprecationWarning,
             stacklevel=2,
         )

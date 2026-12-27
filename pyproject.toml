@@ -173,8 +173,6 @@ pretty = true
 [[tool.mypy.overrides]]
 module = [
     "openpyxl.*",
-    "psycopg2.*",
-    "mysql.connector.*",
     "pyodbc.*",
     "dotenv.*",
     "pydbml.*"

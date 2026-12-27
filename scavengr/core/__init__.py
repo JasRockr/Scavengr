@@ -2,16 +2,15 @@
 =================
 
 Capa de dominio - Lógica de negocio central.
-Contiene entidades, servicios e interfaces independientes de frameworks.
+Contiene entidades y servicios independientes de frameworks.
 
 Módulos:
 - entities: Entidades del dominio (Column, Table, Relationship, etc.)
 - services: Servicios de dominio con lógica de negocio
-- interfaces: Interfaces y contratos (Ports)
+- catalog_entities y embedded_catalog: el catálogo hacia el dominio y dentro del DBML
 """
 
 from scavengr.core.entities import Column, DatabaseSchema, Index, Relationship, Table
-from scavengr.core.interfaces import IExporter, IFormatter, IMetadataScanner, IParser
 from scavengr.core.services import (
     DescriptionGeneratorService,
     ExampleGeneratorService,
@@ -32,11 +31,6 @@ __all__ = [
     "Relationship",
     "Index",
     "DatabaseSchema",
-    # Interfaces
-    "IMetadataScanner",
-    "IParser",
-    "IFormatter",
-    "IExporter",
     # Services
     "RegexInferenceService",
     "MaskGeneratorService",

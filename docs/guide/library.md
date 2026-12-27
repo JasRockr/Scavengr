@@ -98,10 +98,10 @@ También avisa si un `Engine` propio no abrió la sesión en solo lectura. Para 
 
 ## Nombres de versiones anteriores
 
-`from scavengr import DBMLParser` (y `DBMLFormatter`, `OutputWriter`, `DatabaseConnector`, `MetadataScanner`, `EnvConfigManager` y las entidades `Column`, `Table`, `Relationship`, `Index`, `DatabaseSchema`) sigue funcionando, con un `DeprecationWarning` que dice qué usar:
+`from scavengr import DBMLParser` (y `DBMLFormatter`, `OutputWriter`, `DatabaseConnector`, `MetadataScanner`, `EnvConfigManager` y las entidades `Column`, `Table`, `Relationship`, `Index`, `DatabaseSchema`) sigue funcionando en la 0.5, con un `DeprecationWarning` que dice qué usar; se quita en la 0.6:
 
 ```text
-DeprecationWarning: scavengr.DBMLParser está obsoleto en el primer nivel del paquete: usa scavengr.load, o impórtalo de scavengr.infrastructure.parsers.DBMLParser.
+DeprecationWarning: scavengr.DBMLParser está obsoleto en el primer nivel del paquete y se quita en la 0.6: usa scavengr.load, o impórtalo de scavengr.infrastructure.parsers.DBMLParser.
 ```
 
 Mientras Scavengr esté en alfa (antes de la 1.0), la API de Python puede cambiar en cualquier versión menor; cada cambio va en el [CHANGELOG](../changelog.md) con cómo migrar.

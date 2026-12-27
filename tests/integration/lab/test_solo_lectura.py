@@ -1,8 +1,9 @@
 """[N15] Scavengr no puede escribir en la base, aunque el usuario tenga permisos.
 
-Dos barreras: ``execute_query`` solo envía consultas que empiezan por ``SELECT`` y nunca
-confirma la transacción (PR 10f), y PostgreSQL y MySQL/MariaDB abren la sesión en modo
-de solo lectura, así que una escritura falla aunque la haga el administrador. SQL Server
+Dos barreras: ``execute_query`` solo envía consultas que empiezan por ``SELECT`` (PR
+10f), y PostgreSQL y MySQL/MariaDB abren la sesión en modo de solo lectura, así que una
+escritura falla aunque la haga el administrador. Desde la 0.5.0 las dos son de la fuente
+de SQLAlchemy (los conectores de la 0.0.5 se quitaron). SQL Server
 no tiene sesión de solo lectura; ahí la extracción avisa si el usuario puede escribir.
 
 Las escrituras de prueba son `UPDATE … WHERE 1 = 0`: aunque pasaran, no cambian ningún
@@ -13,15 +14,11 @@ import pytest
 
 from scavengr.application import ExtractMetadata
 from scavengr.config.env_config import EnvConfigManager
-from scavengr.infrastructure.database import create_connector
+from scavengr.infrastructure.source import create_engine_from_config
+from scavengr.infrastructure.source.native import ConnectionQueries
 from scavengr.utils.exceptions import ProcessingError
 
-pytestmark = [
-    pytest.mark.lab,
-    # Los conectores de la 0.0.5 siguen publicados (obsoletos) hasta la 0.7; la
-    # fuente nueva tiene sus propias pruebas en test_fuente_sqlalchemy_lab.py
-    pytest.mark.filterwarnings("ignore:.*se quitará en la 0.7:DeprecationWarning"),
-]
+pytestmark = pytest.mark.lab
 
 ESCRITURA = {
     "postgres": "UPDATE public.clientes SET id = id WHERE 1 = 0",
@@ -34,42 +31,21 @@ def _config(env_file):
 
 
 @pytest.mark.parametrize("engine", list(ESCRITURA))
-def test_la_sesion_rechaza_escribir_aunque_sea_el_admin(lab_env_file, engine):
-    # Directo por el cursor del driver, sin pasar por execute_query: lo que se prueba
-    # es la sesión que abre el conector (N15), no el filtro de execute_query
-    connector = create_connector(_config(lab_env_file(engine, "admin")))
-    connector.connect()
-    try:
-        cursor = connector.connection.cursor()
-        with pytest.raises(Exception) as error:
-            cursor.execute(ESCRITURA[engine])
-    finally:
-        connector.close()
-    mensaje = str(error.value).lower()
-    assert "read only" in mensaje or "read-only" in mensaje
-
-
-@pytest.mark.parametrize("engine", list(ESCRITURA))
 def test_execute_query_no_envia_una_escritura(lab_env_file, engine):
     # La primera barrera (PR 10f): execute_query rechaza lo que no es SELECT sin
-    # llegar al motor
-    connector = create_connector(_config(lab_env_file(engine, "admin")))
-    connector.connect()
+    # llegar al motor; la sesión de solo lectura se prueba en
+    # test_fuente_sqlalchemy_lab.py
+    sa_engine = create_engine_from_config(_config(lab_env_file(engine, "admin")))
     try:
-        with pytest.raises(ProcessingError, match="solo ejecuta consultas de lectura"):
-            connector.execute_query(ESCRITURA[engine])
+        with sa_engine.connect() as conexion:
+            consultas = ConnectionQueries(conexion)
+            with pytest.raises(
+                ProcessingError, match="solo ejecuta consultas de lectura"
+            ):
+                consultas.execute_query(ESCRITURA[engine])
+            assert consultas.execute_query("SELECT 1") == [(1,)]
     finally:
-        connector.close()
-
-
-@pytest.mark.parametrize("engine", list(ESCRITURA))
-def test_la_lectura_sigue_funcionando(lab_env_file, engine):
-    connector = create_connector(_config(lab_env_file(engine, "admin")))
-    connector.connect()
-    try:
-        assert connector.execute_query("SELECT 1") == [(1,)]
-    finally:
-        connector.close()
+        sa_engine.dispose()
 
 
 @pytest.mark.parametrize("engine", list(ESCRITURA))

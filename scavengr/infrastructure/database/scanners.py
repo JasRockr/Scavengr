@@ -1,35 +1,25 @@
 """scavengr.infrastructure.database.scanners
 =============================================
 
-Implementaciones específicas de escáneres de metadatos para diferentes motores de bases
-de datos.
-Incluye SQL Server, MySQL y PostgreSQL.
-
-Optimizaciones de Performance:
----------------------------------------
+Las consultas al catálogo del sistema de cada motor (SQL Server, MySQL/MariaDB y
+PostgreSQL) que la fuente de SQLAlchemy usa para lo que Inspector no da: el método y
+los elementos de cada índice, los avisos de visibilidad y de seguridad y los objetos que
+esta versión no extrae. Son internos de la fuente; la estructura (tablas, columnas, PK y
+FK) sale de Inspector.
 
 Los tres devuelven los índices con la misma forma:
 (schema, table, index, type, is_unique, columns, is_expression).
 
-**SQL Server (MSSQLScanner):**
-- Agrega NOLOCK hints para lecturas no bloqueantes en todas las queries
-- Filtra esquemas del sistema ('sys', 'INFORMATION_SCHEMA') temprano
-- Optimiza get_table_statistics() para evitar duplicados usando index_id IN (0,1)
-- Agrega schema_name en foreign keys para mejor identificación
-
-**MySQL (MySQLScanner):**
-- Índices leídos por columna desde STATISTICS y agrupados en Python
-- Índices funcionales de MySQL 8 desde la columna EXPRESSION, si existe
-
-**PostgreSQL (PostgreSQLScanner):**
-- Índices por expresión con pg_get_indexdef(índice, columna, true)
-- Usa NULLIF en max_length para manejar valores -1 correctamente
-- Filtra pg_toast además de pg_catalog e information_schema
+- SQL Server: hints NOLOCK en todas las consultas y sin los esquemas del sistema
+  ('sys', 'INFORMATION_SCHEMA').
+- MySQL: índices leídos por columna desde STATISTICS y agrupados en Python; índices
+  funcionales de MySQL 8 desde la columna EXPRESSION, si existe.
+- PostgreSQL: índices por expresión con pg_get_indexdef(índice, columna, true); sin
+  pg_toast, pg_catalog ni information_schema.
 
 Author: Json Rivera
 """
 
-import warnings
 from typing import Any
 
 from scavengr.catalog import CatalogWarning
@@ -37,16 +27,9 @@ from scavengr.infrastructure.database.base_scanner import (
     MetadataScanner,
     group_index_rows,
 )
-from scavengr.infrastructure.database.connector import (
-    MSSQLConnector,
-    MySQLConnector,
-    PostgreSQLConnector,
-)
-from scavengr.utils.constants import PostgreSQLOIDs
-from scavengr.utils.exceptions import UnsupportedSource
 
-# El tipo de una columna de SQL Server, completo como en el DDL (N18): lo usan el
-# escáner y la fuente con SQLAlchemy (F9). Alias: c = sys.columns, ty = sys.types
+# El tipo de una columna de SQL Server, completo como en el DDL (N18): lo usa la fuente
+# con SQLAlchemy (F9). Alias: c = sys.columns, ty = sys.types
 MSSQL_TYPE_SQL = """
             CASE
                 WHEN ty.is_user_defined = 1 THEN ty.name
@@ -68,49 +51,6 @@ MSSQL_TYPE_SQL = """
 
 class MSSQLScanner(MetadataScanner):
     """Escáner de metadatos específico para SQL Server."""
-
-    def get_columns(self) -> list[tuple[Any, ...]]:
-        """
-        Obtener información de columnas en SQL Server.
-
-        El tipo sale completo, como en el DDL: ``varchar(255)``, ``nvarchar(max)``,
-        ``decimal(12,2)``, ``datetime2(3)`` (N18). ``max_length`` de los tipos
-        ``n...`` va en bytes; la longitud del tipo, en caracteres.
-
-        Returns:
-            List[Tuple[Any, ...]]: Lista de columnas con sus propiedades
-        """
-        # El f-string solo interpola la constante MSSQL_TYPE_SQL
-        query = f"""
-        SELECT
-            s.name AS schema_name,
-            t.name AS table_name,
-            c.name AS column_name,
-            {MSSQL_TYPE_SQL} AS data_type,
-            CASE WHEN ty.name IN ('varchar', 'nvarchar', 'char', 'nchar')
-                THEN c.max_length
-                ELSE NULL
-            END AS max_length,
-            CASE WHEN ty.name IN ('decimal', 'numeric')
-                THEN c.precision
-                ELSE NULL
-            END AS precision,
-            CASE WHEN c.is_nullable = 1 THEN 'YES' ELSE 'NO' END AS is_nullable,
-            OBJECT_DEFINITION(c.default_object_id) AS default_value
-        FROM
-            sys.columns c WITH (NOLOCK)
-        JOIN
-            sys.tables t WITH (NOLOCK) ON c.object_id = t.object_id
-        JOIN
-            sys.schemas s WITH (NOLOCK) ON t.schema_id = s.schema_id
-        JOIN
-            sys.types ty WITH (NOLOCK) ON c.user_type_id = ty.user_type_id
-        WHERE
-            s.name NOT IN ('sys', 'INFORMATION_SCHEMA')
-        ORDER BY
-            s.name, t.name, c.column_id
-        """  # nosec B608
-        return self._execute_query(query)
 
     def get_visibility_issues(self) -> list[CatalogWarning]:
         """
@@ -189,88 +129,6 @@ class MSSQLScanner(MetadataScanner):
                 objects=hidden,
             )
         ]
-
-    def get_primary_keys(self) -> list[tuple[Any, ...]]:
-        """
-        Obtener información de claves primarias en SQL Server.
-
-        Returns:
-            List[Tuple[Any, ...]]: Una fila por columna de cada PK:
-            (schema, table, column, position), con las columnas en el orden de la
-            restricción.
-        """
-        query = """
-        SELECT
-            s.name AS schema_name,
-            t.name AS table_name,
-            c.name AS column_name,
-            ic.key_ordinal AS position
-        FROM
-            sys.indexes i WITH (NOLOCK)
-        JOIN
-            sys.tables t WITH (NOLOCK) ON i.object_id = t.object_id
-        JOIN
-            sys.schemas s WITH (NOLOCK) ON t.schema_id = s.schema_id
-        JOIN
-            sys.index_columns ic WITH (NOLOCK) ON i.object_id = ic.object_id
-                AND i.index_id = ic.index_id
-        JOIN
-            sys.columns c WITH (NOLOCK) ON ic.object_id = c.object_id
-                AND ic.column_id = c.column_id
-        WHERE
-            i.is_primary_key = 1
-            AND s.name NOT IN ('sys', 'INFORMATION_SCHEMA')
-        ORDER BY
-            s.name, t.name, ic.key_ordinal
-        """
-        return self._execute_query(query)
-
-    def get_foreign_keys(self) -> list[tuple[Any, ...]]:
-        """
-        Obtener información de claves foráneas en SQL Server.
-
-        Returns:
-            List[Tuple[Any, ...]]: Una fila por columna de cada FK:
-            (constraint, schema, table, column, ref_schema, ref_table, ref_column,
-            position). Las FK compuestas tienen una fila por columna, en orden.
-        """
-        query = """
-        SELECT
-            fk.name AS constraint_name,
-            s.name AS schema_name,
-            tab.name AS table_name,
-            col.name AS column_name,
-            ref_s.name AS referenced_schema,
-            ref_tab.name AS referenced_table,
-            ref_col.name AS referenced_column,
-            fkc.constraint_column_id AS position
-        FROM
-            sys.foreign_keys fk WITH (NOLOCK)
-        JOIN
-            sys.tables tab WITH (NOLOCK) ON fk.parent_object_id = tab.object_id
-        JOIN
-            sys.schemas s WITH (NOLOCK) ON tab.schema_id = s.schema_id
-        JOIN
-            sys.foreign_key_columns fkc WITH (NOLOCK)
-                ON fk.object_id = fkc.constraint_object_id
-        JOIN
-            sys.columns col WITH (NOLOCK) ON fkc.parent_object_id = col.object_id
-                AND fkc.parent_column_id = col.column_id
-        JOIN
-            sys.tables ref_tab WITH (NOLOCK)
-                ON fk.referenced_object_id = ref_tab.object_id
-        JOIN
-            sys.schemas ref_s WITH (NOLOCK) ON ref_tab.schema_id = ref_s.schema_id
-        JOIN
-            sys.columns ref_col WITH (NOLOCK)
-                ON fkc.referenced_object_id = ref_col.object_id
-                AND fkc.referenced_column_id = ref_col.column_id
-        WHERE
-            s.name NOT IN ('sys', 'INFORMATION_SCHEMA')
-        ORDER BY
-            s.name, tab.name, fk.name, fkc.constraint_column_id
-        """
-        return self._execute_query(query)
 
     def get_indexes(self) -> list[tuple[Any, ...]]:
         """
@@ -354,204 +212,9 @@ class MSSQLScanner(MetadataScanner):
         """
         return [tuple(row) for row in self._execute_query(query)]
 
-    def get_stored_procedures(self) -> list[tuple[Any, ...]]:
-        """
-        Obtener información de procedimientos almacenados en SQL Server.
-
-        Returns:
-            List[Tuple[Any, ...]]: Lista de procedimientos almacenados con sus
-            definiciones
-        """
-        query = """
-        SELECT
-            s.name AS schema_name,
-            p.name AS procedure_name,
-            m.definition AS definition
-        FROM
-            sys.procedures p
-        JOIN
-            sys.schemas s ON p.schema_id = s.schema_id
-        JOIN
-            sys.sql_modules m ON p.object_id = m.object_id
-        ORDER BY
-            s.name, p.name
-        """
-        return self._execute_query(query)
-
-    def get_triggers(self) -> list[tuple[Any, ...]]:
-        """
-        Obtener información de triggers en SQL Server.
-
-        Returns:
-            List[Tuple[Any, ...]]: Lista de triggers con sus definiciones
-        """
-        query = """
-        SELECT
-            s.name AS schema_name,
-            t.name AS table_name,
-            tr.name AS trigger_name,
-            OBJECT_DEFINITION(tr.object_id) AS definition
-        FROM
-            sys.triggers tr
-        JOIN
-            sys.tables t ON tr.parent_id = t.object_id
-        JOIN
-            sys.schemas s ON t.schema_id = s.schema_id
-        ORDER BY
-            s.name, t.name, tr.name
-        """
-        return self._execute_query(query)
-
-    def get_functions(self) -> list[tuple[Any, ...]]:
-        """
-        Obtener información de funciones definidas por el usuario en SQL Server.
-
-        Returns:
-            List[Tuple[Any, ...]]: Lista de funciones con sus definiciones
-        """
-        query = """
-        SELECT
-            s.name AS schema_name,
-            f.name AS function_name,
-            t.name AS return_type,
-            m.definition AS definition
-        FROM
-            sys.objects f
-        JOIN
-            sys.schemas s ON f.schema_id = s.schema_id
-        JOIN
-            sys.sql_modules m ON f.object_id = m.object_id
-        JOIN
-            sys.types t ON f.type = t.user_type_id
-        WHERE
-            f.type IN ('FN', 'IF', 'TF')
-        ORDER BY
-            s.name, f.name
-        """
-        return self._execute_query(query)
-
-    def get_table_statistics(self) -> list[tuple[Any, ...]]:
-        """
-        Obtener estadísticas de tablas en SQL Server.
-
-        Optimización: Usa índices agrupados y filtra particiones correctamente para
-            evitar duplicados.
-
-        Returns:
-            List[Tuple[Any, ...]]: Lista de estadísticas de tablas
-        """
-        query = """
-        SELECT
-            s.name AS schema_name,
-            t.name AS table_name,
-            SUM(p.rows) AS row_count,
-            CAST(SUM(a.total_pages) * 8 AS BIGINT) AS total_size_kb
-        FROM
-            sys.tables t WITH (NOLOCK)
-        JOIN
-            sys.schemas s WITH (NOLOCK) ON t.schema_id = s.schema_id
-        JOIN
-            sys.partitions p WITH (NOLOCK) ON t.object_id = p.object_id
-        JOIN
-            sys.allocation_units a WITH (NOLOCK) ON p.partition_id = a.container_id
-        WHERE
-            p.index_id IN (0, 1)  -- Heap o clustered index solamente
-            AND s.name NOT IN ('sys', 'INFORMATION_SCHEMA')
-        GROUP BY
-            s.name, t.name
-        ORDER BY
-            s.name, t.name
-        """
-        return self._execute_query(query)
-
 
 class MySQLScanner(MetadataScanner):
     """Escáner de metadatos específico para MySQL."""
-
-    def get_columns(self) -> list[tuple[Any, ...]]:
-        """
-        Obtener información de columnas en MySQL.
-
-        El tipo es ``COLUMN_TYPE``, completo como en el DDL (``varchar(255)``,
-        ``decimal(12,2)``, ``int(10) unsigned``), y no ``DATA_TYPE``, que lo deja
-        sin longitud ni precisión (A3).
-
-        Returns:
-            List[Tuple[Any, ...]]: Lista de columnas con sus propiedades
-        """
-        query = """
-        SELECT
-            TABLE_SCHEMA AS schema_name,
-            TABLE_NAME AS table_name,
-            COLUMN_NAME AS column_name,
-            COLUMN_TYPE AS data_type,
-            IF(CHARACTER_MAXIMUM_LENGTH IS NULL, 0, CHARACTER_MAXIMUM_LENGTH)
-                AS max_length,
-            NUMERIC_PRECISION AS `precision`,
-            IS_NULLABLE AS is_nullable,
-            COLUMN_DEFAULT AS default_value
-        FROM
-            INFORMATION_SCHEMA.COLUMNS
-        WHERE
-            TABLE_SCHEMA = DATABASE()
-        ORDER BY
-            TABLE_SCHEMA, TABLE_NAME, ORDINAL_POSITION
-        """
-        return self._execute_query(query)
-
-    def get_primary_keys(self) -> list[tuple[Any, ...]]:
-        """
-        Obtener información de claves primarias en MySQL.
-
-        Returns:
-            List[Tuple[Any, ...]]: Una fila por columna de cada PK:
-            (schema, table, column, position), con las columnas en el orden de la
-            restricción.
-        """
-        query = """
-        SELECT
-            TABLE_SCHEMA AS schema_name,
-            TABLE_NAME AS table_name,
-            COLUMN_NAME AS column_name,
-            ORDINAL_POSITION AS position
-        FROM
-            INFORMATION_SCHEMA.KEY_COLUMN_USAGE
-        WHERE
-            TABLE_SCHEMA = DATABASE()
-            AND CONSTRAINT_NAME = 'PRIMARY'
-        ORDER BY
-            TABLE_NAME, ORDINAL_POSITION
-        """
-        return self._execute_query(query)
-
-    def get_foreign_keys(self) -> list[tuple[Any, ...]]:
-        """
-        Obtener información de claves foráneas en MySQL.
-
-        Returns:
-            List[Tuple[Any, ...]]: Una fila por columna de cada FK:
-            (constraint, schema, table, column, ref_schema, ref_table, ref_column,
-            position). Las FK compuestas tienen una fila por columna, en orden.
-        """
-        query = """
-        SELECT
-            CONSTRAINT_NAME AS constraint_name,
-            TABLE_SCHEMA AS schema_name,
-            TABLE_NAME AS table_name,
-            COLUMN_NAME AS column_name,
-            REFERENCED_TABLE_SCHEMA AS referenced_schema,
-            REFERENCED_TABLE_NAME AS referenced_table,
-            REFERENCED_COLUMN_NAME AS referenced_column,
-            ORDINAL_POSITION AS position
-        FROM
-            INFORMATION_SCHEMA.KEY_COLUMN_USAGE
-        WHERE
-            TABLE_SCHEMA = DATABASE()
-            AND REFERENCED_TABLE_NAME IS NOT NULL
-        ORDER BY
-            TABLE_NAME, CONSTRAINT_NAME, ORDINAL_POSITION
-        """
-        return self._execute_query(query)
 
     def get_indexes(self) -> list[tuple[Any, ...]]:
         """
@@ -657,121 +320,6 @@ class MySQLScanner(MetadataScanner):
 
 class PostgreSQLScanner(MetadataScanner):
     """Escáner de metadatos específico para PostgreSQL."""
-
-    def get_columns(self) -> list[tuple[Any, ...]]:
-        """
-        Obtener información de columnas en PostgreSQL.
-
-        Optimización: Reduce cálculos de format_type y usa índices de catálogo
-            optimizados.
-
-        Returns:
-            List[Tuple[Any, ...]]: Lista de columnas con sus propiedades
-        """
-        # El f-string solo interpola constantes de PostgreSQLOIDs, nunca datos externos
-        query = f"""
-        SELECT
-            n.nspname AS schema_name,
-            c.relname AS table_name,
-            a.attname AS column_name,
-            pg_catalog.format_type(a.atttypid, a.atttypmod) AS data_type,
-            CASE
-                WHEN a.atttypid IN ({PostgreSQLOIDs.CHAR}, {PostgreSQLOIDs.VARCHAR})
-                THEN NULLIF(a.atttypmod - {PostgreSQLOIDs.TYPMOD_OFFSET}, -1)
-                ELSE NULL
-            END AS max_length,
-            CASE
-                WHEN a.atttypid = {PostgreSQLOIDs.NUMERIC}
-                THEN pg_catalog.format_type(a.atttypid, a.atttypmod)
-                ELSE NULL
-            END AS precision,
-            CASE WHEN a.attnotnull THEN 'NO' ELSE 'YES' END AS is_nullable,
-            pg_catalog.pg_get_expr(d.adbin, d.adrelid) AS default_value
-        FROM
-            pg_catalog.pg_attribute a
-        JOIN
-            pg_catalog.pg_class c ON a.attrelid = c.oid
-        JOIN
-            pg_catalog.pg_namespace n ON c.relnamespace = n.oid
-        LEFT JOIN
-            pg_catalog.pg_attrdef d ON (a.attrelid, a.attnum) = (d.adrelid, d.adnum)
-        WHERE
-            a.attnum > 0
-            AND NOT a.attisdropped
-            AND c.relkind = 'r'
-            AND n.nspname NOT IN ('pg_catalog', 'information_schema', 'pg_toast')
-        ORDER BY
-            n.nspname, c.relname, a.attnum
-        """  # nosec B608
-        return self._execute_query(query)
-
-    def get_primary_keys(self) -> list[tuple[Any, ...]]:
-        """
-        Obtener información de claves primarias en PostgreSQL.
-
-        Lee ``pg_constraint`` y no ``information_schema``: un usuario que no es dueño
-        de las tablas (por ejemplo, uno de solo lectura) no ve sus restricciones en
-        ``information_schema``, pero sí en el catálogo (C3).
-
-        Returns:
-            List[Tuple[Any, ...]]: Una fila por columna de cada PK:
-            (schema, table, column, position), con las columnas en el orden de la
-            restricción.
-        """
-        query = """
-        SELECT
-            ns.nspname AS schema_name,
-            cl.relname AS table_name,
-            a.attname AS column_name,
-            k.ord AS position
-        FROM pg_constraint c
-        JOIN pg_class cl ON cl.oid = c.conrelid
-        JOIN pg_namespace ns ON ns.oid = cl.relnamespace
-        CROSS JOIN LATERAL unnest(c.conkey) WITH ORDINALITY AS k(att, ord)
-        JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.att
-        WHERE c.contype = 'p'
-          AND ns.nspname NOT IN ('pg_catalog', 'information_schema')
-        ORDER BY 1, 2, k.ord
-        """
-        return self._execute_query(query)
-
-    def get_foreign_keys(self) -> list[tuple[Any, ...]]:
-        """
-        Obtener información de claves foráneas en PostgreSQL.
-
-        Lee ``pg_constraint`` y no ``information_schema``: así salen las FK entre
-        esquemas, cada columna emparejada con la suya en el orden de la restricción, y
-        también las que ve un usuario que no es dueño de las tablas.
-
-        Returns:
-            List[Tuple[Any, ...]]: Una fila por columna de cada FK:
-            (constraint, schema, table, column, ref_schema, ref_table, ref_column,
-            position). Las FK compuestas tienen una fila por columna, en orden.
-        """
-        query = """
-        SELECT
-            c.conname AS constraint_name,
-            ns.nspname AS schema_name,
-            cl.relname AS table_name,
-            a.attname AS column_name,
-            rns.nspname AS referenced_schema,
-            rcl.relname AS referenced_table,
-            ra.attname AS referenced_column,
-            k.ord AS position
-        FROM pg_constraint c
-        JOIN pg_class cl ON cl.oid = c.conrelid
-        JOIN pg_namespace ns ON ns.oid = cl.relnamespace
-        JOIN pg_class rcl ON rcl.oid = c.confrelid
-        JOIN pg_namespace rns ON rns.oid = rcl.relnamespace
-        CROSS JOIN LATERAL unnest(c.conkey, c.confkey) WITH ORDINALITY
-            AS k(att, ref_att, ord)
-        JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.att
-        JOIN pg_attribute ra ON ra.attrelid = c.confrelid AND ra.attnum = k.ref_att
-        WHERE c.contype = 'f'
-          AND ns.nspname NOT IN ('pg_catalog', 'information_schema')
-        ORDER BY 2, 3, 1, k.ord
-        """
-        return self._execute_query(query)
 
     def get_indexes(self) -> list[tuple[Any, ...]]:
         """
@@ -897,37 +445,3 @@ class PostgreSQLScanner(MetadataScanner):
         ORDER BY 1, 2
         """  # nosec B608
         return [tuple(row) for row in self._execute_query(query)]
-
-
-def create_scanner(connector: Any) -> MetadataScanner:
-    """
-    Crea el escáner apropiado según el tipo de conector.
-
-    Obsoleta desde la 0.5; se quita en la 0.7. La extracción usa
-    :func:`scavengr.infrastructure.source.scan`.
-
-    Args:
-        connector: Instancia de un conector de base de datos
-
-    Returns:
-        MetadataScanner: Escáner apropiado para el tipo de base de datos
-
-    Raises:
-        UnsupportedSource: Si el tipo de conector no es soportado
-    """
-    warnings.warn(
-        "create_scanner está obsoleto y se quitará en la 0.7: usa scan de "
-        "scavengr.infrastructure.source.",
-        DeprecationWarning,
-        stacklevel=2,
-    )
-    if isinstance(connector, MSSQLConnector):
-        return MSSQLScanner(connector)
-    elif isinstance(connector, MySQLConnector):
-        return MySQLScanner(connector)
-    elif isinstance(connector, PostgreSQLConnector):
-        return PostgreSQLScanner(connector)
-    else:
-        raise UnsupportedSource(
-            f"Tipo de conector no soportado: {type(connector).__name__}"
-        )
