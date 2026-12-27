@@ -228,11 +228,12 @@ La estructura sigue capas:
 
 ```text
 scavengr/
-├── core/             # entidades, interfaces y servicios (clasificación, descripciones, máscaras…)
+├── core/             # entidades, servicios (clasificación, descripciones, máscaras…) y el catálogo hacia el dominio
 ├── application/      # casos de uso: extract, validate, dictionary, report
 ├── infrastructure/   # lectura de la base con SQLAlchemy, caché, parser y formateador DBML, exportadores
 ├── config/           # carga de la configuración desde .env
-├── utils/            # constantes, excepciones, logging y validadores
+├── utils/            # constantes, excepciones, logging, validadores y límites de lectura
+├── api.py            # la fachada: import scavengr as sg
 └── cli.py            # línea de comandos
 ```
 

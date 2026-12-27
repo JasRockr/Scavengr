@@ -30,7 +30,7 @@ scavengr info      # versión, drivers instalados y entorno
 ## Arquitectura
 
 ```text
-cli.py
+cli.py · api.py (sg.*)
   └─ application: casos de uso
        ├─ core: entidades y servicios
        └─ infrastructure
@@ -55,10 +55,10 @@ graph TD
 ```
 -->
 
-- **core:** entidades del esquema, interfaces y servicios (clasificación de sensibilidad, descripciones, máscaras, ejemplos).
+- **core:** entidades del esquema y servicios (clasificación de sensibilidad, descripciones, máscaras, ejemplos), y el paso del catálogo a esas entidades.
 - **application:** un caso de uso por comando (`extract`, `validate`, `dictionary`, `report`), cada uno devuelve un resultado en vez de imprimir.
 - **infrastructure:** lectura de cada motor con SQLAlchemy Inspector (en solo lectura), caché de metadatos, parser y formateador DBML y escritura de Excel, CSV y JSON.
-- **cli.py:** la línea de comandos.
+- **cli.py** y **api.py:** la línea de comandos y la fachada `import scavengr as sg`, que usan los mismos casos de uso.
 
 ??? note "Privacidad de esta documentación"
     Para mostrar la versión y las estrellas del repositorio, esta documentación consulta la API pública de GitHub desde tu navegador, así que GitHub recibe tu IP. Es la única petición a un tercero del sitio: la [página de inicio](https://scavengr.jsonrivera.dev/) no hace ninguna.
