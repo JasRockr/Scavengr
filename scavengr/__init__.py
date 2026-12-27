@@ -133,26 +133,30 @@ _DEPRECATED = {
 }
 
 
-def __getattr__(name: str) -> Any:
-    """Carga los tipos públicos al pedirlos y avisa de los nombres de la 0.0.5."""
-    import importlib
+# Fuera de la vista de mypy: con __getattr__ visible, cualquier atributo de scavengr
+# sería Any. Los tipos públicos están declarados arriba (TYPE_CHECKING); los nombres de
+# la 0.0.5 existen solo en ejecución, con su aviso (hallazgo de gate-reviewer)
+if not TYPE_CHECKING:
 
-    if name in _LAZY:
-        return getattr(importlib.import_module(_LAZY[name]), name)
-    if name in _DEPRECATED:
-        module, replacement = _DEPRECATED[name]
-        warnings.warn(
-            f"scavengr.{name} está obsoleto en el primer nivel del paquete y se "
-            f"quita en la 0.6: usa {replacement}, o impórtalo de {module}.{name}.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        return getattr(importlib.import_module(module), name)
-    raise AttributeError(f"module 'scavengr' has no attribute {name!r}")
+    def __getattr__(name: str) -> Any:
+        """Carga los tipos públicos al pedirlos y avisa de los nombres de la 0.0.5."""
+        import importlib
 
+        if name in _LAZY:
+            return getattr(importlib.import_module(_LAZY[name]), name)
+        if name in _DEPRECATED:
+            module, replacement = _DEPRECATED[name]
+            warnings.warn(
+                f"scavengr.{name} está obsoleto en el primer nivel del paquete y se "
+                f"quita en la 0.6: usa {replacement}, o impórtalo de {module}.{name}.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+            return getattr(importlib.import_module(module), name)
+        raise AttributeError(f"module 'scavengr' has no attribute {name!r}")
 
-def __dir__() -> list[str]:
-    return sorted(set(globals()) | set(__all__))
+    def __dir__() -> list[str]:
+        return sorted(set(globals()) | set(__all__))
 
 
 def main() -> int:
