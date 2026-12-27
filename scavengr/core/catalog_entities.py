@@ -5,9 +5,10 @@ DatabaseSchema`. Hasta el PR 1e lo armaba el parser propio desde el DBML; ahora 
 del catálogo, venga del bloque incrustado de un DBML, de pydbml o de un JSON.
 
 Los servicios del diccionario reconocen los tipos por su nombre corto (``varchar``,
-no ``character varying``), así que reciben el tipo y el valor por defecto tal como
-los escribe el DBML: el diccionario y el informe son los mismos que con el parser
-propio. El catálogo conserva el texto del motor.
+no ``character varying``), así que reciben el tipo tal como lo escribe el DBML. El
+valor por defecto va con el texto del motor, sin limpiar (decisión del autor, 27 dic
+2026): solo el DBML lo limpia, porque no admite los paréntesis extra. Las restricciones
+UNIQUE sin índice propio van como índices únicos, para que ninguna salida las pierda.
 """
 
 from __future__ import annotations
@@ -117,21 +118,38 @@ def to_database_schema(catalog: Catalog) -> DatabaseSchema:
                 name=index.name,
                 unique=index.unique,
                 index_type=index.method.upper() if index.method else None,
+                include=list(index.include),
             )
             for index in source.indexes
         ]
+        # Una UNIQUE cuyo índice ya está (el motor lo crea con el mismo nombre) no se
+        # repite; si no, va como índice único
+        names = {index.name for index in indexes if index.name}
+        indexes.extend(
+            Index(
+                table=name,
+                schema=source.schema_name,
+                columns=list(unique.columns),
+                name=unique.name,
+                unique=True,
+            )
+            for unique in source.unique_constraints
+            if unique.name is None or unique.name not in names
+        )
         tables.append(
             Table(
                 name=name,
                 schema=source.schema_name,
                 note=table_note(source),
+                comment=source.comment,
+                kind=source.kind,
                 columns=[
                     Column(
                         name=column.name,
                         type=display_type(column.type),
                         is_pk=column.name in primary,
                         is_nullable=column.nullable,
-                        default=display_default(column.default),
+                        default=column.default,
                         note=column.comment,
                     )
                     for column in source.columns

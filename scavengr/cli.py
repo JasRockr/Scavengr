@@ -1806,9 +1806,11 @@ ANÁLISIS INCLUIDO:
 
   Recomendaciones
 
+  Estructura: tipo, comentario e índices de cada tabla
+
 SALIDA:
-  - .xlsx: Excel de 5 hojas (Resumen General, Calidad de Datos,
-    Tipos de Datos, Seguridad, Recomendaciones)
+  - .xlsx: Excel de 6 hojas (Resumen General, Calidad de Datos,
+    Tipos de Datos, Seguridad, Recomendaciones, Estructura)
   - .json: JSON
   Con otra extensión, el comando falla sin escribir nada.
         """,

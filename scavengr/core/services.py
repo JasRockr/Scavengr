@@ -2340,7 +2340,40 @@ class StatisticsAnalyzerService:
             "seguridad_sensibilidad": self._analyze_security(tables),
             "normalizacion": self._analyze_normalization(tables),
             "recomendaciones": self._generate_recommendations(tables, relationships),
+            "estructura": self._structure(tables),
         }
+
+    # Cómo se nombra cada tipo de tabla del catálogo en el informe
+    _KIND_LABELS = {
+        "table": "tabla",
+        "view": "vista",
+        "partitioned_table": "tabla particionada",
+        "partition": "partición",
+        "foreign_table": "tabla foránea",
+    }
+
+    def _structure(self, tables: list[Any]) -> list[dict[str, Any]]:
+        """Cada tabla con su tipo, su comentario y sus índices (incluidas las
+        restricciones UNIQUE): lo que el diccionario, una fila por columna, no puede
+        mostrar entero (A5)."""
+        return [
+            {
+                "tabla": table.name,
+                "tipo": self._KIND_LABELS.get(getattr(table, "kind", "table"), "tabla"),
+                "comentario": getattr(table, "comment", None),
+                "indices": [
+                    {
+                        "nombre": index.name,
+                        "unico": bool(index.unique),
+                        "metodo": index.index_type,
+                        "elementos": list(index.columns),
+                        "incluye": list(getattr(index, "include", [])),
+                    }
+                    for index in getattr(table, "indexes", [])
+                ],
+            }
+            for table in tables
+        ]
 
     def _generate_general_summary(
         self, tables: list[Any], relationships: list[Any]

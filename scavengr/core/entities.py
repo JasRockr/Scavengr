@@ -64,6 +64,10 @@ class Table:
         note: Nota o comentario descriptivo sobre la tabla.
         is_master: True si la tabla es maestra (tablas de referencia).
         indexes: Lista de índices definidos en la tabla.
+        comment: El comentario de la tabla en la base, sin lo que agrega la nota
+            (vista, partición…). None si no tiene o si viene del parser de DBML.
+        kind: ``table``, ``view``, ``partitioned_table``, ``partition`` o
+            ``foreign_table`` (los del catálogo).
     """
 
     name: str
@@ -72,6 +76,8 @@ class Table:
     note: str | None = None
     is_master: bool = False
     indexes: list[Index] = field(default_factory=list)
+    comment: str | None = None
+    kind: str = "table"
 
     @property
     def is_view(self) -> bool:
@@ -147,6 +153,7 @@ class Index:
         schema: Esquema de la tabla. Opcional.
         expressions: Por cada elemento de ``columns``, True si es una expresión
             (``lower(email)``) y no una columna. Si se omite, todo son columnas.
+        include: Columnas que el índice lleva sin ser parte de la clave (``INCLUDE``).
     """
 
     table: str
@@ -156,6 +163,7 @@ class Index:
     index_type: str | None = None
     schema: str | None = None
     expressions: list[bool] = field(default_factory=list)
+    include: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if not self.expressions:

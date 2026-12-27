@@ -41,6 +41,7 @@ _SHEETS = {
     "distribucion_tipos": "Tipos de Datos",
     "seguridad_sensibilidad": "Seguridad",
     "recomendaciones": "Recomendaciones",
+    "estructura": "Estructura",
 }
 
 
@@ -414,6 +415,14 @@ class GenerateReport:
             ws_recs, header_font, header_fill, stats["recomendaciones"]
         )
 
+        # === HOJA 6: ESTRUCTURA (índices y comentarios de cada tabla) ===
+        self._write_structure_sheet(
+            wb.create_sheet("Estructura"),
+            header_font,
+            header_fill,
+            stats.get("estructura", []),
+        )
+
         guard.workbook(wb)
         self._output_warnings = guard.warnings()
         wb.save(output_path)
@@ -519,6 +528,62 @@ class GenerateReport:
             ws[f"B{row}"] = datos.get("cantidad", 0)
             ws[f"C{row}"] = f"{datos.get('porcentaje', 0)}%"
             row += 1
+
+    def _write_structure_sheet(
+        self,
+        ws: Any,
+        header_font: Any,
+        header_fill: Any,
+        estructura: list[dict[str, Any]],
+    ) -> None:
+        """Escribir hoja con el tipo, el comentario y los índices de cada tabla: una
+        fila por índice; una tabla sin índices, en una fila con ``-``."""
+        from openpyxl.styles import Font
+
+        ws["A1"] = "ESTRUCTURA: ÍNDICES Y COMENTARIOS"
+        ws["A1"].font = header_font
+        ws["A1"].fill = header_fill
+        ws.merge_cells("A1:H1")
+
+        row = 3
+        headers = [
+            "Tabla",
+            "Tipo",
+            "Comentario",
+            "Índice",
+            "Único",
+            "Método",
+            "Elementos",
+            "Incluye",
+        ]
+        for col, header in enumerate(headers, 1):
+            ws.cell(row=row, column=col, value=header).font = Font(bold=True)
+        row += 1
+
+        for tabla in estructura:
+            for index in tabla.get("indices") or [None]:
+                valores = [
+                    tabla.get("tabla"),
+                    tabla.get("tipo"),
+                    tabla.get("comentario") or "-",
+                ]
+                if index is None:
+                    valores += ["-", "-", "-", "-", "-"]
+                else:
+                    valores += [
+                        index.get("nombre") or "sin nombre",
+                        "sí" if index.get("unico") else "no",
+                        index.get("metodo") or "-",
+                        ", ".join(index.get("elementos") or []),
+                        ", ".join(index.get("incluye") or []) or "-",
+                    ]
+                for col, valor in enumerate(valores, 1):
+                    ws.cell(row=row, column=col, value=valor)
+                row += 1
+
+        anchos = (28, 18, 40, 30, 8, 10, 40, 20)
+        for letra, ancho in zip("ABCDEFGH", anchos, strict=True):
+            ws.column_dimensions[letra].width = ancho
 
     def _write_recommendations_sheet(
         self,
