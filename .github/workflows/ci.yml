@@ -41,9 +41,11 @@ jobs:
           # mypy con el mismo rango que el extra dev
           /tmp/consumidor/bin/pip install dist/scavengr-*.whl "mypy>=2.5,<2.6"
           mkdir /tmp/proyecto
-          cp tests/typing/consumidor.py /tmp/proyecto/
+          cp tests/typing/consumidor.py tests/typing/negativo.py /tmp/proyecto/
           cd /tmp/proyecto
           /tmp/consumidor/bin/mypy --strict consumidor.py
+          # Y lo que no es API pública no pasa: los 3 usos marcados en negativo.py
+          test "$(/tmp/consumidor/bin/mypy --strict negativo.py | grep -c ': error:')" = 3
 
   security:
     runs-on: ubuntu-latest

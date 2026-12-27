@@ -26,7 +26,7 @@ Son salidas reales de la CLI, que `scripts/capturas_pagina.py` regenera contra e
 
 ## Estado del proyecto
 
-Scavengr está en alfa. En octubre de 2026 hice una [auditoría técnica](https://github.com/JasRockr/Scavengr/blob/main/docs/auditoria-tecnica/README.md) con un laboratorio de bases reales y encontré fallos que daban resultados incorrectos sin avisar. La 0.0.5 los corrige, cada uno con una prueba contra bases reales; el detalle está en el [CHANGELOG](https://github.com/JasRockr/Scavengr/blob/main/CHANGELOG.md). Sigue abierto:
+Scavengr está en alfa. En octubre de 2026 hice una [auditoría técnica](https://github.com/JasRockr/Scavengr/blob/main/docs/auditoria-tecnica/README.md) con un laboratorio de bases reales y encontré fallos que daban resultados incorrectos sin avisar. La 0.0.5 los corrige, cada uno con una prueba contra bases reales. La 0.5.0 convierte a Scavengr en una librería: los metadatos en un contrato versionado (`scavengr.catalog/v1`), leídos con SQLAlchemy y usables desde Python con `import scavengr as sg`. El detalle está en el [CHANGELOG](https://github.com/JasRockr/Scavengr/blob/main/CHANGELOG.md). Sigue abierto:
 
 - **Clasificación de sensibilidad:** se basa solo en el nombre de la columna y en un catálogo fijo en el código: un nombre que no está en el catálogo queda en BAJO. Las reglas configurables y el muestreo opcional de valores llegan en la Fase 2 (C5). Las citas legales de cada categoría y sus fuentes están en [Fuentes legales](https://scavengr.jsonrivera.dev/docs/legal/fuentes/).
 
@@ -119,7 +119,7 @@ $ scavengr extract -o esquema.dbml
 Configuración cargada desde: C:\proyectos\mi-bd\.env
 Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
-DBML generado: esquema.dbml (9 tablas, 38 columnas, 4 relaciones, 4,021 bytes)
+DBML generado: esquema.dbml (9 tablas, 38 columnas, 4 relaciones, 3,989 bytes)
 
 $ scavengr validate -i esquema.dbml
 Aviso: Tabla 'public.eventos' no tiene primary key definida

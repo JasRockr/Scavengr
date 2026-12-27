@@ -17,6 +17,7 @@ import warnings
 from pathlib import Path
 from urllib.parse import quote
 
+import jsonschema
 import pytest
 
 import scavengr as sg
@@ -69,7 +70,7 @@ def test_demo(lab_env_file, dbml_check, tmp_path, engine):
     resultado = dbml_check(dbml)
     assert resultado["valid"], resultado["output"]
 
-    jsonschema = pytest.importorskip("jsonschema")
+    # jsonschema está en el extra dev: sin él, la prueba falla en lugar de saltarse
     catalogo = json.loads((tmp_path / "esquema.json").read_text(encoding="utf-8"))
     jsonschema.validate(catalogo, json.loads(ESQUEMA.read_text(encoding="utf-8")))
 

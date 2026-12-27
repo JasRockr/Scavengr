@@ -13,7 +13,7 @@ $ scavengr extract --env-file pg.env -o esquema.json
 Configuración cargada desde: pg.env
 Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
-Catálogo generado: esquema.json (9 tablas, 38 columnas, 4 relaciones, 12,674 bytes)
+Catálogo generado: esquema.json (9 tablas, 38 columnas, 4 relaciones, 12,647 bytes)
 ```
 
 El recuento de tablas incluye las que no tienen columnas visibles, que el DBML deja comentadas. Lo no extraído se avisa igual que con el DBML; va en `unextracted` del catálogo.

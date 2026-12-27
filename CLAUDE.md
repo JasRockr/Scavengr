@@ -19,7 +19,7 @@ Fuente de verdad: `docs/auditoria-tecnica/README.md`. Si este archivo la contrad
 
 ## Fase actual: 1 — Núcleo de librería (v0.5.0)
 
-Trabaja solo en tareas de esta fase salvo que se pida otra cosa. Alcance: el modelo `scavengr.catalog/v1`, la fuente con SQLAlchemy Inspector, DBML con pydbml, el catálogo entre pasos (A5), comentarios, vistas y tablas particionadas (M2) y la fachada `sg.*` con `py.typed`. Puerta de salida:
+Trabaja solo en tareas de esta fase salvo que se pida otra cosa. Alcance: el modelo `scavengr.catalog/v1`, la fuente con SQLAlchemy Inspector, DBML (escritor propio sobre el catálogo y lector con pydbml), el catálogo entre pasos (A5), comentarios, vistas y tablas particionadas (M2) y la fachada `sg.*` con `py.typed`. Puerta de salida:
 
 - API estable: mypy estricto bloqueante, `py.typed` publicado y un consumidor de prueba que pasa `mypy --strict` usando solo la API pública.
 - Demo de 10 líneas en CI: escanea el PostgreSQL del laboratorio con `lector` y exporta un DBML válido según `@dbml/core` y un JSON que valida contra `scavengr.catalog/v1`.
