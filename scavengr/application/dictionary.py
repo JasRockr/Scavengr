@@ -435,48 +435,6 @@ class GenerateDictionary:
         match = re.search(r"\((\d+)\)", data_type)
         return match.group(1) if match else ""
 
-    def _generate_example(self, column: Column, mask: str) -> str:
-        """Genera un ejemplo de valor para una columna.
-
-        Args:
-            column (Column): Columna.
-            mask (str): Máscara de formato.
-
-        Returns:
-            str: Ejemplo de valor.
-        """
-        # Si hay máscara, usarla como ejemplo
-        if mask and mask != "VALOR":
-            return mask
-
-        # Ejemplos por tipo de dato
-        base_type = column.type.split("(")[0].lower()
-
-        examples = {
-            "int": "123",
-            "bigint": "123456789",
-            "smallint": "12",
-            "varchar": "Texto de ejemplo",
-            "char": "ABC",
-            "text": "Texto largo de ejemplo...",
-            "date": "2025-01-06",
-            "datetime": "2025-01-06 10:30:00",
-            "timestamp": "2025-01-06 10:30:00",
-            "time": "10:30:00",
-            "boolean": "true",
-            "bit": "1",
-            "decimal": "123.45",
-            "numeric": "123.45",
-            "float": "123.45",
-            "real": "123.45",
-            "money": "1234.56",
-            "json": '{"key": "value"}',
-            "jsonb": '{"key": "value"}',
-            "uuid": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
-        }
-
-        return examples.get(base_type, "Valor de ejemplo")
-
     def _export_dictionary(
         self, entries: list[dict[str, Any]], output_path: str, output_format: str
     ) -> None:

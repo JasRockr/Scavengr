@@ -20,9 +20,9 @@ from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
 from sqlalchemy.pool import NullPool
 
-from scavengr.infrastructure.database.connector import (
-    _require_odbc_driver,
+from scavengr.infrastructure.source.drivers import (
     driver_unavailable,
+    require_odbc_driver,
 )
 from scavengr.utils.constants import DatabaseDefaults
 from scavengr.utils.exceptions import ConfigError, UnsupportedSource
@@ -34,7 +34,7 @@ READ_ONLY_KEY = "scavengr_read_only"
 READ_ONLY_WARNING_KEY = "scavengr_read_only_warning"
 
 # Motor de Scavengr → (dialecto+driver, módulo del driver, puerto por defecto). Cómo
-# se llama cada driver para el usuario y su extra están en connector._DRIVERS
+# se llama cada driver para el usuario y su extra están en drivers.DRIVERS
 _DRIVERS: dict[str, tuple[str, str, int | None]] = {
     "postgresql": (
         "postgresql+psycopg2",
@@ -228,7 +228,7 @@ def create_engine_from_config(config: dict[str, Any]) -> Engine:
         raise driver_unavailable(engine_type, e) from e
     if engine_type == "mssql":
         # El mensaje de pyodbc para un driver que no existe (IM002) no dice qué falta
-        _require_odbc_driver(str(build_url(config).query["driver"]))
+        require_odbc_driver(str(build_url(config).query["driver"]))
 
     engine = create_engine(build_url(config), poolclass=NullPool, hide_parameters=True)
     event.listen(engine, "connect", _READ_ONLY[engine_type])

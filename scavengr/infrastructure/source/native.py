@@ -20,10 +20,7 @@ from sqlalchemy import Connection
 from sqlalchemy.exc import DBAPIError
 
 from scavengr.infrastructure.database.base_scanner import MetadataScanner
-from scavengr.infrastructure.database.connector import (
-    DatabaseConnector,
-    _is_read_query,
-)
+from scavengr.infrastructure.database.connector import DatabaseConnector
 from scavengr.infrastructure.database.scanners import (
     MSSQL_TYPE_SQL,
     MSSQLScanner,
@@ -124,23 +121,16 @@ class ConnectionQueries(DatabaseConnector):
     """
 
     def __init__(self, connection: Connection) -> None:
-        super().__init__({})
+        super().__init__()
         self._sa_connection = connection
         self.connection = connection
 
-    def execute_query(self, query: str, params: list[Any] | None = None) -> Any:
+    def _run(self, query: str, params: list[Any] | None) -> Any:
         """Ejecuta una consulta de lectura y devuelve sus filas como tuplas.
 
         Raises:
-            ProcessingError: Si la consulta no es de lectura o el motor la rechaza.
+            ProcessingError: Si el motor la rechaza.
         """
-        if not _is_read_query(query):
-            first = query.strip().split(None, 1)[0] if query.strip() else "(vacía)"
-            raise ProcessingError(
-                "la consulta",
-                f"Scavengr solo ejecuta consultas de lectura (SELECT); no se ejecutó "
-                f"una que empieza por {first[:20]!r}",
-            )
         try:
             result = self._sa_connection.exec_driver_sql(
                 query, tuple(params) if params else None
@@ -148,9 +138,6 @@ class ConnectionQueries(DatabaseConnector):
             return [tuple(row) for row in result.fetchall()]
         except DBAPIError as e:
             raise ProcessingError("la consulta", str(e.orig)) from e
-
-    def close(self) -> None:
-        """La conexión es de quien la abrió: aquí no se cierra."""
 
 
 def scanner_for(engine_type: str, queries: ConnectionQueries) -> MetadataScanner:

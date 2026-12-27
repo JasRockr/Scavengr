@@ -11,7 +11,6 @@ Author: Json Rivera
 import io
 import logging
 import os
-import warnings
 from typing import Any
 
 from dotenv import dotenv_values
@@ -26,8 +25,8 @@ logger = logging.getLogger(__name__)
 
 
 # Se leían, pero ninguna salida las usó nunca: si están definidas, se avisa que no
-# tienen
-# efecto. get_generation_config() sigue devolviendo sus claves por compatibilidad.
+# tienen efecto (retired_warnings). Desde la 0.5.0 get_generation_config() ya no
+# devuelve sus claves.
 RETIRED_VARIABLES = ("SOURCE_SYSTEM_VERSION", "SOURCE_ENVIRONMENT")
 
 _YES = ("yes", "true", "1", "on")
@@ -251,79 +250,14 @@ class EnvConfigManager:
         ]
 
     def get_generation_config(self) -> dict[str, Any]:
-        """Obtener configuración para generación de diccionarios.
-
-        ``source_system.version`` y ``source_system.environment`` siguen por
-        compatibilidad, pero ninguna salida los usa: si sus variables están definidas,
-        emite un ``DeprecationWarning``.
-        """
-        defined = [v for v in RETIRED_VARIABLES if v in self._values]
-        if defined:
-            warnings.warn(
-                f"{', '.join(defined)} no tiene efecto y se retirará; "
-                "source_system.version y source_system.environment también.",
-                DeprecationWarning,
-                stacklevel=2,
-            )
+        """Obtener configuración para generación de diccionarios: el nombre del
+        sistema de origen y el prefijo de los archivos de salida."""
         return {
             "source_system": {
                 "name": self._get("SOURCE_SYSTEM_NAME", "Sistema de Base de Datos"),
-                "version": self._get("SOURCE_SYSTEM_VERSION", "1.0"),
-                "environment": self._get("SOURCE_ENVIRONMENT", "production"),
             },
             "file_prefix": self._get("OUTPUT_FILE_PREFIX", "diccionario_datos"),
         }
-
-    def _fixed_values(self, method: str, values: dict[str, Any]) -> dict[str, Any]:
-        """Valores fijos de un getter obsoleto, con su DeprecationWarning."""
-        warnings.warn(
-            f"{method}() está obsoleto: devuelve valores fijos que nada los aplica "
-            "(ninguna conexión usa ese tiempo de espera ni reintenta) y se quitará "
-            "tras dos versiones menores.",
-            DeprecationWarning,
-            stacklevel=3,
-        )
-        return values
-
-    def get_logging_config(self) -> dict[str, Any]:
-        """Obsoleto: valores fijos que nada aplica. Se quitará tras dos versiones
-        menores."""
-        return self._fixed_values(
-            "get_logging_config", {"level": "INFO", "debug_mode": False}
-        )
-
-    def get_security_config(self) -> dict[str, Any]:
-        """Obsoleto: ``connection_timeout`` y ``max_retries`` son valores fijos que
-        ninguna conexión aplica. Se quitará tras dos versiones menores."""
-        return self._fixed_values(
-            "get_security_config", {"connection_timeout": 30, "max_retries": 3}
-        )
-
-    def get_advanced_config(self) -> dict[str, Any]:
-        """Obsoleto: devuelve un diccionario vacío. Se quitará tras dos versiones
-        menores."""
-        return self._fixed_values("get_advanced_config", {})
-
-    def get_all_config(self) -> dict[str, Any]:
-        """Obsoleto: junta la configuración con los getters de valores fijos. Usa
-        ``get_db_config()`` y ``get_generation_config()``. Se quitará tras dos
-        versiones menores."""
-        warnings.warn(
-            "get_all_config() está obsoleto: incluye valores fijos que nada los "
-            "aplica; "
-            "usa get_db_config() y get_generation_config().",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", DeprecationWarning)
-            return {
-                "database": self.get_db_config(),
-                "generation": self.get_generation_config(),
-                "logging": self.get_logging_config(),
-                "security": self.get_security_config(),
-                "advanced": self.get_advanced_config(),
-            }
 
     def validate_config(self) -> dict[str, Any]:
         """
@@ -353,31 +287,3 @@ class EnvConfigManager:
             issues.append(str(e))
 
         return {"valid": len(issues) == 0, "issues": issues, "warnings": warnings}
-
-
-# Funciones de utilidad para compatibilidad
-def load_env_config(env_file: str | None = None) -> EnvConfigManager:
-    """
-    Función de utilidad para crear gestor de configuración.
-
-    Args:
-        env_file: Archivo .env específico (opcional)
-
-    Returns:
-        EnvConfigManager configurado
-    """
-    return EnvConfigManager(env_file)
-
-
-def get_database_config(env_prefix: str = "DB") -> dict[str, Any]:
-    """
-    Función rápida para obtener configuración de BD.
-
-    Args:
-        env_prefix: Prefijo de variables (DB, PROD_DB, DEV_DB)
-
-    Returns:
-        Dict con configuración de base de datos
-    """
-    manager = EnvConfigManager()
-    return manager.get_db_config(env_prefix)
