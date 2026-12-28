@@ -60,10 +60,10 @@ python -m http.server 8000 --directory _site
 
 PyPI recibe las versiones desde GitHub Actions, con [Trusted Publishing](https://docs.pypi.org/trusted-publishers/): el workflow `.github/workflows/publish.yml` se identifica ante PyPI con un token OIDC de corta vida, así que no hay contraseñas ni tokens de PyPI guardados en ningún lado. Nadie publica desde su equipo.
 
-Cómo se publica una versión (por ejemplo, la `v0.0.5`):
+Cómo se publica una versión (por ejemplo, la `v0.5.0`):
 
 1. El CHANGELOG tiene la sección de la versión con su fecha, y ese cambio está fusionado en `main` con los checks en verde.
-2. Se crea la GitHub Release sobre `main` con el tag `vX.Y.Z` (en Releases → Draft a new release, o `gh release create v0.0.5 --target main`) y las notas de esa sección del CHANGELOG.
+2. Se crea la GitHub Release sobre `main` con el tag `vX.Y.Z` (en Releases → Draft a new release, o `gh release create v0.5.0 --target main`) y las notas de esa sección del CHANGELOG.
 3. Al publicarla, `publish.yml` construye el paquete una sola vez, lo revisa con `twine check --strict` y comprueba que el tag sea la versión construida (setuptools-scm la saca del tag): si no coinciden, se detiene sin subir nada.
 4. El job `publish` espera la aprobación del autor en el entorno `pypi` de GitHub (Settings → Environments), y entonces sube a PyPI con las atestaciones del build.
 
