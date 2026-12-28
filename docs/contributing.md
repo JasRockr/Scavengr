@@ -59,6 +59,8 @@ Las pruebas nuevas van en `tests/unit/` o `tests/integration/`. Las que necesita
 
 El catálogo (`scavengr/catalog.py`) es un contrato público. Si cambias el modelo, corre `python scripts/esquema_catalogo.py` para regenerar `schemas/catalog/v1.json` y revisa el diff: en v1 solo caben campos opcionales o códigos nuevos. Los catálogos dorados de `tests/fixtures/catalog/` son la salida real del laboratorio; si una extracción cambia a propósito, se regeneran con `SCAVENGR_REGENERAR_DORADOS=1 pytest tests/integration/lab/test_catalogo_lab.py`.
 
+El clasificador de sensibilidad se mide con el benchmark de `tests/benchmark/`: 1348 columnas sintéticas etiquetadas por lo que contienen, con un protocolo escrito en su README y separadas por concepto en desarrollo y prueba. `python -m tests.benchmark.metricas` da el recall, la precisión en ALTO y en CRÍTICO y los falsos positivos; `--fallos dev` lista los fallos del conjunto de desarrollo, el único que se mira al ajustar reglas. Un trinquete en `tests/unit/test_clasificador_benchmark.py` impide que las métricas bajen. Si cambias `tests/benchmark/conceptos.py`, regenera el CSV con `python -m tests.benchmark.generar`.
+
 ### Probar la CLI
 
 `scavengr.cli.main` recibe los argumentos como lista y devuelve el código de salida, así que una prueba de la CLI no necesita abrir otro proceso. Con `capsys` se revisa lo que ve la persona: los resultados en `out` y los avisos y errores en `err`.
