@@ -81,5 +81,8 @@ def test_los_scripts_de_publicacion_local_ya_no_estan():
 def test_deployment_explica_como_publicar():
     texto = (RAIZ / "DEPLOYMENT.md").read_text(encoding="utf-8")
     seccion = texto[texto.index("## Releases") :]
-    for clave in ("Trusted Publishing", "publish.yml", "`pypi`", "v0.0.5"):
+    for clave in ("Trusted Publishing", "publish.yml", "`pypi`"):
         assert clave in seccion, clave
+    # El ejemplo usa un tag con el formato que exige publish.yml, no una
+    # versión fija que habría que tocar en cada release.
+    assert re.search(r"gh release create v\d+\.\d+\.\d+ --target main", seccion)
