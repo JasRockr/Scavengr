@@ -4,6 +4,14 @@ Los cambios notables de cada versión. El formato sigue [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- Benchmark de clasificación v2 (`tests/benchmark/`, C5): 1348 columnas sintéticas (tabla, nombre y tipo) etiquetadas por lo que contienen según un protocolo escrito, con abreviaturas, inglés, prefijos de tabla, camelCase, PascalCase, mayúsculas, nombres juntos, tildes y negativos difíciles (`diagnostico_falla`, `huella_carbono`, `tarjeta_identidad`, datos de empresas). Se separa por concepto en desarrollo y prueba (70/30 dentro de cada nivel y contexto), se genera de forma determinista y conserva los 65 nombres del benchmark de la auditoría. `python -m tests.benchmark.metricas` da el recall, la precisión en ALTO y en CRÍTICO y los falsos positivos, que el CI publica en el resumen del job. La línea base real del clasificador actual, en el conjunto de prueba: recall 62,9 %, precisión 87,5 % en ALTO y 76,2 % en CRÍTICO, falsos positivos 24,2 %; la puerta de la Fase 2 pide recall ≥ 90 % y precisión ≥ 85 %.
+
+### Changed
+
+- El trinquete del clasificador pasa al benchmark v2. El anterior (`tests/lab/sensitivity_benchmark.csv`, 65 nombres escritos junto con el vocabulario) daba 100 % porque medía memoria; queda como `tests/benchmark/auditoria.csv`.
+
 ## [0.5.0] - 2026-12-27
 
 Esta versión (0.5.0) es la Fase 1 de la [auditoría técnica](https://github.com/JasRockr/Scavengr/blob/main/docs/auditoria-tecnica/README.md): el núcleo de librería. Los metadatos pasan a un contrato versionado (`scavengr.catalog/v1`) que se lee con SQLAlchemy Inspector, viaja entre los pasos y se escribe en DBML o en JSON; Scavengr se usa desde Python con `import scavengr as sg`, con tipos; y se quita lo obsoleto de la 0.0.5.

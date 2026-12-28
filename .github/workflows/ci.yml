@@ -87,6 +87,9 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install -e ".[dev,postgres,mysql,mssql]"
       - run: pytest tests -m "not lab" -q --cov=scavengr --cov-report=term
+      - name: Métricas del clasificador en el resumen del job
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.15'
+        run: python -m tests.benchmark.metricas >> "$GITHUB_STEP_SUMMARY"
 
   lab:
     name: lab (${{ matrix.python }})

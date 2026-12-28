@@ -122,6 +122,10 @@ extend-exclude = ["tests/lab/node_modules"]
 # pyupgrade (UP) y el orden de los imports (I). Bloquea en CI desde la Fase 1.
 select = ["E", "F", "W", "B", "UP", "I"]
 
+[tool.ruff.lint.per-file-ignores]
+# Tabla de datos del benchmark: un concepto por línea para revisarla como tabla.
+"tests/benchmark/conceptos.py" = ["E501"]
+
 [tool.ruff.lint.isort]
 known-first-party = ["scavengr"]
 

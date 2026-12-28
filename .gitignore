@@ -32,6 +32,8 @@ node_modules/
 !tests/fixtures/**/*.dbml
 *.xlsx
 *.csv
+# Excepto el benchmark de clasificación (sintético)
+!/tests/benchmark/*.csv
 *.log
 # Caché de versiones anteriores; hoy vive en la carpeta de caché del usuario
 .scavengr_cache/

@@ -1,23 +1,20 @@
-"""[C5 parcial] Clasificador de sensibilidad: benchmark con trinquete y etiquetas
-legales.
+"""Clasificador de sensibilidad: benchmark v2 con trinquete [C5] y etiquetas legales.
 
-El benchmark (`tests/lab/sensitivity_benchmark.csv`) tiene 55 nombres de columna con
-datos
-personales y 10 que no lo son. El recall solo puede subir: bajar `RECALL_MIN` o subir
-`FP_MAX` exige justificarlo en el PR.
+El benchmark está en ``tests/benchmark/`` (protocolo en su README): 1348 columnas
+sintéticas etiquetadas por lo que contienen, separadas por concepto en desarrollo y
+prueba. Las métricas solo pueden subir: bajar un valor del trinquete exige
+justificarlo en el PR.
 
 Las etiquetas citan solo lo verificado en el texto oficial (13 dic 2026):
-- Ley 1581 de 2012: art. 3 lit. c (dato personal), art. 4 lit. c (principio de
-  libertad),
-  art. 5 (datos sensibles), art. 6 (tratamiento de datos sensibles). No define dato
-  público, semiprivado ni privado.
-- Ley 1266 de 2008, art. 3: lit. f, g y h (dato público, semiprivado, privado); el lit.
-  g
-  pone el dato financiero y crediticio como semiprivado.
-- Decreto 1377 de 2013, art. 3 num. 2: son datos públicos, entre otros, el estado civil
-  y
-  la profesión u oficio (PDF del decreto aportado por el autor).
-- RGPD: art. 4 punto 1 (datos personales), art. 9 (categorías especiales).
+
+- Ley 1581 de 2012: art. 3, lit. c (dato personal); art. 4, lit. c (principio de
+  libertad); art. 5 (datos sensibles); art. 6 (tratamiento de datos sensibles). No
+  define dato público, semiprivado ni privado.
+- Ley 1266 de 2008, art. 3: lit. f, g y h (dato público, semiprivado, privado); el
+  lit. g pone el dato financiero y crediticio como semiprivado.
+- Decreto 1377 de 2013, art. 3, num. 2: son datos públicos, entre otros, el estado
+  civil y la profesión u oficio (PDF del decreto aportado por el autor).
+- RGPD: art. 4, punto 1 (datos personales); art. 9 (categorías especiales).
 - España: la LOPD 15/1999 está derogada; la LOPDGDD 3/2018 trata las categorías
   especiales en su art. 9.
 """
@@ -29,13 +26,30 @@ from pathlib import Path
 import pytest
 
 from scavengr.core.services import SensitivityAnalyzerService
+from tests.benchmark import generar, metricas
 
-BENCHMARK = Path(__file__).resolve().parents[1] / "lab" / "sensitivity_benchmark.csv"
-ORDEN = {"BAJO": 0, "MEDIO": 1, "ALTO": 2, "CRÍTICO": 3}
+AUDITORIA = Path(__file__).resolve().parents[1] / "benchmark" / "auditoria.csv"
+ORDEN = metricas.ORDEN
 
-# Trinquete: valores medidos tras el arreglo. Solo pueden mejorar.
-RECALL_MIN = 55  # de 55 (antes: 15)
-FP_MAX = 0  # de 10 (antes: 5)
+# Trinquete: lo medido con el clasificador de la 0.5.0 (28 dic 2026), redondeado hacia
+# abajo. Recall y precisiones solo pueden subir; los falsos positivos, solo bajar.
+TRINQUETE = {
+    "test": {
+        "recall": 0.629,
+        "precision_alto": 0.875,
+        "precision_critico": 0.761,
+        "falsos_positivos": 0.242,
+    },
+    "todo": {
+        "recall": 0.553,
+        "precision_alto": 0.806,
+        "precision_critico": 0.851,
+        "falsos_positivos": 0.213,
+    },
+}
+# Puerta de la Fase 2 (CLAUDE.md), sobre el conjunto de prueba.
+PUERTA_RECALL = 0.90
+PUERTA_PRECISION = 0.85
 
 
 @pytest.fixture(scope="module")
@@ -43,37 +57,83 @@ def svc():
     return SensitivityAnalyzerService()
 
 
+@pytest.fixture(scope="module")
+def filas():
+    return metricas.leer()
+
+
+@pytest.fixture(scope="module")
+def medidas(filas):
+    return metricas.por_particion(filas, metricas.clasificador_actual())
+
+
 def _nivel(svc, nombre):
     return svc.analyze_sensitivity(nombre)["nivel"]
 
 
-def _benchmark():
-    with BENCHMARK.open(encoding="utf-8") as f:
-        return list(csv.DictReader(f))
+class TestBenchmark:
+    def test_el_csv_esta_al_dia_con_los_conceptos(self):
+        texto = metricas.BENCHMARK.read_text(encoding="utf-8")
+        assert texto == generar.como_csv(generar.generar()), (
+            "Corre python -m tests.benchmark.generar"
+        )
+
+    def test_tamano_y_niveles(self, filas):
+        assert 1000 <= len(filas) <= 1500
+        por_nivel = {n: sum(f["level"] == n for f in filas) for n in ORDEN}
+        for nivel, n in por_nivel.items():
+            assert n >= 0.1 * len(filas), (nivel, n)
+
+    def test_una_etiqueta_por_columna(self, filas):
+        claves = [(f["table_name"], f["column_name"].lower()) for f in filas]
+        assert len(claves) == len(set(claves))
+
+    def test_desarrollo_y_prueba_por_concepto(self, filas):
+        lado = {}
+        for f in filas:
+            assert lado.setdefault(f["concept"], f["split"]) == f["split"], f
+        for nivel in ORDEN:
+            del_nivel = [f for f in filas if f["level"] == nivel]
+            dev = sum(f["split"] == "dev" for f in del_nivel)
+            assert 0.55 <= dev / len(del_nivel) <= 0.85, (nivel, dev, len(del_nivel))
+
+    def test_conserva_los_nombres_de_la_auditoria(self, filas):
+        with AUDITORIA.open(encoding="utf-8") as f:
+            viejos = list(csv.DictReader(f))
+        assert len(viejos) == 65
+        nuevos = {}
+        for fila in filas:
+            nuevos.setdefault(fila["column_name"], set()).add(fila["level"])
+        for viejo in viejos:
+            nombre = viejo["column_name"]
+            assert nombre in nuevos, nombre
+            esperado = viejo["expected_max_level"] or viejo["expected_min_level"]
+            assert esperado in nuevos[nombre], (nombre, nuevos[nombre])
+
+    def test_etiquetas_validas(self, filas):
+        for f in filas:
+            assert f["level"] in ORDEN and f["split"] in ("dev", "test"), f
+            assert f["context"] in ("nombre", "tabla"), f
 
 
-def test_trinquete_del_benchmark(svc):
-    filas = _benchmark()
-    sensibles = [f for f in filas if not f["expected_max_level"]]
-    controles = [f for f in filas if f["expected_max_level"]]
-    aciertos = [
-        f
-        for f in sensibles
-        if ORDEN[_nivel(svc, f["column_name"])] >= ORDEN[f["expected_min_level"]]
-    ]
-    falsos = [
-        f
-        for f in controles
-        if ORDEN[_nivel(svc, f["column_name"])] > ORDEN[f["expected_max_level"]]
-    ]
+@pytest.mark.parametrize("conjunto", ["test", "todo"])
+def test_trinquete(medidas, conjunto):
+    m, piso = medidas[conjunto], TRINQUETE[conjunto]
+    assert m.recall >= piso["recall"], m.recall
+    assert m.precision("ALTO") >= piso["precision_alto"], m.precision("ALTO")
+    assert m.precision("CRÍTICO") >= piso["precision_critico"], m.precision("CRÍTICO")
+    assert m.tasa_falsos_positivos <= piso["falsos_positivos"], m.tasa_falsos_positivos
 
-    fallos = sorted(
-        set(f["column_name"] for f in sensibles)
-        - set(f["column_name"] for f in aciertos)
-    )
-    assert (len(sensibles), len(controles)) == (55, 10)
-    assert len(aciertos) >= RECALL_MIN, fallos
-    assert len(falsos) <= FP_MAX, [f["column_name"] for f in falsos]
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="Puerta de la Fase 2: se cumple con 2c; al pasar, quita el xfail",
+)
+def test_puerta_de_la_fase_2(medidas):
+    m = medidas["test"]
+    assert m.recall >= PUERTA_RECALL
+    assert m.precision("ALTO") >= PUERTA_PRECISION
+    assert m.precision("CRÍTICO") >= PUERTA_PRECISION
 
 
 @pytest.mark.parametrize(
