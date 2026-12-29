@@ -96,6 +96,42 @@ Los riesgos de la conexión se avisan con `sg.ScavengrSecurityWarning` (una `Use
 
 También avisa si un `Engine` propio no abrió la sesión en solo lectura. Para que un aviso corte el programa: `warnings.simplefilter("error", sg.ScavengrSecurityWarning)`.
 
+## Reglas de clasificación
+
+La sensibilidad de cada columna sale de paquetes de reglas en YAML (formato `scavengr.rules/v1`) que vienen con Scavengr y se cargan en este orden:
+
+| Paquete | Qué trae |
+| --- | --- |
+| `base` | Credenciales de acceso, información comercial reservada, la categoría por defecto y las palabras que indican que una columna no describe a una persona |
+| `co-ley1581` | Datos sensibles, personales, financieros, indirectos y públicos según la Ley 1581 de 2012, la Ley 1266 de 2008 y el Decreto 1377 de 2013 |
+| `pci` | Datos de tarjetas de pago (PCI DSS v4.0.1) |
+| `gdpr` | No crea categorías: suma a las de `co-ley1581` las citas del RGPD y de la LOPDGDD |
+
+`SensitivityAnalyzerService` usa los cuatro; con `rules=` recibe otra combinación. Por ejemplo, solo las citas colombianas:
+
+```python
+from scavengr.core.services import SensitivityAnalyzerService
+from scavengr.rules import BUILTIN_PACKAGES, build_rules, builtin_package
+
+print(BUILTIN_PACKAGES)
+
+svc = SensitivityAnalyzerService()  # los cuatro paquetes
+r = svc.analyze_sensitivity("religion")
+print(r["nivel"], "|", r["normativa"])
+
+solo_colombia = build_rules([builtin_package(n) for n in ("base", "co-ley1581", "pci")])
+r = SensitivityAnalyzerService(rules=solo_colombia).analyze_sensitivity("religion")
+print(r["nivel"], "|", r["normativa"])
+```
+
+```text
+('base', 'co-ley1581', 'pci', 'gdpr')
+CRÍTICO | Ley 1581 de 2012, art. 5 (datos sensibles) y art. 6 (su tratamiento está prohibido salvo excepciones, como la autorización explícita del titular); RGPD art. 9; LOPDGDD (España) art. 9
+CRÍTICO | Ley 1581 de 2012, art. 5 (datos sensibles) y art. 6 (su tratamiento está prohibido salvo excepciones, como la autorización explícita del titular)
+```
+
+Si una columna coincide con dos categorías del mismo nivel, gana la de mayor `priority`; a igual prioridad, la que se cargó primero. Un archivo de reglas se lee como entrada ajena: hasta 1 MiB, con `yaml.safe_load`, sin alias, anclas, fusiones ni claves repetidas, y un error (`InvalidRules`) que dice el archivo, la línea y la columna. Las reglas propias desde la CLI y el `.env`, con su formato documentado, llegan en la 0.6.0.
+
 ## Nombres de versiones anteriores
 
 `from scavengr import DBMLParser` (y `DBMLFormatter`, `OutputWriter`, `DatabaseConnector`, `MetadataScanner`, `EnvConfigManager` y las entidades `Column`, `Table`, `Relationship`, `Index`, `DatabaseSchema`) sigue funcionando en la 0.5, con un `DeprecationWarning` que dice qué usar; se quita en la 0.6:

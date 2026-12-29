@@ -113,6 +113,7 @@ nav:
   - API Reference:
       - Fachada (sg): api/fachada.md
       - Catálogo: api/catalog.md
+      - Reglas de clasificación: api/rules.md
       - Config:
           - EnvConfigManager: api/config/env_config.md
       - Core:

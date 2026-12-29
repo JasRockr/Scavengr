@@ -136,16 +136,18 @@ El PCI Security Standards Council publica el estándar en inglés y pide aceptar
 
 ## Qué cita cada categoría
 
-| Nivel | Categoría | Fuentes |
-| --- | --- | --- |
-| CRÍTICO | Dato sensible (Ley 1581 de 2012, art. 5) | `ley1581-art5`, `ley1581-art6`, `ley1581-art4b`, `rgpd-art9`, `lopdgdd-art9` |
-| CRÍTICO | Dato de tarjeta de pago (PCI DSS) | `pci-req3`, `pci-3-3-1-2`, `pci-3-4-1`, `pci-3-5-1` |
-| ALTO | Dato personal financiero | `ley1581-art3c`, `ley1581-art4c`, `ley1581-art4b`, `ley1266-art3g`, `rgpd-art4p1` |
-| ALTO | Dato personal | `ley1581-art3c`, `ley1581-art4c`, `ley1581-art4b`, `rgpd-art4p1` |
-| ALTO | Credencial de acceso | Ninguna: es una práctica de seguridad, no una norma |
-| MEDIO | Dato personal indirecto | `ley1581-art3c`, `ley1581-art4b`, `rgpd-art4p1` |
-| MEDIO | Dato público (estado civil, profesión u oficio) | `dec1377-art3n2`, `ley1266-art3f`, `rgpd-art4p1` |
-| MEDIO | Dato comercial reservado | Ninguna: depende de la política de la organización |
-| BAJO | Sin indicios de dato personal en el nombre | Ninguna |
+Las categorías, sus citas y sus términos viven en los paquetes de reglas que trae Scavengr (`scavengr/rules/packages/`, formato `scavengr.rules/v1`; ver [Reglas de clasificación](../guide/library.md#reglas-de-clasificacion)). El paquete `gdpr` suma a las categorías de `co-ley1581` las citas del RGPD y de la LOPDGDD; sin él quedan solo las colombianas.
+
+| Nivel | Categoría | Paquete | Fuentes |
+| --- | --- | --- | --- |
+| CRÍTICO | Dato sensible (Ley 1581 de 2012, art. 5) | `co-ley1581` y `gdpr` | `ley1581-art5`, `ley1581-art6`, `ley1581-art4b`, `rgpd-art9`, `lopdgdd-art9` |
+| CRÍTICO | Dato de tarjeta de pago (PCI DSS) | `pci` | `pci-req3`, `pci-3-3-1-2`, `pci-3-4-1`, `pci-3-5-1` |
+| ALTO | Dato personal financiero | `co-ley1581` y `gdpr` | `ley1581-art3c`, `ley1581-art4c`, `ley1581-art4b`, `ley1266-art3g`, `rgpd-art4p1` |
+| ALTO | Dato personal | `co-ley1581` y `gdpr` | `ley1581-art3c`, `ley1581-art4c`, `ley1581-art4b`, `rgpd-art4p1` |
+| ALTO | Credencial de acceso | `base` | Ninguna: es una práctica de seguridad, no una norma |
+| MEDIO | Dato personal indirecto | `co-ley1581` y `gdpr` | `ley1581-art3c`, `ley1581-art4b`, `rgpd-art4p1` |
+| MEDIO | Dato público (estado civil, profesión u oficio) | `co-ley1581` y `gdpr` | `dec1377-art3n2`, `ley1266-art3f`, `rgpd-art4p1` |
+| MEDIO | Dato comercial reservado | `base` | Ninguna: depende de la política de la organización |
+| BAJO | Sin indicios de dato personal en el nombre | `base` | Ninguna |
 
 La auditoría técnica recomienda que un abogado o el oficial de protección de datos revise estas reglas antes de la versión 1.0.
