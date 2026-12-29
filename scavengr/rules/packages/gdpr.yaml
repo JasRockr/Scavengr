@@ -1,0 +1,39 @@
+# Paquete de reglas «gdpr» de Scavengr (formato scavengr.rules/v1).
+# Las citas, con su texto literal y la huella de cada documento, están en
+# docs/legal/fuentes.md. Un término es una secuencia de palabras en minúsculas,
+# sin tildes: «numero documento» coincide con NumeroDocumento y numero_documento.
+
+schema: scavengr.rules/v1
+package: gdpr
+description: "Suma a las categorías de co-ley1581 las citas del RGPD (Reglamento (UE) 2016/679) y de la LOPDGDD (España). No crea categorías."
+documents:
+  rgpd:
+    title: "Reglamento (UE) 2016/679 (RGPD)"
+    url: "https://eur-lex.europa.eu/legal-content/ES/TXT/HTML/?uri=CELEX:32016R0679"
+    consulted: "2026-12-13"
+    sha256: "30f797885c004c5c084de9a0d0f4abef01e52d1156fbe3092acbf6e2b7e2ef86"
+  lopdgdd:
+    title: "Ley Orgánica 3/2018 (LOPDGDD, España)"
+    url: "https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673"
+    consulted: "2026-12-13"
+    sha256: "a62b88314c8029f9d624a3978bbe1de137a9c0d682e9b4f4a3696816827b836e"
+sources:
+  rgpd-art4p1: {document: rgpd, reference: "art. 4, punto 1 (datos personales)"}
+  rgpd-art9: {document: rgpd, reference: "art. 9 (categorías especiales de datos)"}
+  lopdgdd-art9: {document: lopdgdd, reference: "art. 9 (categorías especiales de datos)"}
+extends:
+  sensible:
+    regulation: "RGPD art. 9; LOPDGDD (España) art. 9"
+    sources: [rgpd-art9, lopdgdd-art9]
+  financiero:
+    regulation: "RGPD art. 4, punto 1"
+    sources: [rgpd-art4p1]
+  personal:
+    regulation: "RGPD art. 4, punto 1"
+    sources: [rgpd-art4p1]
+  indirecto:
+    regulation: "RGPD art. 4, punto 1 (identificador en línea, datos de localización)"
+    sources: [rgpd-art4p1]
+  publico:
+    regulation: "para el RGPD sigue siendo un dato personal (art. 4, punto 1)"
+    sources: [rgpd-art4p1]

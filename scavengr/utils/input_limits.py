@@ -25,6 +25,7 @@ __all__ = [
     "MAX_CATALOG_BYTES",
     "MAX_DBML_BYTES",
     "MAX_ENV_BYTES",
+    "MAX_RULES_BYTES",
     "DBML_HINT",
     "read_bytes",
     "read_dbml",
@@ -41,6 +42,9 @@ MAX_CATALOG_BYTES = 64 * MiB
 
 MAX_ENV_BYTES = 1 * MiB
 """Tamaño máximo de un ``.env``."""
+
+MAX_RULES_BYTES = 1 * MiB
+"""Tamaño máximo de un archivo de reglas de clasificación (YAML)."""
 
 
 def _open(path: str) -> BinaryIO:

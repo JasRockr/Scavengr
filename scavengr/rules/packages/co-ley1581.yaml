@@ -1,0 +1,227 @@
+# Paquete de reglas «co-ley1581» de Scavengr (formato scavengr.rules/v1).
+# Las citas, con su texto literal y la huella de cada documento, están en
+# docs/legal/fuentes.md. Un término es una secuencia de palabras en minúsculas,
+# sin tildes: «numero documento» coincide con NumeroDocumento y numero_documento.
+
+schema: scavengr.rules/v1
+package: co-ley1581
+description: "Datos personales según la ley colombiana: sensibles (Ley 1581 de 2012, art. 5), personales e indirectos (art. 3, lit. c), financieros (Ley 1266 de 2008, art. 3, lit. g) y públicos (Decreto 1377 de 2013, art. 3, num. 2). Es una sugerencia: la revisión legal del paquete es de la Fase 4."
+documents:
+  ley1581:
+    title: "Ley 1581 de 2012 (Colombia)"
+    url: "https://normativa.colpensiones.gov.co/colpens/compilacion/docs/ley_1581_2012.htm"
+    consulted: "2026-12-13"
+    sha256: "f17604d4b5558ff4bd2c12f46a7204fee062bbf975091ef6f97fafd59c905f5f"
+  ley1266:
+    title: "Ley 1266 de 2008 (Colombia)"
+    url: "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=34488"
+    consulted: "2026-12-13"
+    sha256: "f7a2e633bd540a84c4e4562f19ef6d3298dc74231c5052d2cbb2b7516a2272ea"
+  dec1377:
+    title: "Decreto 1377 de 2013 (Colombia)"
+    url: "https://www.funcionpublica.gov.co/eva/gestornormativo/norma_pdf.php?i=53646"
+    consulted: "2026-12-13"
+    sha256: "f96024d4eb3b82430d3087ca764b565b91c0912ef07b6dd99b8d447ffb104bad"
+sources:
+  ley1581-art3c: {document: ley1581, reference: "art. 3, lit. c (dato personal)"}
+  ley1581-art4b: {document: ley1581, reference: "art. 4, lit. b (principio de finalidad)"}
+  ley1581-art4c: {document: ley1581, reference: "art. 4, lit. c (principio de libertad)"}
+  ley1581-art5: {document: ley1581, reference: "art. 5 (datos sensibles)"}
+  ley1581-art6: {document: ley1581, reference: "art. 6 (tratamiento de datos sensibles)"}
+  ley1266-art3f: {document: ley1266, reference: "art. 3, lit. f (dato público)"}
+  ley1266-art3g: {document: ley1266, reference: "art. 3, lit. g (dato semiprivado)"}
+  dec1377-art3n2: {document: dec1377, reference: "art. 3, num. 2 (dato público)"}
+categories:
+  sensible:
+    level: CRÍTICO
+    priority: 90
+    label: "Dato sensible (Ley 1581 de 2012, art. 5)"
+    regulation: "Ley 1581 de 2012, art. 5 (datos sensibles) y art. 6 (su tratamiento está prohibido salvo excepciones, como la autorización explícita del titular)"
+    retention: "Solo mientras se cumpla la finalidad informada al titular (Ley 1581 de 2012, art. 4, lit. b, principio de finalidad) y según la política de la organización."
+    observations: "Tratamiento prohibido salvo las excepciones del art. 6 de la Ley 1581, como la autorización explícita del titular. Considera anonimizar o seudonimizar."
+    sources: [ley1581-art5, ley1581-art6, ley1581-art4b]
+    terms:
+      # origen racial o étnico
+      - raza
+      - etnia
+      - etnico
+      - origen etnico
+      - origen racial
+      # orientación política
+      - orientacion politica
+      - partido politico
+      - afiliacion politica
+      - ideologia
+      - militancia
+      # convicciones religiosas o filosóficas
+      - religion
+      - creencia
+      - creencia religiosa
+      - convicciones religiosas
+      # sindicatos, organizaciones sociales, derechos humanos
+      - sindicato
+      - sindical
+      - afiliacion sindical
+      - organizacion social
+      - derechos humanos
+      # salud
+      - salud
+      - enfermedad
+      - diagnostico
+      - medicamento
+      - patologia
+      - discapacidad
+      - eps
+      - ips
+      - historia clinica
+      - seguridad social
+      - tipo sangre
+      - grupo sanguineo
+      - factor rh
+      - incapacidad medica
+      - embarazo
+      # vida sexual
+      - orientacion sexual
+      - vida sexual
+      - identidad genero
+      # biométricos y genéticos
+      - huella
+      - huella dactilar
+      - biometrico
+      - biometria
+      - reconocimiento facial
+      - rostro
+      - adn
+      - genetico
+  financiero:
+    level: ALTO
+    priority: 80
+    label: "Dato personal financiero (Ley 1581 de 2012, art. 3, lit. c)"
+    regulation: "Ley 1581 de 2012, art. 3, lit. c (dato personal); el dato financiero y crediticio es semiprivado según la Ley 1266 de 2008, art. 3, lit. g"
+    retention: "Solo mientras se cumpla la finalidad informada al titular (Ley 1581 de 2012, art. 4, lit. b, principio de finalidad) y según la política de la organización."
+    observations: "Su tratamiento requiere el consentimiento previo, expreso e informado del titular (Ley 1581 de 2012, art. 4, lit. c)."
+    sources: [ley1581-art3c, ley1581-art4c, ley1581-art4b, ley1266-art3g]
+    terms:
+      - salario
+      - sueldo
+      - ingreso
+      - ingresos
+      - salary
+      - income
+      - saldo
+      - cuenta bancaria
+      - numero cuenta
+      - cuenta ahorros
+      - cuenta corriente
+      - iban
+      - patrimonio
+      - historial crediticio
+      - score crediticio
+  personal:
+    level: ALTO
+    priority: 70
+    label: "Dato personal (Ley 1581 de 2012, art. 3, lit. c)"
+    regulation: "Ley 1581 de 2012, art. 3, lit. c"
+    retention: "Solo mientras se cumpla la finalidad informada al titular (Ley 1581 de 2012, art. 4, lit. b, principio de finalidad) y según la política de la organización."
+    observations: "Su tratamiento requiere el consentimiento previo, expreso e informado del titular (Ley 1581 de 2012, art. 4, lit. c)."
+    sources: [ley1581-art3c, ley1581-art4c, ley1581-art4b]
+    terms:
+      # identificación
+      - cedula
+      - dni
+      - nit
+      - identificacion
+      - documento
+      - documento identidad
+      - pasaporte
+      - rut
+      - curp
+      - ssn
+      - licencia conduccion
+      # contacto
+      - email
+      - mail
+      - correo
+      - telefono
+      - tel
+      - celular
+      - cel
+      - movil
+      - phone
+      - mobile
+      - direccion
+      - address
+      - domicilio
+      - residencia
+      # nombre
+      - nombre
+      - nombres
+      - apellido
+      - apellidos
+      - name
+      - first name
+      - last name
+      - full name
+      - nombre completo
+      # nacimiento, familia
+      - nacimiento
+      - fecha nacimiento
+      - fecha nac
+      - fec nac
+      - birthdate
+      - birth date
+      - dob
+      - lugar nacimiento
+      - conyuge
+      - parentesco
+      - familiar
+      - acudiente
+      # imagen
+      - foto
+      - fotografia
+  indirecto:
+    level: MEDIO
+    priority: 90
+    label: "Dato personal indirecto (Ley 1581 de 2012, art. 3, lit. c)"
+    regulation: "Ley 1581 de 2012, art. 3, lit. c (información que pueda asociarse a una persona)"
+    retention: "Solo mientras se cumpla la finalidad informada al titular (Ley 1581 de 2012, art. 4, lit. b, principio de finalidad) y según la política de la organización."
+    observations: "Por sí solo identifica poco, pero combinado con otros datos puede identificar a una persona."
+    sources: [ley1581-art3c, ley1581-art4b]
+    terms:
+      - edad
+      - sexo
+      - genero
+      - gender
+      - sex
+      - tipo documento
+      - nacionalidad
+      - ip
+      - ip address
+      - direccion ip
+      - mac address
+      - latitud
+      - longitud
+      - geolocalizacion
+      - coordenadas
+      - gps
+      - placa
+      - ocupacion
+      - cargo
+      - puesto
+      - email corporativo
+      - telefono oficina
+      - extension
+      - username
+  publico:
+    level: MEDIO
+    priority: 80
+    label: "Dato público (Decreto 1377 de 2013, art. 3, num. 2)"
+    regulation: "Decreto 1377 de 2013, art. 3, num. 2 (son públicos, entre otros, el estado civil y la profesión u oficio)"
+    retention: "Según la política de la organización."
+    observations: "Es un dato público, pero combinado con otros datos puede identificar a una persona."
+    sources: [dec1377-art3n2, ley1266-art3f]
+    terms:
+      - estado civil
+      - profesion
+      - oficio
+      - servidor publico

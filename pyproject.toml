@@ -48,6 +48,8 @@ dependencies = [
   "pydbml>=1.2,<2",
   # pydbml 1.2 usa los nombres camelCase de pyparsing, que la 4 anuncia que va a retirar
   "pyparsing>=3.0,<4",
+  # Reglas de clasificación en YAML; se leen con safe_load (scavengr.rules)
+  "PyYAML>=6.0,<7",
   "rich>=13.7,<16",
   "rich-argparse>=1.5,<2",
   # Reflexión de esquemas con Inspector (fuente de la Fase 1)
@@ -73,6 +75,7 @@ dev = [
     "jsonschema>=4.23,<5",
     # Bloquea en CI: una versión menor nueva puede sumar errores, así que se acota
     "mypy>=2.5,<2.6",
+    "types-PyYAML>=6.0,<7",
     # Linter y formateador; el formato cambia entre versiones menores, así que se acota
     "ruff>=0.17,<0.18",
     "pre-commit>=4.0,<5",
@@ -94,9 +97,10 @@ where = ["."]
 include = ["scavengr*"]
 exclude = ["tests*", "output_files*", "config*"]
 
-# Los tipos de la API llegan a quien instala el paquete (PEP 561)
+# Los tipos de la API llegan a quien instala el paquete (PEP 561), y con ellos los
+# paquetes de reglas de clasificación
 [tool.setuptools.package-data]
-scavengr = ["py.typed"]
+scavengr = ["py.typed", "rules/packages/*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

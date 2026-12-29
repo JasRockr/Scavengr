@@ -25,9 +25,12 @@ PERMITIDAS = {
     # Validadores de Pydantic: es su forma de rechazar un valor; Pydantic lo convierte
     # en ValidationError y parse_catalog lo entrega como InvalidCatalog
     ("scavengr/catalog.py", "ValueError"),
+    # Lo mismo en el modelo de las reglas: parse_rules lo entrega como InvalidRules
+    ("scavengr/rules/__init__.py", "ValueError"),
     # __getattr__ de un módulo (PEP 562): Python exige AttributeError para un nombre
     # que no existe; cualquier otra excepción rompe hasattr() y getattr() con default
     ("scavengr/__init__.py", "AttributeError"),
+    ("scavengr/core/services.py", "AttributeError"),
 }
 
 

@@ -1,0 +1,87 @@
+# Paquete de reglas «base» de Scavengr (formato scavengr.rules/v1).
+# Las citas, con su texto literal y la huella de cada documento, están en
+# docs/legal/fuentes.md. Un término es una secuencia de palabras en minúsculas,
+# sin tildes: «numero documento» coincide con NumeroDocumento y numero_documento.
+
+schema: scavengr.rules/v1
+package: base
+description: "Categorías que no dependen de una ley: credenciales de acceso, información comercial reservada y la categoría por defecto; y las palabras que indican que una columna no describe a una persona."
+default_category: ninguna
+categories:
+  credencial:
+    level: ALTO
+    priority: 90
+    label: "Credencial de acceso"
+    regulation: "Seguridad de la información (no es un dato personal por sí misma)"
+    retention: "Según la política de seguridad de la organización."
+    observations: "Guarda solo hashes con sal o usa un gestor de secretos; nunca en texto plano."
+    terms:
+      - password
+      - passwd
+      - pwd
+      - contrasena
+      - clave
+      - token
+      - secret
+      - api key
+      - private key
+      - secret key
+      - access key
+      - pin
+  comercial:
+    level: MEDIO
+    priority: 70
+    label: "Dato comercial reservado"
+    regulation: "Política de confidencialidad de la organización"
+    retention: "Según la política de la organización."
+    observations: "No es un dato personal; restringe el acceso por necesidad de negocio."
+    terms:
+      - precio compra
+      - margen
+      - utilidad
+      - descuento especial
+      - condicion pago
+  ninguna:
+    level: BAJO
+    priority: 0
+    label: "Sin indicios de dato personal en el nombre"
+    regulation: "Ninguna específica"
+    retention: "Según la política de la organización."
+    observations: "Si el nombre no es descriptivo, revisa el contenido."
+non_personal_context:
+  - producto
+  - productos
+  - product
+  - empresa
+  - company
+  - proveedor
+  - supplier
+  - articulo
+  - item
+  - sku
+  - categoria
+  - category
+  - bodega
+  - almacen
+  - sucursal
+  - tienda
+  - store
+  - archivo
+  - file
+  - tabla
+  - table
+  - campo
+  - field
+  - sistema
+  - system
+  - servidor
+  - server
+  - through
+  - inventario
+  - stock
+  # conteos y agregados
+  - count
+  - cnt
+  - conteo
+  - qty
+  - cantidad
