@@ -924,7 +924,7 @@ _SUGERENCIA = (
 )
 
 
-def _documentos_legales(reglas: RuleSet) -> dict[str, dict[str, str | None]]:
+def _documentos_legales(reglas: "RuleSet") -> dict[str, dict[str, str | None]]:
     return {
         clave: {
             "titulo": doc.title,
@@ -989,7 +989,7 @@ class SensitivityAnalyzerService:
         ALTO
     """
 
-    def __init__(self, rules: RuleSet | None = None) -> None:
+    def __init__(self, rules: "RuleSet | None" = None) -> None:
         """Inicializa el servicio con las reglas dadas.
 
         Args:
