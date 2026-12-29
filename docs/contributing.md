@@ -103,6 +103,12 @@ En Windows, una consola clásica en cp1252 se simula en la terminal con `PYTHONL
 
 ruff es el único linter y formateador: `ruff format scavengr tests scripts examples` da formato y `ruff check --fix` ordena los imports. `pre-commit` corre los dos antes de cada commit, con la misma versión que el CI. Los commits que solo cambian el formato (el que reformateó todo el código y el de las anotaciones modernas) están en `.git-blame-ignore-revs`: GitHub lo salta solo en la vista *blame*; en local, `git config blame.ignoreRevsFile .git-blame-ignore-revs`. Las líneas son de 88 caracteres y los docstrings, estilo Google: la [referencia de la API](api/fachada.md) se genera desde ellos.
 
+Eficiencia y recursos: Scavengr corre en la máquina de quien lo usa, a veces sobre bases con miles de tablas, así que cada cambio cuida lo que cuesta.
+
+- **Nada caro al importar.** Leer archivos, parsear YAML o armar reglas se hace al usarse y se guarda en caché (`functools.cache`, imports dentro de la función o `__getattr__` de módulo que comprueba el nombre antes de importar). Quien no usa una función no paga por ella: `scavengr --help` no carga las reglas de clasificación.
+- **Costo medido.** Si un cambio puede pesar, el PR trae la medida antes y después: `python -X importtime -c "import scavengr.core.services"`, tiempos con `time.perf_counter` o el tamaño del wheel.
+- **Recursos acotados.** Toda entrada tiene límite de tamaño (`scavengr.utils.input_limits`) y nada crece de forma exponencial con ella: sin alias de YAML ni expresiones regulares con retroceso catastrófico. Lo que lea filas de la base (el muestreo opcional de la 0.6.0) llevará límite de filas y de tiempo.
+
 Para reportar una vulnerabilidad no abras un issue: sigue la [política de seguridad](https://github.com/JasRockr/Scavengr/blob/main/SECURITY.md).
 
 ## Commits y PR

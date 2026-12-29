@@ -26,9 +26,12 @@ Author: Json Rivera
 import re
 import unicodedata
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from scavengr.core.entities import Column, DatabaseSchema
+
+if TYPE_CHECKING:
+    from scavengr.rules import RuleSet
 
 
 @dataclass
@@ -909,467 +912,49 @@ class ModuleClassifierService:
         return self.default_module
 
 
-# Categorías de sensibilidad. Solo citas verificadas en el texto oficial (13 dic 2026):
-# Ley 1581 de 2012 arts. 3 lit. c, 4 lits. b y c, 5 y 6; Ley 1266 de 2008 art. 3 lit. g;
-# Decreto 1377 de 2013 art. 3 num. 2 (dato público); RGPD arts. 4.1 y 9; LOPDGDD
-# (España) art. 9. La Ley 1581 no define dato público, semiprivado ni privado: esa
-# clasificación es de la Ley 1266 de 2008, y el Decreto 1377 define el dato público.
-# Documentos legales consultados (13 dic 2026). La huella SHA-256 es la del archivo
-# descargado ese día; las citas literales y el detalle están en docs/legal/fuentes.md.
-DOCUMENTOS_LEGALES: dict[str, dict[str, str | None]] = {
-    "ley1581": {
-        "titulo": "Ley 1581 de 2012 (Colombia)",
-        "url": "https://normativa.colpensiones.gov.co/colpens/compilacion/docs/ley_1581_2012.htm",
-        "consultado": "2026-12-13",
-        "sha256": "f17604d4b5558ff4bd2c12f46a7204fee062bbf975091ef6f97fafd59c905f5f",
-    },
-    "ley1266": {
-        "titulo": "Ley 1266 de 2008 (Colombia)",
-        "url": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=34488",
-        "consultado": "2026-12-13",
-        "sha256": "f7a2e633bd540a84c4e4562f19ef6d3298dc74231c5052d2cbb2b7516a2272ea",
-    },
-    "dec1377": {
-        "titulo": "Decreto 1377 de 2013 (Colombia)",
-        "url": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma_pdf.php?i=53646",
-        "consultado": "2026-12-13",
-        "sha256": "f96024d4eb3b82430d3087ca764b565b91c0912ef07b6dd99b8d447ffb104bad",
-    },
-    "rgpd": {
-        "titulo": "Reglamento (UE) 2016/679 (RGPD)",
-        "url": "https://eur-lex.europa.eu/legal-content/ES/TXT/HTML/?uri=CELEX:32016R0679",
-        "consultado": "2026-12-13",
-        "sha256": "30f797885c004c5c084de9a0d0f4abef01e52d1156fbe3092acbf6e2b7e2ef86",
-    },
-    "lopdgdd": {
-        "titulo": "Ley Orgánica 3/2018 (LOPDGDD, España)",
-        "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673",
-        "consultado": "2026-12-13",
-        "sha256": "a62b88314c8029f9d624a3978bbe1de137a9c0d682e9b4f4a3696816827b836e",
-    },
-    "pci-dss": {
-        "titulo": "PCI DSS v4.0.1 (estándar de la industria de tarjetas de pago)",
-        "url": "https://docs-prv.pcisecuritystandards.org/PCI%20DSS/Standard/PCI-DSS-v4_0_1.pdf",
-        "consultado": "2026-12-13",
-        "sha256": "4ed5e5bf2caf79f5c7cbe03fb6de61faf7bf708d92c43aa3cb3dee551dd7e00e",
-    },
-}
-
-# Cada cita: (documento, referencia). Los identificadores van en "fuentes" del
-# resultado.
-FUENTES_LEGALES: dict[str, tuple[str, str]] = {
-    "ley1581-art3c": ("ley1581", "art. 3, lit. c (dato personal)"),
-    "ley1581-art4b": ("ley1581", "art. 4, lit. b (principio de finalidad)"),
-    "ley1581-art4c": ("ley1581", "art. 4, lit. c (principio de libertad)"),
-    "ley1581-art5": ("ley1581", "art. 5 (datos sensibles)"),
-    "ley1581-art6": ("ley1581", "art. 6 (tratamiento de datos sensibles)"),
-    "ley1266-art3f": ("ley1266", "art. 3, lit. f (dato público)"),
-    "ley1266-art3g": ("ley1266", "art. 3, lit. g (dato semiprivado)"),
-    "dec1377-art3n2": ("dec1377", "art. 3, num. 2 (dato público)"),
-    "rgpd-art4p1": ("rgpd", "art. 4, punto 1 (datos personales)"),
-    "rgpd-art9": ("rgpd", "art. 9 (categorías especiales de datos)"),
-    "lopdgdd-art9": ("lopdgdd", "art. 9 (categorías especiales de datos)"),
-    "pci-req3": ("pci-dss", "requisito 3 (proteger los datos de cuenta almacenados)"),
-    "pci-3-3-1-2": ("pci-dss", "3.3.1.2 (no guardar el código de verificación)"),
-    "pci-3-4-1": ("pci-dss", "3.4.1 (enmascarar el PAN al mostrarlo)"),
-    "pci-3-5-1": ("pci-dss", "3.5.1 (hacer ilegible el PAN almacenado)"),
-}
-
+# Categorías de sensibilidad: viven en los paquetes YAML de scavengr/rules/packages
+# (base, co-ley1581, pci y gdpr). Solo citas verificadas en el texto oficial (13 dic
+# 2026); el detalle, con las citas literales y la huella de cada documento, está en
+# docs/legal/fuentes.md. La Ley 1581 no define dato público, semiprivado ni privado:
+# esa clasificación es de la Ley 1266 de 2008, y el Decreto 1377 define el dato
+# público.
 _SUGERENCIA = (
     "Sugerencia basada en el nombre de la columna; no reemplaza la revisión del "
     "responsable del tratamiento."
 )
-_RETENCION_PERSONAL = (
-    "Solo mientras se cumpla la finalidad informada al titular (Ley 1581 de 2012, "
-    "art. 4, lit. b, principio de finalidad) y según la política de la organización."
-)
-_CATEGORIAS: dict[str, dict[str, str]] = {
-    "sensible": {
-        "nivel": "CRÍTICO",
-        "categoria": "Dato sensible (Ley 1581 de 2012, art. 5)",
-        "normativa": (
-            "Ley 1581 de 2012, art. 5 (datos sensibles) y art. 6 (su tratamiento está "
-            "prohibido salvo excepciones, como la autorización explícita del titular); "
-            "RGPD art. 9; LOPDGDD (España) art. 9"
-        ),
-        "retencion": _RETENCION_PERSONAL,
-        "observaciones": (
-            "Tratamiento prohibido salvo las excepciones del art. 6 de la Ley 1581, "
-            "como "
-            "la autorización explícita del titular. Considera anonimizar o "
-            "seudonimizar."
-        ),
-        "fuentes": "ley1581-art5 ley1581-art6 ley1581-art4b rgpd-art9 lopdgdd-art9",
-    },
-    "pago": {
-        "nivel": "CRÍTICO",
-        "categoria": "Dato de tarjeta de pago (PCI DSS)",
-        "normativa": (
-            "PCI DSS v4.0.1, requisito 3 (proteger los datos de cuenta almacenados): "
-            "3.3.1.2, 3.4.1 y 3.5.1"
-        ),
-        "retencion": (
-            "El código de verificación (CVV) no se guarda tras completar la "
-            "autorización "
-            "(PCI DSS v4.0.1, 3.3.1.2)."
-        ),
-        "observaciones": (
-            "Enmascara el número de tarjeta al mostrarlo (como máximo el BIN y los "
-            "últimos cuatro dígitos, PCI DSS 3.4.1) y hazlo ilegible donde se guarde "
-            "(3.5.1)."
-        ),
-        "fuentes": "pci-req3 pci-3-3-1-2 pci-3-4-1 pci-3-5-1",
-    },
-    "credencial": {
-        "nivel": "ALTO",
-        "categoria": "Credencial de acceso",
-        "normativa": "Seguridad de la información (no es un dato personal por sí "
-        "misma)",
-        "retencion": "Según la política de seguridad de la organización.",
-        "observaciones": (
-            "Guarda solo hashes con sal o usa un gestor de secretos; nunca en texto "
-            "plano."
-        ),
-        "fuentes": "",
-    },
-    "financiero": {
-        "nivel": "ALTO",
-        "categoria": "Dato personal financiero (Ley 1581 de 2012, art. 3, lit. c)",
-        "normativa": (
-            "Ley 1581 de 2012, art. 3, lit. c (dato personal); el dato financiero y "
-            "crediticio es semiprivado según la Ley 1266 de 2008, art. 3, lit. g; RGPD "
-            "art. 4, punto 1"
-        ),
-        "retencion": _RETENCION_PERSONAL,
-        "observaciones": (
-            "Su tratamiento requiere el consentimiento previo, expreso e informado del "
-            "titular (Ley 1581 de 2012, art. 4, lit. c)."
-        ),
-        "fuentes": "ley1581-art3c ley1581-art4c ley1581-art4b ley1266-art3g "
-        "rgpd-art4p1",
-    },
-    "personal": {
-        "nivel": "ALTO",
-        "categoria": "Dato personal (Ley 1581 de 2012, art. 3, lit. c)",
-        "normativa": "Ley 1581 de 2012, art. 3, lit. c; RGPD art. 4, punto 1",
-        "retencion": _RETENCION_PERSONAL,
-        "observaciones": (
-            "Su tratamiento requiere el consentimiento previo, expreso e informado del "
-            "titular (Ley 1581 de 2012, art. 4, lit. c)."
-        ),
-        "fuentes": "ley1581-art3c ley1581-art4c ley1581-art4b rgpd-art4p1",
-    },
-    "indirecto": {
-        "nivel": "MEDIO",
-        "categoria": "Dato personal indirecto (Ley 1581 de 2012, art. 3, lit. c)",
-        "normativa": (
-            "Ley 1581 de 2012, art. 3, lit. c (información que pueda asociarse a una "
-            "persona); RGPD art. 4, punto 1 (identificador en línea, datos de "
-            "localización)"
-        ),
-        "retencion": _RETENCION_PERSONAL,
-        "observaciones": (
-            "Por sí solo identifica poco, pero combinado con otros datos puede "
-            "identificar a una persona."
-        ),
-        "fuentes": "ley1581-art3c ley1581-art4b rgpd-art4p1",
-    },
-    "publico": {
-        "nivel": "MEDIO",
-        "categoria": "Dato público (Decreto 1377 de 2013, art. 3, num. 2)",
-        "normativa": (
-            "Decreto 1377 de 2013, art. 3, num. 2 (son públicos, entre otros, el "
-            "estado "
-            "civil y la profesión u oficio); para el RGPD sigue siendo un dato "
-            "personal "
-            "(art. 4, punto 1)"
-        ),
-        "retencion": "Según la política de la organización.",
-        "observaciones": (
-            "Es un dato público, pero combinado con otros datos puede identificar a "
-            "una "
-            "persona."
-        ),
-        "fuentes": "dec1377-art3n2 ley1266-art3f rgpd-art4p1",
-    },
-    "comercial": {
-        "nivel": "MEDIO",
-        "categoria": "Dato comercial reservado",
-        "normativa": "Política de confidencialidad de la organización",
-        "retencion": "Según la política de la organización.",
-        "observaciones": "No es un dato personal; restringe el acceso por necesidad "
-        "de negocio.",
-        "fuentes": "",
-    },
-    "ninguna": {
-        "nivel": "BAJO",
-        "categoria": "Sin indicios de dato personal en el nombre",
-        "normativa": "Ninguna específica",
-        "retencion": "Según la política de la organización.",
-        "observaciones": "Si el nombre no es descriptivo, revisa el contenido.",
-        "fuentes": "",
-    },
-}
 
-# Términos por categoría. Varias palabras = deben aparecer seguidas; se comparan sin
-# tildes y por palabra completa (``fe`` no coincide con ``fecha``).
-_REGLAS: list[tuple[str, list[str]]] = [
-    (
-        "sensible",
-        [
-            # origen racial o étnico
-            "raza",
-            "etnia",
-            "etnico",
-            "origen etnico",
-            "origen racial",
-            # orientación política
-            "orientacion politica",
-            "partido politico",
-            "afiliacion politica",
-            "ideologia",
-            "militancia",
-            # convicciones religiosas o filosóficas
-            "religion",
-            "creencia",
-            "creencia religiosa",
-            "convicciones religiosas",
-            # sindicatos, organizaciones sociales, derechos humanos
-            "sindicato",
-            "sindical",
-            "afiliacion sindical",
-            "organizacion social",
-            "derechos humanos",
-            # salud
-            "salud",
-            "enfermedad",
-            "diagnostico",
-            "medicamento",
-            "patologia",
-            "discapacidad",
-            "eps",
-            "ips",
-            "historia clinica",
-            "seguridad social",
-            "tipo sangre",
-            "grupo sanguineo",
-            "factor rh",
-            "incapacidad medica",
-            "embarazo",
-            # vida sexual
-            "orientacion sexual",
-            "vida sexual",
-            "identidad genero",
-            # biométricos y genéticos
-            "huella",
-            "huella dactilar",
-            "biometrico",
-            "biometria",
-            "reconocimiento facial",
-            "rostro",
-            "adn",
-            "genetico",
-        ],
-    ),
-    (
-        "pago",
-        [
-            "tarjeta",
-            "tarjeta credito",
-            "tarjeta debito",
-            "numero tarjeta",
-            "credit card",
-            "card number",
-            "cvv",
-            "cvv2",
-            "cvc",
-            "pan",
-        ],
-    ),
-    (
-        "credencial",
-        [
-            "password",
-            "passwd",
-            "pwd",
-            "contrasena",
-            "clave",
-            "token",
-            "secret",
-            "api key",
-            "private key",
-            "secret key",
-            "access key",
-            "pin",
-        ],
-    ),
-    (
-        "financiero",
-        [
-            "salario",
-            "sueldo",
-            "ingreso",
-            "ingresos",
-            "salary",
-            "income",
-            "saldo",
-            "cuenta bancaria",
-            "numero cuenta",
-            "cuenta ahorros",
-            "cuenta corriente",
-            "iban",
-            "patrimonio",
-            "historial crediticio",
-            "score crediticio",
-        ],
-    ),
-    (
-        "personal",
-        [
-            # identificación
-            "cedula",
-            "dni",
-            "nit",
-            "identificacion",
-            "documento",
-            "documento identidad",
-            "pasaporte",
-            "rut",
-            "curp",
-            "ssn",
-            "licencia conduccion",
-            # contacto
-            "email",
-            "mail",
-            "correo",
-            "telefono",
-            "tel",
-            "celular",
-            "cel",
-            "movil",
-            "phone",
-            "mobile",
-            "direccion",
-            "address",
-            "domicilio",
-            "residencia",
-            # nombre
-            "nombre",
-            "nombres",
-            "apellido",
-            "apellidos",
-            "name",
-            "first name",
-            "last name",
-            "full name",
-            "nombre completo",
-            # nacimiento, familia
-            "nacimiento",
-            "fecha nacimiento",
-            "fecha nac",
-            "fec nac",
-            "birthdate",
-            "birth date",
-            "dob",
-            "lugar nacimiento",
-            "conyuge",
-            "parentesco",
-            "familiar",
-            "acudiente",
-            # imagen
-            "foto",
-            "fotografia",
-        ],
-    ),
-    (
-        "indirecto",
-        [
-            "edad",
-            "sexo",
-            "genero",
-            "gender",
-            "sex",
-            "tipo documento",
-            "nacionalidad",
-            "ip",
-            "ip address",
-            "direccion ip",
-            "mac address",
-            "latitud",
-            "longitud",
-            "geolocalizacion",
-            "coordenadas",
-            "gps",
-            "placa",
-            "ocupacion",
-            "cargo",
-            "puesto",
-            "email corporativo",
-            "telefono oficina",
-            "extension",
-            "username",
-        ],
-    ),
-    (
-        "publico",
-        [
-            "estado civil",
-            "profesion",
-            "oficio",
-            "servidor publico",
-        ],
-    ),
-    (
-        "comercial",
-        [
-            "precio compra",
-            "margen",
-            "utilidad",
-            "descuento especial",
-            "condicion pago",
-        ],
-    ),
-]
 
-# Palabras que indican que la columna no describe a una persona: anulan la coincidencia
-_CONTEXTO_NO_PERSONAL = {
-    "producto",
-    "productos",
-    "product",
-    "empresa",
-    "company",
-    "proveedor",
-    "supplier",
-    "articulo",
-    "item",
-    "sku",
-    "categoria",
-    "category",
-    "bodega",
-    "almacen",
-    "sucursal",
-    "tienda",
-    "store",
-    "archivo",
-    "file",
-    "tabla",
-    "table",
-    "campo",
-    "field",
-    "sistema",
-    "system",
-    "servidor",
-    "server",
-    "through",
-    "inventario",
-    "stock",
-    # conteos y agregados
-    "count",
-    "cnt",
-    "conteo",
-    "qty",
-    "cantidad",
-}
+def _documentos_legales(reglas: "RuleSet") -> dict[str, dict[str, str | None]]:
+    return {
+        clave: {
+            "titulo": doc.title,
+            "url": doc.url,
+            "consultado": doc.consulted.isoformat(),
+            "sha256": doc.sha256,
+        }
+        for clave, doc in reglas.documents.items()
+    }
+
+
+# Documentos legales consultados y cada cita: (documento, referencia), los de las
+# reglas incluidas; los identificadores van en "fuentes" del resultado. Se calculan al
+# pedirlos (PEP 562), para no leer los YAML al importar el módulo.
+if TYPE_CHECKING:
+    DOCUMENTOS_LEGALES: dict[str, dict[str, str | None]]
+    FUENTES_LEGALES: dict[str, tuple[str, str]]
+else:
+
+    def __getattr__(name: str) -> Any:
+        if name not in ("DOCUMENTOS_LEGALES", "FUENTES_LEGALES"):
+            raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+        from scavengr.rules import default_rules
+
+        if name == "DOCUMENTOS_LEGALES":
+            return _documentos_legales(default_rules())
+        return {
+            clave: (fuente.document, fuente.reference)
+            for clave, fuente in default_rules().sources.items()
+        }
 
 
 def _tokens(column_name: str) -> list[str]:
@@ -1404,13 +989,23 @@ class SensitivityAnalyzerService:
         ALTO
     """
 
-    def __init__(self) -> None:
-        """Inicializa el servicio de análisis de sensibilidad."""
-        # (palabras del término, categoría), una entrada por término
+    def __init__(self, rules: "RuleSet | None" = None) -> None:
+        """Inicializa el servicio con las reglas dadas.
+
+        Args:
+            rules: Reglas de ``scavengr.rules`` (``build_rules``); por defecto, las de
+                los paquetes incluidos (``default_rules()``).
+        """
+        if rules is None:
+            from scavengr.rules import default_rules
+
+            rules = default_rules()
+        self._reglas = rules
+        # (palabras del término, categoría), en el orden de carga
         self._terminos = [
-            (tuple(termino.split()), categoria)
-            for categoria, terminos in _REGLAS
-            for termino in terminos
+            (tuple(termino.split()), categoria.name)
+            for categoria in self._reglas.categories.values()
+            for termino in categoria.terms
         ]
 
     def analyze_sensitivity(
@@ -1462,17 +1057,25 @@ class SensitivityAnalyzerService:
             )
         ]
 
+        defecto = self._reglas.default_category
         if not coincidencias:
-            return self._resultado("ninguna", "")
+            return self._resultado(defecto, "")
 
+        # Manda el nivel más alto; a igual nivel, la mayor prioridad; a igual
+        # prioridad, la categoría cargada primero (max se queda con la primera).
+        categorias = self._reglas.categories
         mejor = max(
-            coincidencias, key=lambda c: _ORDEN_NIVEL[_CATEGORIAS[c[3]]["nivel"]]
+            coincidencias,
+            key=lambda c: (
+                _ORDEN_NIVEL[categorias[c[3]].level],
+                categorias[c[3]].priority,
+            ),
         )
         termino = " ".join(mejor[2])
 
-        contexto = [t for t in tokens if t in _CONTEXTO_NO_PERSONAL]
+        contexto = [t for t in tokens if t in self._reglas.non_personal_context]
         if contexto:
-            resultado = self._resultado("ninguna", "")
+            resultado = self._resultado(defecto, "")
             resultado["observaciones"] = (
                 f"Coincide con «{termino}», pero «{contexto[0]}» indica que la "
                 "columna no "
@@ -1482,12 +1085,17 @@ class SensitivityAnalyzerService:
 
         return self._resultado(mejor[3], termino.replace(" ", "_"))
 
-    @staticmethod
-    def _resultado(categoria: str, termino: str) -> dict[str, str]:
-        datos = dict(_CATEGORIAS[categoria])
-        datos["observaciones"] = f"{datos['observaciones']} {_SUGERENCIA}"
-        datos["termino"] = termino
-        return datos
+    def _resultado(self, categoria: str, termino: str) -> dict[str, str]:
+        c = self._reglas.categories[categoria]
+        return {
+            "nivel": c.level,
+            "categoria": c.label,
+            "normativa": c.regulation,
+            "retencion": c.retention,
+            "observaciones": f"{c.observations} {_SUGERENCIA}",
+            "termino": termino,
+            "fuentes": " ".join(c.sources),
+        }
 
 
 _ORDEN_NIVEL = {"BAJO": 0, "MEDIO": 1, "ALTO": 2, "CRÍTICO": 3}

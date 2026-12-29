@@ -16,6 +16,7 @@ __all__ = [
     "UnsupportedSource",
     "InvalidCatalog",
     "InvalidDBML",
+    "InvalidRules",
     "InputTooLarge",
     "InvalidSchema",
     "MissingDependency",
@@ -172,6 +173,12 @@ class UnsupportedSource(ScavengrError, ValueError):
 class InvalidCatalog(ScavengrError, ValueError):
     """Un catálogo que no es JSON o no cumple ``scavengr.catalog/v1``. El error de
     validación queda en ``__cause__``."""
+
+
+class InvalidRules(ScavengrError, ValueError):
+    """Un archivo de reglas que no es YAML seguro o no cumple ``scavengr.rules/v1``,
+    o paquetes de reglas que no se pueden combinar. El mensaje dice el archivo y, si
+    aplica, la línea y la columna; el error original queda en ``__cause__``."""
 
 
 class InvalidDBML(ScavengrError, ValueError):

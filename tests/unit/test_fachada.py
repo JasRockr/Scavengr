@@ -17,6 +17,7 @@ import json
 import logging
 import subprocess
 import sys
+import tomllib
 import warnings
 from pathlib import Path
 from unittest import mock
@@ -116,7 +117,8 @@ class TestSuperficie:
     def test_py_typed(self):
         assert (RAIZ / "scavengr" / "py.typed").is_file()
         texto = (RAIZ / "pyproject.toml").read_text(encoding="utf-8")
-        assert 'scavengr = ["py.typed"]' in texto
+        datos = tomllib.loads(texto)["tool"]["setuptools"]["package-data"]
+        assert "py.typed" in datos["scavengr"]
 
     def test_nombre_desconocido(self):
         with pytest.raises(AttributeError):

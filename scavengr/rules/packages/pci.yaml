@@ -1,0 +1,39 @@
+# Paquete de reglas «pci» de Scavengr (formato scavengr.rules/v1).
+# Las citas, con su texto literal y la huella de cada documento, están en
+# docs/legal/fuentes.md. Un término es una secuencia de palabras en minúsculas,
+# sin tildes: «numero documento» coincide con NumeroDocumento y numero_documento.
+
+schema: scavengr.rules/v1
+package: pci
+description: "Datos de tarjetas de pago según PCI DSS v4.0.1, requisito 3."
+documents:
+  pci-dss:
+    title: "PCI DSS v4.0.1 (estándar de la industria de tarjetas de pago)"
+    url: "https://docs-prv.pcisecuritystandards.org/PCI%20DSS/Standard/PCI-DSS-v4_0_1.pdf"
+    consulted: "2026-12-13"
+    sha256: "4ed5e5bf2caf79f5c7cbe03fb6de61faf7bf708d92c43aa3cb3dee551dd7e00e"
+sources:
+  pci-req3: {document: pci-dss, reference: "requisito 3 (proteger los datos de cuenta almacenados)"}
+  pci-3-3-1-2: {document: pci-dss, reference: "3.3.1.2 (no guardar el código de verificación)"}
+  pci-3-4-1: {document: pci-dss, reference: "3.4.1 (enmascarar el PAN al mostrarlo)"}
+  pci-3-5-1: {document: pci-dss, reference: "3.5.1 (hacer ilegible el PAN almacenado)"}
+categories:
+  pago:
+    level: CRÍTICO
+    priority: 80
+    label: "Dato de tarjeta de pago (PCI DSS)"
+    regulation: "PCI DSS v4.0.1, requisito 3 (proteger los datos de cuenta almacenados): 3.3.1.2, 3.4.1 y 3.5.1"
+    retention: "El código de verificación (CVV) no se guarda tras completar la autorización (PCI DSS v4.0.1, 3.3.1.2)."
+    observations: "Enmascara el número de tarjeta al mostrarlo (como máximo el BIN y los últimos cuatro dígitos, PCI DSS 3.4.1) y hazlo ilegible donde se guarde (3.5.1)."
+    sources: [pci-req3, pci-3-3-1-2, pci-3-4-1, pci-3-5-1]
+    terms:
+      - tarjeta
+      - tarjeta credito
+      - tarjeta debito
+      - numero tarjeta
+      - credit card
+      - card number
+      - cvv
+      - cvv2
+      - cvc
+      - pan
