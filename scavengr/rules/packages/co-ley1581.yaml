@@ -93,6 +93,116 @@ categories:
       - rostro
       - adn
       - genetico
+      # salud (Fase 2)
+      - cie 10
+      - icd 10
+      - diagnosis
+      - disease
+      - condicion medica
+      - medical condition
+      - antecedente medico
+      - historia medica
+      - medical history
+      - chronic condition
+      - historia clinica electronica
+      - health record
+      - medical record
+      - mrn
+      - alergia
+      - allergy
+      - cirugia
+      - procedimiento quirurgico
+      - surgery
+      - surgical procedure
+      - embarazada
+      - gestacion
+      - parto
+      - pregnancy
+      - pregnant
+      - incapacidad
+      - licencia medica
+      - sick leave
+      - medical leave
+      - salud mental
+      - mental health
+      - psiquiatrico
+      - evaluacion psicologica
+      - psychiatric
+      - vih
+      - hiv
+      - vacuna
+      - vacunacion
+      - vaccine
+      - vaccination
+      - resultado laboratorio
+      - examen medico
+      - lab result
+      - medicacion
+      - medication
+      - prescription
+      - formula medica
+      - disability
+      - health insurer
+      - health plan
+      - blood type
+      - blood group
+      # biométricos y genéticos (Fase 2)
+      - fingerprint
+      - iris
+      - facial
+      - face template
+      - face embedding
+      - voiceprint
+      - biometric
+      - dna
+      - genetic
+      # origen, política, religión, sindicatos, vida sexual, víctimas (Fase 2)
+      - race
+      - ethnicity
+      - ethnic
+      - etnica
+      - indigena
+      - indigenous
+      - political party
+      - political affiliation
+      - politico
+      - credo
+      - religioso
+      - religiosa
+      - religious
+      - faith
+      - sindicalizado
+      - union membership
+      - trade union
+      - sexual
+      - sexual orientation
+      - gender identity
+      - victima
+      - victim
+      - gestational
+      - resultado examen
+      # revisión general de sinónimos por categoría, sin mirar el conjunto de prueba (Fase 2)
+      - imc
+      - bmi
+      - cita medica
+      - motivo consulta
+      - sintoma
+      - symptom
+      - terapia
+      - therapy
+      - hospitalizacion
+      - dosis
+      - receta medica
+      - afrodescendiente
+      - raizal
+      - palenquero
+      - union member
+      - intencion voto
+      - retina
+      - genoma
+      - genome
+      - desplazado
+      - desplazamiento forzado
   financiero:
     level: ALTO
     priority: 80
@@ -117,6 +227,47 @@ categories:
       - patrimonio
       - historial crediticio
       - score crediticio
+      # financiero (Fase 2)
+      - wage
+      - asignacion basica
+      - credit score
+      - credit rating
+      - credit history
+      - puntaje credito
+      - calificacion riesgo
+      - bank account
+      - account number
+      - routing number
+      - account balance
+      - balance
+      - net worth
+      - activo personal
+      - deuda
+      - debt
+      - mora
+      - endeudamiento
+      - credit limit
+      - cupo credito
+      - garnishment
+      - days past due
+      - past due
+      - central riesgo
+      # revisión general de sinónimos por categoría, sin mirar el conjunto de prueba (Fase 2)
+      - bonificacion
+      - bonus
+      - cesantia
+      - pension
+      - declaracion renta
+      - prestamo
+      - loan amount
+      - clabe
+      - cbu
+      - sort code
+      - limite credito
+      - datacredito
+      - cifin
+      - moroso
+      - morosidad
   personal:
     level: ALTO
     priority: 70
@@ -166,8 +317,6 @@ categories:
       # nacimiento, familia
       - nacimiento
       - fecha nacimiento
-      - fecha nac
-      - fec nac
       - birthdate
       - birth date
       - dob
@@ -179,6 +328,62 @@ categories:
       # imagen
       - foto
       - fotografia
+      # identificación, contacto, imagen, firma, familia y antecedentes (Fase 2)
+      - national id
+      - id number
+      - identification number
+      - document number
+      - identity document
+      - passport
+      - social security number
+      - tarjeta identidad
+      - tarjeta profesional
+      - matricula profesional
+      - professional license
+      - whatsapp
+      - cellphone
+      - cell phone
+      - telephone
+      - firma
+      - signature
+      - photo
+      - avatar
+      - selfie
+      - profile picture
+      - imagen perfil
+      - next kin
+      - spouse
+      - antecedente penal
+      - antecedente judicial
+      - certificado antecedente
+      - criminal record
+      - background check
+      - correo corporativo
+      - email corporativo
+      - work email
+      - numero tarjeta identidad
+      - numero tarjeta profesional
+      # revisión general de sinónimos por categoría, sin mirar el conjunto de prueba (Fase 2)
+      - rfc
+      - nif
+      - nie
+      - nuip
+      - tax id
+      - street
+      - cumpleanos
+      - birthday
+      - esposo
+      - esposa
+      - beneficiario
+      - referencia personal
+      - contacto emergencia
+      - emergency contact
+      - persona contacto
+      - numero visa
+      - visa number
+      # formas completas comunes (Fase 2)
+      - numero documento
+      - correo electronico
   indirecto:
     level: MEDIO
     priority: 90
@@ -208,10 +413,63 @@ categories:
       - ocupacion
       - cargo
       - puesto
-      - email corporativo
       - telefono oficina
       - extension
       - username
+      # dispositivos, ubicación y datos demográficos (Fase 2)
+      - imei
+      - device id
+      - advertising id
+      - identificador dispositivo
+      - id dispositivo
+      - user agent
+      - agente usuario
+      - navegador
+      - cookie
+      - remote addr
+      - remote address
+      - mac
+      - direccion mac
+      - estrato
+      - socioeconomico
+      - socioeconomic
+      - nivel educativo
+      - escolaridad
+      - education level
+      - highest degree
+      - nivel academico
+      - titulo academico
+      - occupation
+      - job title
+      - nationality
+      - citizenship
+      - pais nacimiento
+      - country birth
+      - barrio
+      - codigo postal
+      - postal code
+      - zip code
+      - ciudad residencia
+      - municipio residencia
+      - city residence
+      - fecha contratacion
+      - hire date
+      - antiguedad laboral
+      - hijo
+      - dependent
+      - personas cargo
+      - tipo identificacion
+      - id type
+      - document type
+      - fecha ingreso empresa
+      # revisión general de sinónimos por categoría, sin mirar el conjunto de prueba (Fase 2)
+      - ubicacion
+      - location
+      - vin
+      - device fingerprint
+      - huella dispositivo
+      - historial navegacion
+      - browsing history
   publico:
     level: MEDIO
     priority: 80
@@ -225,3 +483,9 @@ categories:
       - profesion
       - oficio
       - servidor publico
+      # públicos (Fase 2)
+      - marital status
+      - profession
+      # revisión general de sinónimos por categoría, sin mirar el conjunto de prueba (Fase 2)
+      - cargo publico
+      - comerciante

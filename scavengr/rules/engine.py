@@ -1,0 +1,309 @@
+"""Motor de clasificación: aplica un ``RuleSet`` a una columna.
+
+Para cada columna:
+
+1. Normaliza el nombre (``scavengr.rules.tokens``) y anota cada cambio.
+2. Busca los términos de las reglas como secuencias de palabras. Si dos coincidencias
+   se solapan, manda la más larga (``direccion_ip`` es una IP, no una dirección;
+   ``palabra_clave`` no es una credencial).
+3. Entre las que quedan, gana el nivel más alto; a igual nivel, la mayor
+   ``priority``; a igual prioridad, la categoría cargada primero.
+4. Una palabra de contexto no personal en la columna (``genero_producto``) anula la
+   coincidencia. Una tabla que no describe personas (``productos``, ``sucursales``)
+   anula las categorías que hablan de una persona, salvo que la tabla también diga
+   que es de personas (``clientes``).
+5. Calcula la confianza (0 a 1) y escribe la explicación.
+
+La confianza no es una probabilidad calibrada: resume qué tan directa fue la
+evidencia. Sube con la parte del nombre que explica el término y con una tabla de
+personas; baja con cada abreviatura, plural o palabra partida que hubo que
+interpretar. Alta desde 0,8; media desde 0,5.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from scavengr.rules import ResolvedCategory, RuleSet
+from scavengr.rules.tokens import MAX_CACHE, Normalizador, Palabra, partir
+
+__all__ = ["ALTA", "MEDIA", "Classification", "Classifier", "confidence_label"]
+
+ALTA = 0.8
+MEDIA = 0.5
+_ORDEN_NIVEL = {"BAJO": 0, "MEDIO": 1, "ALTO": 2, "CRÍTICO": 3}
+_SUGERENCIA = (
+    "Sugerencia basada en el nombre de la columna y de su tabla; no reemplaza la "
+    "revisión del responsable del tratamiento."
+)
+
+
+def confidence_label(confianza: float) -> str:
+    """``alta`` desde 0,8, ``media`` desde 0,5 y ``baja`` por debajo."""
+    if confianza >= ALTA:
+        return "alta"
+    if confianza >= MEDIA:
+        return "media"
+    return "baja"
+
+
+@dataclass(frozen=True)
+class Classification:
+    """La sensibilidad sugerida para una columna, con su confianza y su porqué.
+
+    Attributes:
+        level: ``CRÍTICO``, ``ALTO``, ``MEDIO`` o ``BAJO``.
+        category: Clave de la categoría en las reglas (``personal``, ``ninguna``…).
+        label: Etiqueta legal de la categoría.
+        regulation: Normativa que aplica.
+        retention: Recomendación de retención.
+        observations: Observaciones de la categoría.
+        sources: Identificadores de las citas (``FUENTES_LEGALES``).
+        term: Término que decidió, con ``_`` entre palabras, o vacío.
+        package: Paquete de reglas de la categoría.
+        confidence: De 0 a 1, con dos decimales.
+        explanation: Por qué, en una o varias frases.
+    """
+
+    level: str
+    category: str
+    label: str
+    regulation: str
+    retention: str
+    observations: str
+    sources: tuple[str, ...]
+    term: str
+    package: str
+    confidence: float
+    explanation: str
+
+    @property
+    def confidence_label(self) -> str:
+        return confidence_label(self.confidence)
+
+    def as_dict(self) -> dict[str, str]:
+        """El diccionario de ``SensitivityAnalyzerService.analyze_sensitivity``."""
+        return {
+            "nivel": self.level,
+            "categoria": self.label,
+            "normativa": self.regulation,
+            "retencion": self.retention,
+            "observaciones": self.observations,
+            "termino": self.term,
+            "fuentes": " ".join(self.sources),
+            "confianza": f"{self.confidence:.2f}",
+            "confianza_etiqueta": self.confidence_label,
+            "explicacion": self.explanation,
+        }
+
+
+@dataclass(frozen=True)
+class _Coincidencia:
+    inicio: int
+    fin: int
+    termino: str
+    categoria: ResolvedCategory
+
+    @property
+    def largo(self) -> int:
+        return self.fin - self.inicio
+
+
+class Classifier:
+    """Clasifica columnas con un ``RuleSet``."""
+
+    def __init__(self, rules: RuleSet) -> None:
+        self._reglas = rules
+        self._terminos = [
+            (tuple(termino.split()), categoria)
+            for categoria in rules.categories.values()
+            for termino in categoria.terms
+        ]
+        # Índice por la primera palabra: cada posición del nombre solo prueba los
+        # términos que empiezan con esa palabra.
+        self._por_primera: dict[
+            str, list[tuple[tuple[str, ...], ResolvedCategory]]
+        ] = {}
+        for palabras, categoria in self._terminos:
+            self._por_primera.setdefault(palabras[0], []).append((palabras, categoria))
+        self._tablas: dict[str, tuple[str | None, bool]] = {}
+        # A igual nivel y prioridad gana la categoría cargada primero.
+        self._orden = {nombre: i for i, nombre in enumerate(rules.categories)}
+        vocabulario = {p for palabras, _ in self._terminos for p in palabras}
+        self._normalizador = Normalizador(vocabulario, rules.abbreviations)
+        self._normalizador_tablas = Normalizador(
+            rules.non_personal_tables | rules.person_tables, {}
+        )
+
+    def classify(
+        self, column: str, table: str | None = None, data_type: str | None = None
+    ) -> Classification:
+        """Sugiere la sensibilidad de una columna.
+
+        Args:
+            column: Nombre de la columna.
+            table: Nombre de la tabla (con o sin esquema), si se conoce.
+            data_type: Tipo de dato; reservado, todavía no cambia el resultado.
+        """
+        del data_type  # reservado (ver docstring)
+        palabras, notas = self._normalizador.normalizar(partir(column), table)
+        textos = [p.texto for p in palabras]
+        coincidencias = self._buscar(textos)
+        defecto = self._reglas.categories[self._reglas.default_category]
+
+        if not coincidencias:
+            return self._resultado(
+                defecto,
+                "",
+                self._confianza_sin_coincidencia(palabras),
+                ["Ningún término de las reglas coincide con el nombre", *notas],
+            )
+
+        mejor = max(
+            coincidencias,
+            key=lambda c: (
+                _ORDEN_NIVEL[c.categoria.level],
+                c.categoria.priority,
+                -self._orden[c.categoria.name],
+            ),
+        )
+        frases = [self._describir(mejor, palabras), *notas]
+        otras = [
+            c for c in coincidencias if c is not mejor and c.categoria.level != "BAJO"
+        ]
+        if otras:
+            frases.append(
+                "también coincide con "
+                + ", ".join(f"«{c.termino}» ({c.categoria.label})" for c in otras)
+            )
+
+        # Las palabras del propio término no cuentan como contexto
+        # (fecha_ingreso_empresa).
+        contexto = [
+            t
+            for i, t in enumerate(textos)
+            if t in self._reglas.non_personal_context
+            and not mejor.inicio <= i < mejor.fin
+        ]
+        if contexto and mejor.categoria.level != "BAJO":
+            frase = (
+                f"Coincide con «{mejor.termino}», pero «{contexto[0]}» indica que la "
+                "columna no describe a una persona"
+            )
+            return self._resultado(defecto, "", 0.8, [frase, *notas], aviso=frase)
+
+        tabla_no_personal, _ = self._tabla(table)
+        if tabla_no_personal and mejor.categoria.about_person:
+            frase = (
+                f"Coincide con «{mejor.termino}», pero la tabla «{table}» no describe "
+                f"personas («{tabla_no_personal}»)"
+            )
+            return self._resultado(defecto, "", 0.75, [frase, *notas], aviso=frase)
+
+        confianza = self._confianza(mejor, palabras, table, len(otras))
+        return self._resultado(
+            mejor.categoria, mejor.termino.replace(" ", "_"), confianza, frases
+        )
+
+    # ----------------------------------------------------------------- pasos
+
+    def _buscar(self, textos: list[str]) -> list[_Coincidencia]:
+        encontradas = [
+            _Coincidencia(i, i + len(palabras), " ".join(palabras), categoria)
+            for i, primera in enumerate(textos)
+            for palabras, categoria in self._por_primera.get(primera, ())
+            if tuple(textos[i : i + len(palabras)]) == palabras
+        ]
+        # Si dos se solapan, manda la más larga; a igual largo, quedan las dos.
+        return [
+            c
+            for c in encontradas
+            if not any(
+                o.largo > c.largo and o.inicio < c.fin and c.inicio < o.fin
+                for o in encontradas
+            )
+        ]
+
+    def _tabla(self, tabla: str | None) -> tuple[str | None, bool]:
+        """(palabra que dice que la tabla no es de personas, es tabla de personas),
+        calculado una vez por tabla."""
+        if not tabla:
+            return None, False
+        if tabla not in self._tablas:
+            if len(self._tablas) >= MAX_CACHE:
+                self._tablas.clear()
+            palabras, _ = self._normalizador_tablas.normalizar(
+                partir(tabla.split(".")[-1])
+            )
+            textos = {p.texto for p in palabras}
+            de_personas = bool(textos & self._reglas.person_tables)
+            no_personales = sorted(textos & self._reglas.non_personal_tables)
+            no_personal = None if de_personas or not no_personales else no_personales[0]
+            self._tablas[tabla] = (no_personal, de_personas)
+        return self._tablas[tabla]
+
+    @staticmethod
+    def _describir(c: _Coincidencia, palabras: list[Palabra]) -> str:
+        frase = (
+            f"Coincide con «{c.termino}» ({c.categoria.label}, paquete "
+            f"{c.categoria.package})"
+        )
+        cambios = []
+        for p in palabras[c.inicio : c.fin]:
+            if p.cambio == "abreviatura":
+                cambios.append(f"«{p.origen}» se leyó como abreviatura de «{p.texto}»")
+            elif p.cambio == "singular":
+                cambios.append(f"«{p.origen}» se leyó en singular")
+            elif p.cambio == "juntas":
+                cambios.append(f"«{p.origen}» se separó en palabras")
+        unicos = list(dict.fromkeys(cambios))
+        return f"{frase}; {'; '.join(unicos)}" if unicos else frase
+
+    def _confianza(
+        self,
+        c: _Coincidencia,
+        palabras: list[Palabra],
+        tabla: str | None,
+        otras: int,
+    ) -> float:
+        cobertura = c.largo / len(palabras)
+        valor = 0.6 + 0.35 * cobertura
+        cambios = {p.cambio for p in palabras[c.inicio : c.fin] if p.cambio}
+        valor -= 0.1 * ("abreviatura" in cambios)
+        valor -= 0.05 * ("singular" in cambios)
+        valor -= 0.1 * ("juntas" in cambios)
+        valor -= 0.05 * min(otras, 2)
+        if self._tabla(tabla)[1] and c.categoria.about_person:
+            valor += 0.05
+        return round(max(0.05, min(valor, 0.99)), 2)
+
+    def _confianza_sin_coincidencia(self, palabras: list[Palabra]) -> float:
+        # Un nombre que no se entiende (``c1``, ``fe``) puede esconder cualquier cosa.
+        descriptivo = any(len(p.texto) >= 3 and p.texto.isalpha() for p in palabras)
+        return 0.7 if descriptivo else 0.4
+
+    def _resultado(
+        self,
+        categoria: ResolvedCategory,
+        termino: str,
+        confianza: float,
+        frases: list[str],
+        aviso: str = "",
+    ) -> Classification:
+        observaciones = f"{categoria.observations} {_SUGERENCIA}"
+        if aviso:
+            observaciones = f"{aviso}. {observaciones}"
+        explicacion = ". ".join(f[0].upper() + f[1:] for f in frases if f) + "."
+        return Classification(
+            level=categoria.level,
+            category=categoria.name,
+            label=categoria.label,
+            regulation=categoria.regulation,
+            retention=categoria.retention,
+            observations=observaciones,
+            sources=categoria.sources,
+            term=termino,
+            package=categoria.package,
+            confidence=confianza,
+            explanation=explicacion,
+        )

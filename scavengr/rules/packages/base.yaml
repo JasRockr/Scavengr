@@ -11,6 +11,7 @@ categories:
   credencial:
     level: ALTO
     priority: 90
+    about_person: false
     label: "Credencial de acceso"
     regulation: "Seguridad de la información (no es un dato personal por sí misma)"
     retention: "Según la política de seguridad de la organización."
@@ -28,9 +29,34 @@ categories:
       - secret key
       - access key
       - pin
+      # credenciales (Fase 2)
+      - apikey
+      - llave api
+      - secreto
+      - client secret
+      - otp
+      - totp
+      - mfa secret
+      - codigo recuperacion
+      - recovery code
+      - respuesta seguridad
+      - respuesta secreta
+      - security answer
+      - secret answer
+      - jwt
+      - bearer
+      # revisión general de sinónimos por categoría, sin mirar el conjunto de prueba (Fase 2)
+      - session id
+      - id sesion
+      - passphrase
+      - credential
+      - credencial
+      - nip
+      - llave privada
   comercial:
     level: MEDIO
     priority: 70
+    about_person: false
     label: "Dato comercial reservado"
     regulation: "Política de confidencialidad de la organización"
     retention: "Según la política de la organización."
@@ -41,13 +67,95 @@ categories:
       - utilidad
       - descuento especial
       - condicion pago
+      # comercial (Fase 2)
+      - costo
+      - cost price
+      - unit cost
+      - purchase price
+      - margin
+      - profit margin
+      - markup
+      - condicion comercial
+      - payment terms
+      - special discount
+      # revisión general de sinónimos por categoría, sin mirar el conjunto de prueba (Fase 2)
+      - rentabilidad
+      - precio proveedor
+      - cost
   ninguna:
     level: BAJO
     priority: 0
+    about_person: false
     label: "Sin indicios de dato personal en el nombre"
     regulation: "Ninguna específica"
     retention: "Según la política de la organización."
     observations: "Si el nombre no es descriptivo, revisa el contenido."
+    terms:
+      # usos no sensibles de palabras sensibles: ganan por ser más largos (Fase 2)
+      - palabra clave
+      - clave producto
+      - clave unidad
+      - clave sat
+      - keyword
+      - cargo envio
+      - cargo adicional
+      - cargo fijo
+      - cargo financiero
+      - shipping charge
+      - genero musical
+      - genero literario
+      - genero pelicula
+      - music genre
+      - movie genre
+      - huella carbono
+      - huella hidrica
+      - carbon footprint
+      - eps accion
+      - eps trimestral
+      - eps ratio
+      - utilidad accion
+      - edad promedio
+      - promedio edad
+      - average age
+      - edad vehiculo
+      - diagnostico falla
+      - diagnostico vehiculo
+      - diagnostico tecnico
+      - documento soporte
+      - documento referencia
+      - documento origen
+      - documento contable
+      - source document
+      - cuenta contable
+      - saldo contable
+      - numero cuenta contable
+      - nombre columna
+      - column name
+      - nombre tabla
+      - table name
+      - host name
+      - nombre servidor
+      - nombre archivo
+      - file name
+      - legal name
+      - razon social
+      - company name
+      - nombre empresa
+      - token usado
+      - token used
+      - max token
+      - total token
+      - fault diagnosis
+      - vehicle diagnosis
+      - tipo documento contable
+      # claves técnicas conocidas: BAJO con confianza alta (Fase 2)
+      - id
+      - uuid
+      - guid
+      - pk
+      - fk
+      # formas completas de usos no sensibles (Fase 2)
+      - numero documento contable
 non_personal_context:
   - producto
   - productos
@@ -85,3 +193,85 @@ non_personal_context:
   - conteo
   - qty
   - cantidad
+# Abreviaturas que se expanden antes de buscar los términos (Fase 2). Un término no
+# puede usar una abreviatura: escríbelo con la palabra completa.
+abbreviations:
+  nro: numero
+  num: numero
+  doc: documento
+  fec: fecha
+  nac: nacimiento
+  dir: direccion
+  dx: diagnostico
+  hc: historia clinica
+# Tablas que no describen personas: anulan las categorías con about_person, salvo
+# que la tabla también diga que es de personas (Fase 2).
+non_personal_tables:
+  - producto
+  - categoria
+  - ciudad
+  - pais
+  - municipio
+  - bodega
+  - almacen
+  - sucursal
+  - tienda
+  - sede
+  - marca
+  - empresa
+  - compania
+  - organizacion
+  - juridico
+  - plan
+  - campana
+  - mascota
+  - taller
+  - accion
+  - indicador
+  - articulo
+  - inventario
+  - servidor
+  - archivo
+  - configuracion
+  - product
+  - category
+  - city
+  - country
+  - warehouse
+  - store
+  - branch
+  - site
+  - brand
+  - company
+  - organization
+  - pet
+  - stock
+  - server
+  - file
+  - setting
+person_tables:
+  - cliente
+  - empleado
+  - paciente
+  - usuario
+  - persona
+  - contacto
+  - afiliado
+  - estudiante
+  - candidato
+  - titular
+  - conductor
+  - miembro
+  - nomina
+  - customer
+  - employee
+  - patient
+  - user
+  - person
+  - contact
+  - member
+  - student
+  - candidate
+  - driver
+  - staff
+  - payroll

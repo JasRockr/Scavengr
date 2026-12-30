@@ -21,6 +21,7 @@ categories:
   pago:
     level: CRÍTICO
     priority: 80
+    about_person: false
     label: "Dato de tarjeta de pago (PCI DSS)"
     regulation: "PCI DSS v4.0.1, requisito 3 (proteger los datos de cuenta almacenados): 3.3.1.2, 3.4.1 y 3.5.1"
     retention: "El código de verificación (CVV) no se guarda tras completar la autorización (PCI DSS v4.0.1, 3.3.1.2)."
@@ -37,3 +38,23 @@ categories:
       - cvv2
       - cvc
       - pan
+      # tarjetas (Fase 2)
+      - tarjetacredito
+      - cc number
+      - card security code
+      - card verification
+      - card verification value
+      - card expiry
+      - card expiration
+      - expiry month
+      - expiration month
+      - cardholder
+      - card holder
+      - pin block
+      - bloque pin
+      - card pin
+      - track 2
+      - magnetic stripe
+      - banda magnetica
+      - datos pista
+      - track data
