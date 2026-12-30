@@ -1,8 +1,8 @@
-# Catálogo (`scavengr.catalog/v1`)
+# Catálogo (`scavengr.catalog/v2`)
 
-El catálogo son los metadatos de una base en JSON: tablas, columnas, llaves, restricciones e índices, más lo que no se pudo ver o extraer. Es el formato que Scavengr usa por dentro y el que puede leer otro programa. Sus reglas no cambian sin cambiar de versión: un programa que entiende `scavengr.catalog/v1` sigue entendiendo cualquier catálogo v1.
+El catálogo son los metadatos de una base en JSON: tablas, columnas, llaves, restricciones e índices, más lo que no se pudo ver o extraer. Es el formato que Scavengr usa por dentro y el que puede leer otro programa. Desde la 0.6 lleva también la sensibilidad sugerida de cada columna, con su confianza y su explicación. v2 es extensible: crece con campos opcionales sin cambiar de versión, y un programa que entiende `scavengr.catalog/v2` sigue entendiendo cualquier catálogo v2 (ver [Versiones del contrato](#versiones-del-contrato)).
 
-El JSON Schema está publicado en <https://scavengr.jsonrivera.dev/schemas/catalog/v1.json>.
+El JSON Schema está publicado en <https://scavengr.jsonrivera.dev/schemas/catalog/v2.json>; el de v1, el de la 0.5, sigue en <https://scavengr.jsonrivera.dev/schemas/catalog/v1.json>.
 
 ## Cómo obtenerlo
 
@@ -13,10 +13,10 @@ $ scavengr extract --env-file pg.env -o esquema.json
 Configuración cargada desde: pg.env
 Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
-Catálogo generado: esquema.json (9 tablas, 38 columnas, 4 relaciones, 12,647 bytes)
+Catálogo generado: esquema.json (9 tablas, 38 columnas, 4 relaciones, 15,896 bytes)
 ```
 
-El recuento de tablas incluye las que no tienen columnas visibles, que el DBML deja comentadas. Lo no extraído se avisa igual que con el DBML; va en `unextracted` del catálogo.
+El recuento de tablas incluye las que no tienen columnas visibles, que el DBML deja comentadas. Lo no extraído se avisa igual que con el DBML; va en `unextracted` del catálogo. El JSON va compacto, en una línea: así pesa cerca de la mitad (con 100 000 columnas, unos 34 MiB en lugar de 57). Para leerlo a mano, `python -m json.tool esquema.json`.
 
 Desde Python, `sg.scan` lo devuelve y `sg.export` lo escribe (ver [Usar Scavengr desde Python](library.md)):
 
@@ -35,11 +35,11 @@ sg.export(catalogo, "catalogo.json")
 Contra el SQL Server del laboratorio, con un usuario sin el permiso `VIEW DEFINITION`:
 
 ```text
-scavengr.catalog/v1 mssql 6
+scavengr.catalog/v2 mssql 6
 hidden_defaults ['dbo.clientes.saldo', 'ventas.pedidos.estado']
 ```
 
-Para leer un catálogo, `sg.load(ruta)` (o `scavengr.catalog.read_catalog_file(ruta)` y `parse_catalog(texto)`) lo valida y devuelve el objeto; si no cumple el contrato, lanza `InvalidCatalog` con el campo que falla. Lee hasta 64 MiB; `max_bytes=` cambia el límite.
+Para leer un catálogo, `sg.load(ruta)` (o `scavengr.catalog.read_catalog_file(ruta)` y `parse_catalog(texto)`) lo valida y devuelve el objeto; si no cumple el contrato, lanza `InvalidCatalog` con el campo que falla. Lee catálogos v2 y v1 (los de la 0.5, que se leen como v2). Lee hasta 64 MiB; `max_bytes=` cambia el límite.
 
 ## Usarlo en los demás comandos
 
@@ -54,7 +54,7 @@ Catálogo válido: esquema.json (9 tablas, 4 relaciones)
 3 advertencias encontradas (3 tablas sin PK)
 
 $ scavengr dictionary -i esquema.json -o diccionario.xlsx
-Diccionario generado: diccionario.xlsx (38 entradas, EXCEL, 10,585 bytes)
+Diccionario generado: diccionario.xlsx (38 entradas, EXCEL, 11,186 bytes)
 
 $ scavengr report -i esquema.json -o informe.xlsx
 Informe generado: informe.xlsx (XLSX, 9 tablas, 38 columnas, calidad 46.22%)
@@ -67,12 +67,12 @@ Informe generado: informe.xlsx (XLSX, 9 tablas, 38 columnas, calidad 46.22%)
 ```text
 $ scavengr dictionary -i sqlserver.dbml -o diccionario.xlsx
 Aviso: No se ven los valores por defecto de 2 columnas (dbo.clientes.saldo, ventas.pedidos.estado): falta el permiso VIEW DEFINITION. Esos default no se extraen.
-Diccionario generado: diccionario.xlsx (21 entradas, EXCEL, 8,656 bytes)
+Diccionario generado: diccionario.xlsx (21 entradas, EXCEL, 9,079 bytes)
 ```
 
 ## Forma
 
-Cada tabla se identifica por su esquema y su nombre, y lleva dentro sus columnas, su llave primaria, sus llaves foráneas, sus restricciones UNIQUE y sus índices. Un extracto real de la misma extracción (`ventas.pedidos`, con sus dos primeras columnas):
+Cada tabla se identifica por su esquema y su nombre, y lleva dentro sus columnas, su llave primaria, sus llaves foráneas, sus restricciones UNIQUE y sus índices. Un extracto real de la misma extracción (`ventas.pedidos`, con sus dos primeras columnas), con sangría para leerlo:
 
 ```json
 {
@@ -88,7 +88,16 @@ Cada tabla se identifica por su esquema y su nombre, y lleva dentro sus columnas
       "type": "bigint",
       "nullable": false,
       "default": null,
-      "comment": null
+      "comment": null,
+      "classification": {
+        "level": "BAJO",
+        "category": "ninguna",
+        "confidence": 0.95,
+        "explanation": "Coincide con «id», que el paquete base marca como no sensible.",
+        "sources": [],
+        "package": "base",
+        "term": "id"
+      }
     },
     {
       "name": "cliente_id",
@@ -96,7 +105,16 @@ Cada tabla se identifica por su esquema y su nombre, y lleva dentro sus columnas
       "type": "int",
       "nullable": false,
       "default": null,
-      "comment": null
+      "comment": null,
+      "classification": {
+        "level": "BAJO",
+        "category": "ninguna",
+        "confidence": 0.77,
+        "explanation": "Coincide con «id», que el paquete base marca como no sensible.",
+        "sources": [],
+        "package": "base",
+        "term": "id"
+      }
     }
   ],
   "primary_key": {
@@ -148,7 +166,8 @@ Las reglas:
 - Las columnas de una llave primaria, una llave foránea, una restricción UNIQUE o un índice van en el orden de la restricción. En una llave foránea, `columns` y `referred_columns` se emparejan por posición.
 - El tipo de cada columna es el que da el motor, con longitud y precisión (`character varying(100)`, `decimal(12,2)`).
 - Un elemento de un índice es una columna o una expresión (`lower(estado::text)`), nunca las dos. Las columnas `INCLUDE` van aparte, en `include`.
-- `source` dice el motor, el nombre de la base y la versión del servidor (`16.0.4295.3` en el SQL Server del laboratorio). Nunca lleva host, puerto, usuario ni contraseña: un catálogo se comparte. Tampoco lleva valores de las filas.
+- `source` dice el motor, el nombre de la base y la versión del servidor (`16.0.4295.3` en el SQL Server del laboratorio). Nunca lleva host, puerto, usuario ni contraseña: un catálogo se comparte. Tampoco lleva valores de las filas. Un catálogo que traiga una de esas claves en cualquier nivel (`host`, `port`, `user`, `password`, `secret`, `token`, `sample`…, sin importar mayúsculas, `_` ni `-`) es inválido, aunque sea una clave desconocida.
+- `classification` es la sensibilidad sugerida de cada columna, que `extract` y `sg.scan` calculan al extraer con las reglas de clasificación, solo con los nombres de la columna y de su tabla: `level` (de `BAJO` a `CRÍTICO`), `category` (`personal`, `pago`, `ninguna`…), `confidence` (de 0 a 1: alta desde 0,8, media desde 0,5), `explanation`, `sources` (las citas legales, ver [Fuentes legales](../legal/fuentes.md)), `package` (el paquete de reglas) y `term` (el término que decidió, o `null`). Un catálogo de la 0.5 o leído de un DBML ajeno la trae en `null`. `dictionary` y `report` la recalculan con sus reglas.
 - `extracted_at` es la fecha de la extracción en UTC. Si los metadatos salieron de la caché (`--cache`), es la de la extracción que se guardó.
 - Un catálogo leído de un DBML que no trae el de Scavengr puede tener `null` en `source.engine`, `source.database` y `extracted_at`: el DBML no los dice y Scavengr no los inventa. El aviso `from_dbml` lo explica (ver [Leer un DBML](#leer-un-dbml)).
 
@@ -206,7 +225,7 @@ Los objetos que la base tiene y esta versión no extrae van en `unextracted`, ca
 
 `sg.load(ruta)` lee un DBML al catálogo (por dentro, `read_dbml_file`; `read_dbml(texto)`, en `scavengr.infrastructure.parsers`, lee un texto).
 
-El DBML que escribe `extract` termina con el catálogo de la extracción, comprimido, en unas líneas de comentario que empiezan por `// scavengr-catalog v1 sha256=`. Si el DBML no cambió desde entonces (el hash lo comprueba), el catálogo sale de ahí: es exactamente el de la extracción, con lo que DBML no puede decir (la grafía de los tipos, los nombres de las llaves, los avisos, lo que va comentado), y se lee sin analizar el DBML. Contra el PostgreSQL del laboratorio:
+El DBML que escribe `extract` termina con el catálogo de la extracción, comprimido, en unas líneas de comentario que empiezan por `// scavengr-catalog v1 sha256=` (`v1` es la versión del bloque; el catálogo de adentro dice la suya en `schema_version`). Si el DBML no cambió desde entonces (el hash lo comprueba), el catálogo sale de ahí: es exactamente el de la extracción, con lo que DBML no puede decir (la grafía de los tipos, los nombres de las llaves, los avisos, lo que va comentado), y se lee sin analizar el DBML. Contra el PostgreSQL del laboratorio:
 
 ```python
 catalogo = sg.scan(env_file="pg.env")
@@ -264,14 +283,14 @@ Un DBML sin esquema en el nombre de una tabla es de `public`, como en DBML: `cli
 ```text
 $ scavengr dictionary -i tienda.dbml -o diccionario.xlsx
 Aviso: El DBML tiene elementos que el catálogo no representa y no van en él: 1 enum (public.estado), 1 columna con increment (public.clientes.id).
-Diccionario generado: diccionario.xlsx (5 entradas, EXCEL, 6,649 bytes)
+Diccionario generado: diccionario.xlsx (5 entradas, EXCEL, 6,860 bytes)
 ```
 
 Un DBML que pydbml rechaza lanza `InvalidDBML` con la línea, la columna y la sugerencia de revisarlo con `scavengr validate`.
 
 ## Validarlo desde otro programa
 
-Cualquier validador de JSON Schema sirve. Con [jsonschema](https://pypi.org/project/jsonschema/) y el esquema descargado de la URL de arriba como `v1.json`:
+Cualquier validador de JSON Schema sirve. Con [jsonschema](https://pypi.org/project/jsonschema/) y el esquema descargado de la URL de arriba como `v2.json`:
 
 ```python
 import json
@@ -280,16 +299,18 @@ import jsonschema
 
 with open("catalogo.json", encoding="utf-8") as f:
     catalogo = json.load(f)
-with open("v1.json", encoding="utf-8") as f:
+with open("v2.json", encoding="utf-8") as f:
     esquema = json.load(f)
 jsonschema.validate(catalogo, esquema)
 print("válido:", esquema["$id"])
 ```
 
 ```text
-válido: https://scavengr.jsonrivera.dev/schemas/catalog/v1.json
+válido: https://scavengr.jsonrivera.dev/schemas/catalog/v2.json
 ```
 
 ## Versiones del contrato
 
-`scavengr.catalog/v1` admite campos opcionales nuevos y códigos nuevos en `warnings` y `unextracted`. Renombrar, quitar o cambiar el tipo de un campo exige `scavengr.catalog/v2`. Un programa que lea el catálogo debería ignorar los campos que no conoce y tratar un código desconocido como un aviso genérico.
+`scavengr.catalog/v2` es extensible: acepta y conserva las claves que no conoce (salvo las de conexión, credenciales y valores de las filas), así que crece con campos opcionales y códigos nuevos en `warnings` y `unextracted` sin cambiar de versión, y un Scavengr de hoy lee el catálogo de uno posterior sin perder nada al reescribirlo. Renombrar, quitar o cambiar el tipo de un campo exige `scavengr.catalog/v3`. Un programa que lea el catálogo debería hacer lo mismo: ignorar o conservar los campos que no conoce y tratar un código desconocido como un aviso genérico.
+
+`scavengr.catalog/v1` (la 0.5) era cerrado: su esquema rechaza cualquier clave que no conoce, así que un campo nuevo rompía a quien lo leía. Por eso la 0.6 escribe v2. Scavengr sigue leyendo v1: v2 lo contiene, y un catálogo v1 se lee tal cual y se escribe como v2. La 0.5 no lee v2: dice que el catálogo no cumple su contrato.

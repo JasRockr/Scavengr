@@ -11,10 +11,10 @@ Fuente de verdad: `docs/auditoria-tecnica/README.md`. Si este archivo la contrad
 - SQL Server: pyodbc vía SQLAlchemy por defecto; pymssql como extra opcional.
 - Reflexión de esquemas: SQLAlchemy 2.x Inspector. SQL nativo solo para extras (procedimientos, triggers, estadísticas) y para el texto propio del motor que Inspector no da tal cual (tipo, valor por defecto y método de índice).
 - DBML: escritor propio sobre el catálogo (pydbml escribe sin sanear lo que DBML no admite y es cuadrático: más de 10 min con 100 000 columnas, spike del PR 1d); pydbml para leer; `@dbml/core` como validador en CI.
-- Modelo canónico: Pydantic v2, contrato versionado `scavengr.catalog/v1`. El DBML deja de ser formato intermedio.
+- Modelo canónico: Pydantic v2, contrato versionado `scavengr.catalog/v2` (desde la 0.6; Scavengr sigue leyendo `v1`). El DBML deja de ser formato intermedio.
 - Python `>=3.11`: solo versiones con soporte de seguridad (la 3.10 dejó de tenerlo el 1 oct 2026; esto reemplaza el `>=3.10` de la auditoría). Dependencias con rangos (`>=x,<y`), nunca pines exactos.
 - PostgreSQL: `psycopg2-binary` durante la Fase 1; psycopg 3 se evalúa aparte.
-- Compatibilidad antes de la 1.0 (alfa): la API de Python puede romperse en cualquier versión menor, con entrada en el CHANGELOG y una línea de cómo migrar; un `DeprecationWarning` solo cuando sale barato. La CLI (comandos y flags), las variables del `.env` y el contrato `scavengr.catalog/v1` avisan antes de cambiar; el contrato publicado no cambia dentro de `v1`. Desde la 1.0, o desde que haya usuarios probando en entornos reales, todo cambio incompatible avisa con `DeprecationWarning` durante dos versiones menores. Esto reemplaza las "dos versiones menores" de la auditoría para la etapa alfa y el "se retira en la 0.7" decidido en la Fase 1.
+- Compatibilidad antes de la 1.0 (alfa): la API de Python puede romperse en cualquier versión menor, con entrada en el CHANGELOG y una línea de cómo migrar; un `DeprecationWarning` solo cuando sale barato. La CLI (comandos y flags), las variables del `.env` y el contrato del catálogo avisan antes de cambiar. `scavengr.catalog/v2` es extensible: acepta y conserva las claves que no conoce, así que crece con campos opcionales sin cambiar de versión; un cambio incompatible exige `v3`. Desde la 1.0, o desde que haya usuarios probando en entornos reales, todo cambio incompatible avisa con `DeprecationWarning` durante dos versiones menores. Esto reemplaza las "dos versiones menores" de la auditoría para la etapa alfa y el "se retira en la 0.7" decidido en la Fase 1.
 - Reglas configurables, muestreo de valores (resto de C5), M5 y el llenado de `stats` son de la Fase 2. Los nombres de primer nivel de la 0.0.5 (`scavengr.DBMLParser`…) se quitan en la 0.6.
 
 ## Fase actual: 2 — Clasificación (v0.6.0)
@@ -26,7 +26,7 @@ Trabaja solo en tareas de esta fase salvo que se pida otra cosa. La Fase 1 se pu
 - Muestreo apagado por defecto. Con él: solo conteos y patrones (ningún valor en logs, caché, catálogo ni salidas), límite de filas y `statement_timeout`; el permiso que exige (SELECT sobre las tablas) se avisa.
 - Reglas del usuario seguras: YAML con `safe_load`, límite de tamaño y expresiones regulares sin riesgo de ReDoS.
 - Cada etiqueta legal cita el artículo correcto; `co-ley1581` se presenta como sugerencia (la revisión legal es de la Fase 4).
-- Sin regresión de la Fase 1: la demo, el consumidor tipado y el laboratorio siguen en verde; `scavengr.catalog/v1` solo crece con campos opcionales.
+- Sin regresión de la Fase 1: la demo, el consumidor tipado y el laboratorio siguen en verde; `scavengr.catalog/v2` es extensible (crece con campos opcionales sin cambiar de versión) y Scavengr sigue leyendo `v1`.
 - CI en verde con Python 3.11–3.15.
 - `gate-reviewer`: "Puerta superada".
 

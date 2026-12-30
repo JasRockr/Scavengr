@@ -127,6 +127,7 @@ nav:
           - Dictionary: api/application/dictionary.md
           - Report: api/application/report.md
           - Exportar: api/application/export.md
+          - Clasificación en el catálogo: api/application/classification.md
           - Entrada del catálogo: api/application/catalog_input.md
       - Infrastructure:
           - Source (SQLAlchemy): api/infrastructure/source.md
