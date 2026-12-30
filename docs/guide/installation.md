@@ -149,6 +149,8 @@ pip install "scavengr[mssql]"        # SQL Server (pyodbc)
 pip install "scavengr[all-db]"       # los tres
 ```
 
+El extra `re2` agrega [google-re2](https://pypi.org/project/google-re2/), que necesitan las expresiones regulares de las reglas propias (ver [Reglas de clasificación](rules.md#expresiones-regulares)): `pip install "scavengr[postgres,re2]"`. Si instalaste con el instalador o con pipx, `pipx inject scavengr google-re2`.
+
 El comando `scavengr` existe mientras el entorno esté activo. Scavengr exige Python 3.11 o superior desde la 0.0.5, porque la 3.10 dejó de recibir parches de seguridad el 1 de octubre de 2026; las versiones anteriores declaraban 3.8+ y no tienen las correcciones de la auditoría.
 
 ## Desde el código

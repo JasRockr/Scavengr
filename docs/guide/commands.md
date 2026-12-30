@@ -130,6 +130,7 @@ Lee tablas, columnas, tipos, PK, FK e índices de la base configurada y escribe 
 | `--env-file` | Archivo `.env` que quieres usar; con él no se leen los otros `.env` (ver [Configuración](configuration.md#que-archivo-gana)) |
 | `--cache` | Guarda los metadatos en la caché del usuario y los reutiliza durante 24 horas (ver [`cache`](#cache)) |
 | `--force-refresh` | Con `--cache`, descarta lo guardado y vuelve a leer la base |
+| `--rules ARCHIVO` | Reglas de clasificación propias para la clasificación del catálogo; se puede repetir y reemplaza a `SCAVENGR_RULES` (ver [Reglas de clasificación](rules.md)) |
 
 ```bash
 scavengr extract -o esquema.dbml
@@ -370,6 +371,7 @@ Genera el diccionario de datos: una fila por columna.
 | `-i`, `--input` | Archivo DBML o catálogo JSON (`.json`) |
 | `-o`, `--output` | Archivo de salida |
 | `-f`, `--format` | `excel`, `csv` o `json`. Sin esta opción sale de la extensión: `.xlsx`, `.csv` o `.json` |
+| `--rules ARCHIVO` | Reglas de clasificación propias; se puede repetir y reemplaza a `SCAVENGR_RULES` (ver [Reglas de clasificación](rules.md)) |
 
 ```bash
 scavengr dictionary -i esquema.dbml -o diccionario.xlsx
@@ -459,7 +461,7 @@ Por ejemplo, `OBSERVACIONES` de dos columnas del laboratorio de PostgreSQL: `pub
 
 El valor por defecto va como lo da el motor: en SQL Server, `((0))`, con los paréntesis que agrega el motor. Solo el DBML lo limpia (`(0)`), porque no admite esos paréntesis.
 
-La sensibilidad se decide por el nombre de la columna y el de su tabla; Scavengr no lee los datos. Separa el nombre en palabras (`NumeroDocumento`, `numero_documento` y `numeroDocumento` dan lo mismo), ignora las tildes y los conectores (`fecha_de_nacimiento`), expande abreviaturas (`nro_doc`), lee los plurales en singular, separa palabras juntas (`fechanacimiento`) y descarta el prefijo de la tabla (`cli_nombre` en `clientes`). Si dos términos se solapan, manda el más largo (`palabra_clave` no es una credencial). Descarta una coincidencia si el contexto dice que no es de una persona: una palabra de la columna (`genero_producto`, `ips_count`) o una tabla que no describe personas (`nombre` en `productos` o `telefono` en `sucursales`); una credencial, en cambio, lo es en cualquier tabla. Cada categoría cita su norma; el detalle, con el texto literal y la huella de cada documento consultado, está en [Fuentes legales](../legal/fuentes.md). Es una sugerencia: no reemplaza la revisión del responsable del tratamiento. La clasificación se decide por los nombres, sin leer los datos, con un vocabulario fijo que trae Scavengr (paquetes de reglas en YAML): un nombre que el vocabulario no reconoce queda en BAJO. Las reglas configurables y el muestreo opcional de valores llegan en la 0.6.0, con la Fase 2 (C5).
+La sensibilidad se decide por el nombre de la columna y el de su tabla; Scavengr no lee los datos. Separa el nombre en palabras (`NumeroDocumento`, `numero_documento` y `numeroDocumento` dan lo mismo), ignora las tildes y los conectores (`fecha_de_nacimiento`), expande abreviaturas (`nro_doc`), lee los plurales en singular, separa palabras juntas (`fechanacimiento`) y descarta el prefijo de la tabla (`cli_nombre` en `clientes`). Si dos términos se solapan, manda el más largo (`palabra_clave` no es una credencial). Descarta una coincidencia si el contexto dice que no es de una persona: una palabra de la columna (`genero_producto`, `ips_count`) o una tabla que no describe personas (`nombre` en `productos` o `telefono` en `sucursales`); una credencial, en cambio, lo es en cualquier tabla. Cada categoría cita su norma; el detalle, con el texto literal y la huella de cada documento consultado, está en [Fuentes legales](../legal/fuentes.md). Es una sugerencia: no reemplaza la revisión del responsable del tratamiento. La clasificación se decide por los nombres, sin leer los datos, con un vocabulario fijo que trae Scavengr (paquetes de reglas en YAML): un nombre que el vocabulario no reconoce queda en BAJO. Puedes sumar reglas propias con `--rules` (ver [Reglas de clasificación](rules.md)). El muestreo opcional de valores llega en la 0.6.0, con la Fase 2 (C5).
 
 ## `report`
 
@@ -469,6 +471,7 @@ Genera un informe de calidad del esquema.
 | --- | --- |
 | `-i`, `--input` | Archivo DBML o catálogo JSON (`.json`) |
 | `-o`, `--output` | Archivo de salida: `.xlsx` para Excel o `.json`. Con otra extensión, el comando falla sin escribir nada |
+| `--rules ARCHIVO` | Reglas de clasificación propias; se puede repetir y reemplaza a `SCAVENGR_RULES` (ver [Reglas de clasificación](rules.md)) |
 
 ```bash
 scavengr report -i esquema.dbml -o informe.xlsx
