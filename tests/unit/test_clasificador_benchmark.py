@@ -31,20 +31,21 @@ from tests.benchmark import generar, metricas
 AUDITORIA = Path(__file__).resolve().parents[1] / "benchmark" / "auditoria.csv"
 ORDEN = metricas.ORDEN
 
-# Trinquete: lo medido con el clasificador de la 0.5.0 (28 dic 2026), redondeado hacia
-# abajo. Recall y precisiones solo pueden subir; los falsos positivos, solo bajar.
+# Trinquete: lo medido con el motor del PR 2c (tokenizador, tabla como señal y
+# vocabulario ampliado; 30 dic 2026), redondeado hacia abajo. Recall y precisiones
+# solo pueden subir; los falsos positivos, solo bajar.
 TRINQUETE = {
     "test": {
-        "recall": 0.629,
-        "precision_alto": 0.875,
-        "precision_critico": 0.761,
-        "falsos_positivos": 0.242,
+        "recall": 0.887,
+        "precision_alto": 0.954,
+        "precision_critico": 0.939,
+        "falsos_positivos": 0.052,
     },
     "todo": {
-        "recall": 0.553,
-        "precision_alto": 0.806,
-        "precision_critico": 0.851,
-        "falsos_positivos": 0.213,
+        "recall": 0.958,
+        "precision_alto": 0.971,
+        "precision_critico": 0.983,
+        "falsos_positivos": 0.026,
     },
 }
 # Puerta de la Fase 2 (CLAUDE.md), sobre el conjunto de prueba.
@@ -127,7 +128,10 @@ def test_trinquete(medidas, conjunto):
 
 @pytest.mark.xfail(
     strict=True,
-    reason="Puerta de la Fase 2: se cumple con 2c; al pasar, quita el xfail",
+    reason=(
+        "Puerta de la Fase 2: el recall de prueba está en 88,7 % tras el 2c; al "
+        "pasar, quita el xfail"
+    ),
 )
 def test_puerta_de_la_fase_2(medidas):
     m = medidas["test"]
@@ -221,7 +225,8 @@ def test_explica_por_que_descarta_una_coincidencia(svc):
 
 
 def test_dice_que_termino_coincidio(svc):
-    assert svc.analyze_sensitivity("numero_documento")["termino"] == "documento"
+    assert svc.analyze_sensitivity("numero_documento")["termino"] == "numero_documento"
+    assert svc.analyze_sensitivity("documento")["termino"] == "documento"
     assert svc.analyze_sensitivity("cantidad")["termino"] == ""
 
 

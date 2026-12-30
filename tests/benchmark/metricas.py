@@ -113,13 +113,13 @@ def medir(filas: Iterable[dict[str, str]], clasificar: Clasificador) -> Medida:
 
 
 def clasificador_actual() -> Clasificador:
-    """El clasificador de la librería, que hoy solo mira el nombre de la columna."""
+    """El clasificador de la librería, con el nombre de la tabla y el tipo."""
     from scavengr.core.services import SensitivityAnalyzerService
 
     svc = SensitivityAnalyzerService()
 
     def clasificar(tabla: str, columna: str, tipo: str) -> str:
-        return svc.analyze_sensitivity(columna)["nivel"]
+        return svc.classify(columna, tabla, tipo).level
 
     return clasificar
 
