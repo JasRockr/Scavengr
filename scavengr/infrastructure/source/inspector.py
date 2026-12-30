@@ -1,6 +1,6 @@
 """Escanear una base con SQLAlchemy Inspector y armar su catálogo.
 
-El catálogo sigue el contrato ``scavengr.catalog/v1``. De Inspector sale la
+El catálogo sigue el contrato ``scavengr.catalog/v2``. De Inspector sale la
 estructura: tablas, vistas, columnas en orden, nulabilidad,
 comentarios, PK, FK, UNIQUE e índices. Del motor, con :mod:`.native`, el texto propio
 (tipo, valor por defecto y método de índice, F9), las particiones de PostgreSQL (F4),

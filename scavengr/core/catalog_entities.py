@@ -1,4 +1,4 @@
-"""Del catálogo ``scavengr.catalog/v1`` a las entidades del dominio (PR 1e, A5).
+"""Del catálogo ``scavengr.catalog/v2`` a las entidades del dominio (PR 1e, A5).
 
 ``dictionary`` y ``report`` calculan sobre :class:`~scavengr.core.entities.
 DatabaseSchema`. Hasta el PR 1e lo armaba el parser propio desde el DBML; ahora sale

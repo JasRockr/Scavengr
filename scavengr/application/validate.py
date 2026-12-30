@@ -140,7 +140,7 @@ class ValidateDBML:
         error: el resultado nunca es válido para un archivo que el parser oficial
             rechaza.
 
-        Un catálogo JSON (``.json``, D5) se valida contra ``scavengr.catalog/v1``:
+        Un catálogo JSON (``.json``, D5) se valida contra ``scavengr.catalog/v2``:
         ver :meth:`_validate_catalog`.
 
         Args:
@@ -262,7 +262,7 @@ class ValidateDBML:
         )
 
     def _validate_catalog(self, file_path: str) -> ValidationResult:
-        """Valida un catálogo JSON contra ``scavengr.catalog/v1``.
+        """Valida un catálogo JSON contra ``scavengr.catalog/v2``.
 
         Errores: el archivo no existe, pesa más que el límite o no cumple el
         contrato. Avisos, como con un DBML: esquema vacío y tablas sin PK (una vista

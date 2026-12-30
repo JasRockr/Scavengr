@@ -1,7 +1,7 @@
 """scavengr.infrastructure.parsers.dbml_reader
 =============================================
 
-Lectura de un DBML al catálogo ``scavengr.catalog/v1`` (PR 1d2).
+Lectura de un DBML al catálogo ``scavengr.catalog/v2`` (PR 1d2).
 
 - Si el DBML trae el catálogo incrustado de Scavengr y no cambió desde que se
   escribió, el catálogo sale de ahí: exacto y sin pasar por pydbml.

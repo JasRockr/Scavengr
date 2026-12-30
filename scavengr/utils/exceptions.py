@@ -171,7 +171,7 @@ class UnsupportedSource(ScavengrError, ValueError):
 
 
 class InvalidCatalog(ScavengrError, ValueError):
-    """Un catálogo que no es JSON o no cumple ``scavengr.catalog/v1``. El error de
+    """Un catálogo que no es JSON o no cumple ``scavengr.catalog/v2``. El error de
     validación queda en ``__cause__``."""
 
 

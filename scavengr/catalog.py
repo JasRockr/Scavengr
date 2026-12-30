@@ -1,4 +1,4 @@
-"""El catálogo ``scavengr.catalog/v1``: el modelo canónico de los metadatos.
+"""El catálogo ``scavengr.catalog/v2``: el modelo canónico de los metadatos.
 
 Es el formato público de Scavengr: lo que produce la extracción y lo que consumen el
 diccionario, el informe, la exportación a DBML y las integraciones. Las claves van en
@@ -14,14 +14,19 @@ Reglas del contrato:
   ``hidden_defaults``…) además del mensaje, para que un programa no tenga que
   interpretar frases.
 - Nunca lleva host, puerto, usuario, contraseña ni valores de las filas.
-- ``scavengr.catalog/v1`` admite campos opcionales y códigos nuevos. Renombrar, quitar o
-  cambiar el tipo de un campo exige ``scavengr.catalog/v2``.
+- ``scavengr.catalog/v2`` es extensible: acepta y conserva las claves que no conoce, así
+  que crece con campos opcionales y códigos nuevos sin cambiar de versión, y un lector
+  de hoy puede leer un catálogo de mañana. Renombrar, quitar o cambiar el tipo de un
+  campo exige ``scavengr.catalog/v3``.
+- Scavengr sigue leyendo ``scavengr.catalog/v1`` (la 0.5): v2 lo contiene, así que se
+  lee tal cual y se escribe como v2. La diferencia es ``Column.classification`` y que
+  v1 rechazaba las claves desconocidas.
 
 El JSON Schema publicado está en :data:`JSON_SCHEMA_URL`.
 
 Examples:
     >>> catalogo = parse_catalog(
-    ...     '{"schema_version": "scavengr.catalog/v1",'
+    ...     '{"schema_version": "scavengr.catalog/v2",'
     ...     ' "generator": {"name": "scavengr", "version": "0.5.0"},'
     ...     ' "source": {"engine": "postgresql", "database": "scv",'
     ...     ' "server_version": null},'
@@ -43,6 +48,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    JsonValue,
     ValidationError,
     field_validator,
     model_validator,
@@ -52,12 +58,16 @@ from scavengr.utils import input_limits
 from scavengr.utils.exceptions import FileNotFoundError, InvalidCatalog
 
 __all__ = [
+    "FORBIDDEN_KEYS",
+    "FORBIDDEN_PARTS",
     "JSON_SCHEMA_URL",
+    "READABLE_VERSIONS",
     "SCHEMA_VERSION",
     "UNEXTRACTED_KINDS",
     "Catalog",
     "CatalogWarning",
     "Column",
+    "ColumnClassification",
     "ForeignKey",
     "Generator",
     "Index",
@@ -74,8 +84,11 @@ __all__ = [
     "read_catalog_file",
 ]
 
-SCHEMA_VERSION: Final = "scavengr.catalog/v1"
-JSON_SCHEMA_URL = "https://scavengr.jsonrivera.dev/schemas/catalog/v1.json"
+SCHEMA_VERSION: Final = "scavengr.catalog/v2"
+"""La versión que escribe Scavengr."""
+READABLE_VERSIONS: Final = ("scavengr.catalog/v1", SCHEMA_VERSION)
+"""Las versiones que lee: v1 (de la 0.5) se lee como v2, que la contiene."""
+JSON_SCHEMA_URL = "https://scavengr.jsonrivera.dev/schemas/catalog/v2.json"
 
 # Etiqueta que usan los escáneres (y la consola) → código estable del catálogo
 UNEXTRACTED_KINDS = {
@@ -117,8 +130,94 @@ WarningCode = Literal[
 ]
 
 
+# Claves que el catálogo nunca lleva, ni siquiera como extensión: los datos de la
+# conexión y las credenciales, y lo que contendría valores de las filas. Se comparan
+# en minúsculas y sin ``_`` ni ``-``: las de FORBIDDEN_KEYS, enteras (``Host``); las de
+# FORBIDDEN_PARTS, también dentro de otra (``DB-Password``, ``client_secret``).
+FORBIDDEN_KEYS: Final = frozenset(
+    {"host", "hostname", "port", "user", "username", "usuario", "pwd", "dsn"}
+    | {"sample", "samples", "muestra", "muestras"}
+)
+FORBIDDEN_PARTS: Final = frozenset(
+    {"password", "passwd", "contrasena", "secret", "token", "apikey"}
+    | {"connectionstring", "odbcconnect", "samplevalue", "examplevalue"}
+)
+# Para el JSON Schema publicado: los nombres exactos más comunes (un validador sin
+# Python no puede normalizar)
+_SCHEMA_FORBIDDEN: list[JsonValue] = [*sorted(FORBIDDEN_KEYS | FORBIDDEN_PARTS)]
+
+
+def _normal(key: str) -> str:
+    return key.lower().replace("_", "").replace("-", "")
+
+
+def _is_forbidden(key: str) -> bool:
+    normal = _normal(key)
+    return normal in FORBIDDEN_KEYS or any(p in normal for p in FORBIDDEN_PARTS)
+
+
+def _forbidden_in(value: Any, path: str) -> str | None:
+    """La ruta de la primera clave prohibida dentro de ``value``, o ``None``."""
+    if isinstance(value, dict):
+        for key, inner in value.items():
+            if isinstance(key, str) and _is_forbidden(key):
+                return f"{path}.{key}" if path else key
+            found = _forbidden_in(inner, f"{path}.{key}" if path else str(key))
+            if found:
+                return found
+    elif isinstance(value, list):
+        for i, inner in enumerate(value):
+            found = _forbidden_in(inner, f"{path}.{i}")
+            if found:
+                return found
+    return None
+
+
 class _Model(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    # Extensible (v2): una clave que esta versión no conoce se acepta y se conserva al
+    # escribir, para que un catálogo de una versión posterior no se rechace ni pierda
+    # nada al pasar por esta. Salvo las de FORBIDDEN_KEYS, en ningún nivel.
+    model_config = ConfigDict(
+        extra="allow",
+        frozen=True,
+        json_schema_extra={"propertyNames": {"not": {"enum": _SCHEMA_FORBIDDEN}}},
+    )
+
+    @model_validator(mode="after")
+    def _sin_claves_prohibidas(self) -> Any:
+        found = _forbidden_in(dict(self.model_extra or {}), "")
+        if found:
+            raise ValueError(
+                f"el catálogo nunca lleva «{found}»: ni datos de la conexión ni "
+                "credenciales ni valores de las filas"
+            )
+        return self
+
+
+class ColumnClassification(_Model):
+    """La sensibilidad sugerida para una columna al extraerla.
+
+    Sale de las reglas de clasificación (``scavengr.rules``) con el nombre de la
+    columna y el de su tabla; nunca de los datos. Es una sugerencia: no reemplaza la
+    revisión del responsable del tratamiento.
+
+    Attributes:
+        level: ``CRÍTICO``, ``ALTO``, ``MEDIO`` o ``BAJO``.
+        category: Clave de la categoría en las reglas (``personal``, ``pago``…).
+        confidence: De 0 a 1; alta desde 0,8 y media desde 0,5.
+        explanation: Por qué, en una o varias frases.
+        sources: Identificadores de las citas legales (``docs/legal/fuentes.md``).
+        package: Paquete de reglas de la categoría (``co-ley1581``…).
+        term: Término que decidió, con ``_`` entre palabras, o ``None``.
+    """
+
+    level: Literal["CRÍTICO", "ALTO", "MEDIO", "BAJO"]
+    category: str
+    confidence: float = Field(ge=0, le=1)
+    explanation: str
+    sources: list[str] = []
+    package: str
+    term: str | None = None
 
 
 class Column(_Model):
@@ -132,6 +231,8 @@ class Column(_Model):
         nullable: Si acepta ``NULL``.
         default: El valor por defecto como texto, o ``None``.
         comment: El comentario de la columna, o ``None``.
+        classification: La sensibilidad sugerida al extraer, o ``None`` en un
+            catálogo que no la trae (de la 0.5.0 o leído de un DBML ajeno).
     """
 
     name: str
@@ -140,6 +241,7 @@ class Column(_Model):
     nullable: bool
     default: str | None = None
     comment: str | None = None
+    classification: ColumnClassification | None = None
 
 
 class PrimaryKey(_Model):
@@ -238,7 +340,12 @@ class Table(_Model):
     un nombre reservado de Pydantic).
     """
 
-    model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
+    model_config = ConfigDict(
+        extra="allow",
+        frozen=True,
+        populate_by_name=True,
+        json_schema_extra={"propertyNames": {"not": {"enum": _SCHEMA_FORBIDDEN}}},
+    )
 
     schema_name: str = Field(alias="schema")
     name: str
@@ -300,19 +407,31 @@ class CatalogWarning(_Model):
 
 
 class Catalog(_Model):
-    """Los metadatos de una base: el contrato ``scavengr.catalog/v1``.
+    """Los metadatos de una base: el contrato ``scavengr.catalog/v2``.
 
     ``extracted_at`` es ``None`` solo si el catálogo viene de un DBML que no dice
     cuándo se extrajo; el aviso ``from_dbml`` lo explica.
     """
 
-    schema_version: Literal["scavengr.catalog/v1"] = SCHEMA_VERSION
+    schema_version: Literal["scavengr.catalog/v2"] = SCHEMA_VERSION
     generator: Generator
     source: Source
     extracted_at: AwareDatetime | None
     tables: list[Table]
     unextracted: list[Unextracted] = Field(default_factory=list)
     warnings: list[CatalogWarning] = Field(default_factory=list)
+
+    @field_validator("schema_version", mode="before")
+    @classmethod
+    def _version(cls, value: Any) -> Any:
+        if value == "scavengr.catalog/v1":
+            return SCHEMA_VERSION  # v2 contiene a v1
+        if value != SCHEMA_VERSION:
+            raise ValueError(
+                f"esta versión de Scavengr lee {' y '.join(READABLE_VERSIONS)}; el "
+                f"catálogo dice {value!r}"
+            )
+        return value
 
     @field_validator("extracted_at")
     @classmethod
@@ -330,12 +449,18 @@ class Catalog(_Model):
         return self
 
     def to_json(self) -> str:
-        """El catálogo en JSON, con los campos vacíos como ``null``."""
-        return self.model_dump_json(indent=2, by_alias=True) + "\n"
+        """El catálogo en JSON compacto (una línea), con los campos vacíos como
+        ``null``.
+
+        Sin sangría pesa cerca de la mitad: 100 000 columnas con su clasificación
+        ocupan unos 34 MiB en lugar de 57, lejos del límite de lectura de 64 MiB. Para
+        leerlo a mano, ``python -m json.tool esquema.json``.
+        """
+        return self.model_dump_json(by_alias=True) + "\n"
 
 
 def parse_catalog(data: str | bytes) -> Catalog:
-    """Lee un catálogo en JSON y comprueba que cumple ``scavengr.catalog/v1``.
+    """Lee un catálogo en JSON (``scavengr.catalog/v2`` o ``v1``) y lo valida.
 
     Args:
         data: El JSON del catálogo.
