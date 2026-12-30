@@ -19,7 +19,7 @@ import os
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from scavengr.application.catalog_input import read_schema
 from scavengr.catalog import Catalog
@@ -31,6 +31,9 @@ from scavengr.utils.exceptions import (
     ProcessingError,
     ScavengrError,
 )
+
+if TYPE_CHECKING:
+    from scavengr.rules import RuleSet
 
 logger = logging.getLogger(__name__)
 
@@ -92,17 +95,18 @@ class GenerateReport:
         ...     print(f"Score de calidad: {result.quality_score}%")
     """
 
-    def __init__(self, version: str | None = None):
+    def __init__(self, version: str | None = None, rules: "RuleSet | None" = None):
         """Inicializar el caso de uso de generación de informes.
 
         Args:
             version: Versión de Scavengr para los metadatos del informe. Por defecto,
                 la del paquete instalado.
+            rules: Las reglas de clasificación; por defecto, las incluidas.
         """
         if version is None:
             from scavengr import __version__ as version
         self.version = version
-        self.stats_service = StatisticsAnalyzerService()
+        self.stats_service = StatisticsAnalyzerService(rules)
         self._input_warnings: list[str] = []
         self._output_warnings: list[str] = []
 

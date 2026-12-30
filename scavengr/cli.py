@@ -1112,6 +1112,22 @@ class ScavengrCLI:
         logger.debug("Detalle del error", exc_info=True)
         return False
 
+    def _load_rules(self, args: argparse.Namespace, env_manager: Any) -> Any:
+        """Las reglas propias, o ``None`` si no hay; dice cuáles se cargaron.
+
+        Raises:
+            FileNotFoundError, InputTooLarge, InvalidRules: Si un archivo no existe,
+                pesa demasiado o no es válido (el mensaje dice el archivo y la línea).
+        """
+        paths = _rule_paths(args, env_manager)
+        if not paths:
+            return None
+        from scavengr.rules import load_rules
+
+        rules = load_rules(paths)
+        self.console.info(f"Reglas: {', '.join(rules.packages)}")
+        return rules
+
     def extract_command(self, args: argparse.Namespace) -> bool:
         """Comando para extraer metadatos y generar DBML usando caso de uso."""
         from scavengr.config.env_config import EnvConfigManager
@@ -1184,6 +1200,11 @@ class ScavengrCLI:
         )
 
         try:
+            rules = self._load_rules(args, env_manager)
+        except Exception as e:
+            return self._fail(str(e))
+
+        try:
             from scavengr.application import ExtractionResult, ExtractMetadata
 
             with self.console.status("Preparando la extracción…") as step:
@@ -1193,6 +1214,7 @@ class ScavengrCLI:
                     use_cache=use_cache,
                     force_refresh=force_refresh,
                     progress=step,
+                    rules=rules,
                 )
                 result: ExtractionResult = use_case.execute(output_file)
         except Exception as e:
@@ -1347,7 +1369,10 @@ class ScavengrCLI:
 
             from scavengr.application import DictionaryResult, GenerateDictionary
 
-            use_case: GenerateDictionary = GenerateDictionary(config=generation_config)
+            rules = self._load_rules(args, env_manager)
+            use_case: GenerateDictionary = GenerateDictionary(
+                config=generation_config, rules=rules
+            )
             result: DictionaryResult = use_case.execute(
                 input_path=str(input_path),
                 output_path=args.output,
@@ -1397,8 +1422,11 @@ class ScavengrCLI:
             )
 
             from scavengr.application import GenerateReport, ReportResult
+            from scavengr.config.env_config import EnvConfigManager
 
-            use_case: GenerateReport = GenerateReport(version=self.version)
+            env_manager = EnvConfigManager(getattr(args, "env_file", None))
+            rules = self._load_rules(args, env_manager)
+            use_case: GenerateReport = GenerateReport(version=self.version, rules=rules)
             result: ReportResult = use_case.execute(str(input_path), args.output)
         except Exception as e:
             return self._fail(str(e))
@@ -1703,6 +1731,7 @@ SALIDA:
             "cuando el esquema ha cambiado)"
         ),
     )
+    _add_rules_argument(extract_parser)
 
     # Comando validate
     validate_parser: argparse.ArgumentParser = subparsers.add_parser(
@@ -1785,6 +1814,7 @@ FORMATOS SOPORTADOS:
         choices=Formats.SUPPORTED,
         help="Formato de salida (se detecta automáticamente por extensión)",
     )
+    _add_rules_argument(dict_parser)
 
     # Comando report
     report_parser: argparse.ArgumentParser = subparsers.add_parser(
@@ -1831,6 +1861,7 @@ SALIDA:
     report_parser.add_argument(
         "-o", "--output", required=True, help="Archivo de informe: .xlsx o .json"
     )
+    _add_rules_argument(report_parser)
 
     # Comando init
     cache_parser: argparse.ArgumentParser = subparsers.add_parser(
@@ -1958,6 +1989,25 @@ def execute_command(
 
     result: bool = command_func(args)
     return result
+
+
+def _add_rules_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--rules",
+        action="append",
+        metavar="ARCHIVO",
+        help=(
+            "Reglas de clasificación propias (YAML scavengr.rules/v1), que se suman a "
+            "las incluidas; se puede repetir. Reemplaza a SCAVENGR_RULES del .env"
+        ),
+    )
+
+
+def _rule_paths(args: argparse.Namespace, env_manager: Any) -> list[str]:
+    """Los archivos de reglas: los de --rules o, si no hay, los de SCAVENGR_RULES."""
+    if getattr(args, "rules", None):
+        return [expand_path(p, "Archivo de reglas (--rules)") for p in args.rules]
+    return list(env_manager.get_rule_paths()) if env_manager is not None else []
 
 
 # Argumentos que son rutas, con el nombre que ve el usuario en los mensajes

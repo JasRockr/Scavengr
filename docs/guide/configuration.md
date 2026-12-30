@@ -76,6 +76,7 @@ En cmd, escribe `set "VARIABLE=valor"` con comillas cuando el valor lleva `&`, `
 | `DB_TRUST_SERVER_CERTIFICATE` | No | En SQL Server, `yes` acepta un certificado autofirmado. Sin definir, decide el driver |
 | `SOURCE_SYSTEM_NAME` | No | Nombre del sistema: el `Project` del DBML y el sistema origen del diccionario (`Sistema de Base de Datos`) |
 | `OUTPUT_FILE_PREFIX` | No | Prefijo del archivo que genera `extract` sin `-o`: `<prefijo>_extracted.dbml` (`diccionario_datos`) |
+| `SCAVENGR_RULES` | No | Reglas de clasificación propias para `extract`, `dictionary` y `report`, separadas por comas; `--rules` las reemplaza (ver [Reglas de clasificación](rules.md)) |
 
 `SOURCE_SYSTEM_VERSION` y `SOURCE_ENVIRONMENT` ya no son opciones: ninguna salida las usó nunca. Si siguen en tu configuración, `extract` y `dictionary` avisan que no tienen efecto; puedes quitarlas.
 

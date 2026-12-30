@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import os
 import warnings
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -38,6 +38,10 @@ if TYPE_CHECKING:
     from scavengr.application.export import ExportResult
     from scavengr.application.report import ReportResult
     from scavengr.catalog import Catalog
+    from scavengr.rules import RuleSet
+
+    # Reglas de clasificación: un RuleSet, un archivo o varios
+    Rules = RuleSet | str | os.PathLike[str] | Iterable[str | os.PathLike[str]]
 
 __all__ = ["dictionary", "export", "load", "report", "scan"]
 
@@ -51,6 +55,7 @@ def scan(
     *,
     env_file: str | os.PathLike[str] | None = None,
     progress: Callable[[str], None] | None = None,
+    rules: Rules | None = None,
 ) -> Catalog:
     """Escanea una base y devuelve su catálogo ``scavengr.catalog/v2``.
 
@@ -70,6 +75,9 @@ def scan(
         env_file: Un ``.env`` en lugar de los de la CLI; con él no se pasa
             ``source``.
         progress: Se llama con el paso en curso ("Leyendo columnas…").
+        rules: Las reglas de clasificación: un archivo de reglas propio (o varios),
+            que se suman a las incluidas, o un ``RuleSet``. Por defecto, las
+            incluidas.
 
     Returns:
         Catalog: El catálogo, con la sensibilidad sugerida de cada columna
@@ -130,7 +138,7 @@ def scan(
             )
     from scavengr.application.classification import classify_catalog
 
-    return classify_catalog(result.catalog)
+    return classify_catalog(result.catalog, _rules(rules))
 
 
 def _config_from_env(env_file: str | os.PathLike[str] | None) -> dict[str, Any]:
@@ -207,6 +215,7 @@ def dictionary(
     *,
     format: str | None = None,
     config: Mapping[str, Any] | None = None,
+    rules: Rules | None = None,
 ) -> DictionaryResult:
     """Escribe el diccionario de datos: una fila por columna con 21 campos.
 
@@ -216,6 +225,7 @@ def dictionary(
         format: ``excel``, ``csv`` o ``json``, si no sale de la extensión.
         config: Contexto del diccionario (``source_system``, ``country_code``…),
             como el que arma la CLI del ``.env``.
+        rules: Las reglas de clasificación, como en :func:`scan`.
 
     Returns:
         DictionaryResult: Cuántas entradas, el formato, el tamaño, la sensibilidad
@@ -232,19 +242,24 @@ def dictionary(
     from scavengr.utils.validators import validate_output_format
 
     output_format = validate_output_format(os.fspath(path), format)
-    use_case = GenerateDictionary(config=dict(config) if config else None)
+    use_case = GenerateDictionary(
+        config=dict(config) if config else None, rules=_rules(rules)
+    )
     return use_case.run(_input(source), os.fspath(path), output_format)
 
 
 def report(
     source: Catalog | str | os.PathLike[str],
     path: str | os.PathLike[str],
+    *,
+    rules: Rules | None = None,
 ) -> ReportResult:
     """Escribe el informe de calidad del esquema.
 
     Args:
         source: El catálogo, o la ruta de un DBML o de un catálogo JSON.
         path: El archivo de salida: ``.xlsx`` (5 hojas) o ``.json``.
+        rules: Las reglas de clasificación, como en :func:`scan`.
 
     Returns:
         ReportResult: Tablas y columnas analizadas, la puntuación de calidad y los
@@ -258,7 +273,21 @@ def report(
     """
     from scavengr.application.report import GenerateReport
 
-    return GenerateReport().run(_input(source), os.fspath(path))
+    return GenerateReport(rules=_rules(rules)).run(_input(source), os.fspath(path))
+
+
+def _rules(rules: Rules | None) -> RuleSet | None:
+    """Las reglas de ``rules=``: un RuleSet tal cual; uno o varios archivos, con
+    las incluidas antes (:func:`scavengr.rules.load_rules`)."""
+    if rules is None:
+        return None
+    from scavengr.rules import RuleSet, load_rules
+
+    if isinstance(rules, RuleSet):
+        return rules
+    if isinstance(rules, str | os.PathLike):
+        return load_rules([rules])
+    return load_rules(list(rules))
 
 
 def _input(source: Catalog | str | os.PathLike[str]) -> Catalog | str:

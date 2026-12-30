@@ -88,7 +88,9 @@ class TestReportCommand:
 
                 # Verificar resultado
                 assert result is True
-                MockGenerateReport.assert_called_once_with(version=cli.version)
+                MockGenerateReport.assert_called_once_with(
+                    version=cli.version, rules=None
+                )
                 mock_use_case.execute.assert_called_once_with(
                     str(input_file), str(output_file)
                 )

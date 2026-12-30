@@ -23,11 +23,13 @@ estricto que rechaza claves desconocidas y términos que nunca podrían coincidi
 
 from __future__ import annotations
 
+import builtins
 import datetime
 import functools
 import logging
+import os
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from importlib import resources
 from typing import Annotated, Any, Literal
@@ -41,9 +43,10 @@ from pydantic import (
     StringConstraints,
     ValidationError,
     field_validator,
+    model_validator,
 )
 
-from scavengr.utils.exceptions import InvalidRules
+from scavengr.utils.exceptions import FileNotFoundError, InvalidRules
 from scavengr.utils.input_limits import MAX_RULES_BYTES, read_text
 
 logger = logging.getLogger(__name__)
@@ -63,6 +66,7 @@ __all__ = [
     "build_rules",
     "builtin_package",
     "default_rules",
+    "load_rules",
     "parse_rules",
     "read_rules_file",
 ]
@@ -77,7 +81,7 @@ _PALABRA = re.compile(r"[a-z0-9]+")
 _MAX_PALABRAS = 8
 
 Id = Annotated[
-    str, StringConstraints(strict=True, pattern=r"^[a-z0-9][a-z0-9-]*$", max_length=64)
+    str, StringConstraints(strict=True, pattern=r"^[a-z0-9][a-z0-9_-]*$", max_length=64)
 ]
 Texto = Annotated[str, StringConstraints(strict=True, min_length=1, max_length=1000)]
 
@@ -119,7 +123,23 @@ def _validar_abreviaturas(abreviaturas: dict[str, str]) -> dict[str, str]:
     return abreviaturas
 
 
+MAX_PATRON = 200
+MAX_PATRONES = 100
+
+
+def _validar_patrones(patrones: list[str]) -> list[str]:
+    for patron in patrones:
+        if not 1 <= len(patron) <= MAX_PATRON:
+            raise ValueError(
+                f"un patrón tiene {len(patron)} caracteres; el máximo es {MAX_PATRON}"
+            )
+    if len(set(patrones)) != len(patrones):
+        raise ValueError("hay patrones repetidos")
+    return patrones
+
+
 Terminos = Annotated[list[str], AfterValidator(_validar_terminos)]
+Patrones = Annotated[list[str], AfterValidator(_validar_patrones)]
 Palabras = Annotated[list[str], AfterValidator(_validar_palabras)]
 Abreviaturas = Annotated[dict[str, str], AfterValidator(_validar_abreviaturas)]
 
@@ -164,6 +184,9 @@ class Category(_Modelo):
     observations: Texto
     sources: list[Id] = []
     terms: Terminos = []
+    # Expresiones regulares sobre el nombre partido en palabras (``cod_emp_123``);
+    # solo con google-re2 (``scavengr[re2]``), que corre en tiempo lineal.
+    patterns: Patrones = []
 
 
 class CategoryExtension(_Modelo):
@@ -172,6 +195,9 @@ class CategoryExtension(_Modelo):
     regulation: Texto | None = None
     sources: list[Id] = []
     terms: Terminos = []
+    patterns: Patrones = []
+    # Términos de la categoría que este paquete quita; error si alguno no está
+    remove_terms: Terminos = []
 
 
 class RulePackage(_Modelo):
@@ -190,6 +216,17 @@ class RulePackage(_Modelo):
     person_tables: Palabras = []
     abbreviations: Abreviaturas = {}
 
+    @model_validator(mode="after")
+    def _pocos_patrones(self) -> RulePackage:
+        total = sum(len(c.patterns) for c in self.categories.values()) + sum(
+            len(e.patterns) for e in self.extends.values()
+        )
+        if total > MAX_PATRONES:
+            raise ValueError(
+                f"tiene {total} patrones; el máximo por paquete es {MAX_PATRONES}"
+            )
+        return self
+
 
 @dataclass(frozen=True)
 class ResolvedCategory:
@@ -206,6 +243,10 @@ class ResolvedCategory:
     terms: tuple[str, ...]
     package: str
     about_person: bool = True
+    # (patrón, paquete que lo trajo)
+    patterns: tuple[tuple[str, str], ...] = ()
+    # Término -> paquete que lo trajo (el de la categoría o uno que la extiende)
+    term_packages: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -224,6 +265,12 @@ class RuleSet:
     non_personal_tables: frozenset[str] = frozenset()
     person_tables: frozenset[str] = frozenset()
     abbreviations: dict[str, str] = field(default_factory=dict)
+    # (categoría, patrón, paquete, compilado con RE2)
+    compiled_patterns: tuple[tuple[str, str, str, Any], ...] = ()
+    # Los mismos en un re2.Set (índice = posición en compiled_patterns)
+    pattern_set: Any = None
+    # Término quitado con remove_terms -> (categoría, paquete que lo quitó)
+    removed_terms: dict[str, tuple[str, str]] = field(default_factory=dict)
 
 
 # --------------------------------------------------------------------- lectura
@@ -277,8 +324,7 @@ def parse_rules(text: str, source: str = "<reglas>") -> RulePackage:
             mensaje dice ``source`` y, si aplica, la línea y la columna.
     """
     try:
-        # _Cargador hereda de SafeLoader: solo construye tipos básicos de YAML.
-        datos = yaml.load(text, Loader=_Cargador)  # nosec B506
+        datos, nodo = _cargar(text)
     except yaml.MarkedYAMLError as e:
         marca = e.problem_mark or e.context_mark
         raise InvalidRules(
@@ -298,26 +344,91 @@ def parse_rules(text: str, source: str = "<reglas>") -> RulePackage:
         return RulePackage.model_validate(datos)
     except ValidationError as e:
         problemas = "; ".join(
-            f"{'.'.join(str(p) for p in err['loc']) or 'raíz'}: {err['msg']}"
+            f"{'.'.join(str(p) for p in err['loc']) or 'raíz'} "
+            f"(línea {_linea(nodo, err['loc'])}): {err['msg']}"
             for err in e.errors()
         )
         raise InvalidRules(f"{source}: no cumple {RULES_SCHEMA}: {problemas}") from e
 
 
-def read_rules_file(path: str, *, max_bytes: int = MAX_RULES_BYTES) -> RulePackage:
+def _cargar(text: str) -> tuple[Any, Any]:
+    """Los datos y el árbol de nodos (con sus líneas) de un YAML, con _Cargador."""
+    # _Cargador hereda de SafeLoader: solo construye tipos básicos de YAML.
+    cargador = _Cargador(text)
+    try:
+        nodo = cargador.get_single_node()
+        datos = cargador.construct_document(nodo) if nodo is not None else None
+    finally:
+        cargador.dispose()
+    return datos, nodo
+
+
+def _linea(nodo: Any, ruta: Sequence[Any]) -> int:
+    """La línea (desde 1) del nodo más profundo de ``ruta`` que existe en el YAML."""
+    actual = nodo
+    for parte in ruta:
+        siguiente = None
+        if isinstance(actual, yaml.MappingNode):
+            siguiente = next(
+                (
+                    valor
+                    for clave, valor in actual.value
+                    if isinstance(clave, yaml.ScalarNode) and clave.value == str(parte)
+                ),
+                None,
+            )
+        elif isinstance(actual, yaml.SequenceNode) and isinstance(parte, int):
+            if 0 <= parte < len(actual.value):
+                siguiente = actual.value[parte]
+        if siguiente is None:
+            break
+        actual = siguiente
+    return int(actual.start_mark.line) + 1 if actual is not None else 1
+
+
+def read_rules_file(
+    path: str | os.PathLike[str], *, max_bytes: int = MAX_RULES_BYTES
+) -> RulePackage:
     """Lee un paquete de reglas desde un archivo YAML en UTF-8.
 
     Raises:
         InputTooLarge: Si pesa más que ``max_bytes`` (1 MiB por defecto).
         InvalidRules: Si no es YAML seguro o no cumple ``scavengr.rules/v1``.
     """
+    ruta = os.fspath(path)
     try:
         texto = read_text(
-            path, max_bytes=max_bytes, label="el archivo de reglas", encoding="utf-8"
+            ruta, max_bytes=max_bytes, label="el archivo de reglas", encoding="utf-8"
         )
+    except builtins.FileNotFoundError as e:
+        raise FileNotFoundError(ruta, "Archivo de reglas") from e
     except UnicodeDecodeError as e:
-        raise InvalidRules(f"{path}: no está en UTF-8") from e
-    return parse_rules(texto, source=path)
+        raise InvalidRules(f"{ruta}: no está en UTF-8") from e
+    return parse_rules(texto, source=ruta)
+
+
+def load_rules(
+    paths: Iterable[str | os.PathLike[str]] = (),
+    *,
+    max_bytes: int = MAX_RULES_BYTES,
+) -> RuleSet:
+    """Las reglas incluidas más los archivos del usuario, en ese orden.
+
+    Un archivo propio va después de los paquetes incluidos: suma categorías,
+    términos, abreviaturas, contexto y tablas, y puede quitar términos con
+    ``extends.<categoría>.remove_terms``.
+
+    Raises:
+        FileNotFoundError: Si un archivo no existe.
+        InputTooLarge: Si un archivo pesa más que ``max_bytes`` (1 MiB por defecto).
+        InvalidRules: Si un archivo no es YAML seguro, no cumple
+            ``scavengr.rules/v1`` o no se puede combinar con los demás; el mensaje
+            dice el archivo y la línea.
+    """
+    propios = [read_rules_file(p, max_bytes=max_bytes) for p in paths]
+    if not propios:
+        return default_rules()
+    return build_rules([*(builtin_package(n) for n in BUILTIN_PACKAGES), *propios])
 
 
 def builtin_package(name: str) -> RulePackage:
@@ -353,6 +464,7 @@ def build_rules(packages: Sequence[RulePackage]) -> RuleSet:
     tablas_no_personales: list[str] = []
     tablas_de_personas: list[str] = []
     abreviaturas: dict[str, str] = {}
+    quitados: dict[str, tuple[str, str]] = {}
     por_defecto: tuple[str, str] | None = None
 
     for paquete in packages:
@@ -376,6 +488,8 @@ def build_rules(packages: Sequence[RulePackage]) -> RuleSet:
                 **categoria.model_dump(),
                 "regulation": [categoria.regulation],
                 "package": nombre,
+                "patterns": [(p, nombre) for p in categoria.patterns],
+                "origen": dict.fromkeys(categoria.terms, nombre),
             }
         for clave, extension in paquete.extends.items():
             if clave not in categorias:
@@ -387,7 +501,24 @@ def build_rules(packages: Sequence[RulePackage]) -> RuleSet:
             if extension.regulation:
                 destino["regulation"].append(extension.regulation)
             destino["sources"] = [*destino["sources"], *extension.sources]
-            destino["terms"] = [*destino["terms"], *extension.terms]
+            faltan = [t for t in extension.remove_terms if t not in destino["terms"]]
+            if faltan:
+                raise InvalidRules(
+                    f"{nombre}: remove_terms quita {faltan} de «{clave}», pero la "
+                    "categoría no tiene esos términos"
+                )
+            destino["terms"] = [
+                *(t for t in destino["terms"] if t not in extension.remove_terms),
+                *extension.terms,
+            ]
+            for termino in extension.remove_terms:
+                destino["origen"].pop(termino, None)
+                quitados[termino] = (clave, nombre)
+            destino["origen"].update(dict.fromkeys(extension.terms, nombre))
+            destino["patterns"] = [
+                *destino["patterns"],
+                *((p, nombre) for p in extension.patterns),
+            ]
         if paquete.default_category:
             if por_defecto:
                 raise InvalidRules(
@@ -442,6 +573,10 @@ def build_rules(packages: Sequence[RulePackage]) -> RuleSet:
                 "que no existe"
             )
 
+    compilados = _compilar_patrones(
+        [(clave, p, pkg) for clave, d in categorias.items() for p, pkg in d["patterns"]]
+    )
+
     return RuleSet(
         packages=tuple(p.package for p in packages),
         categories={
@@ -457,6 +592,8 @@ def build_rules(packages: Sequence[RulePackage]) -> RuleSet:
                 terms=tuple(d["terms"]),
                 package=d["package"],
                 about_person=d["about_person"],
+                patterns=tuple(d["patterns"]),
+                term_packages=dict(d["origen"]),
             )
             for clave, d in categorias.items()
         },
@@ -467,7 +604,69 @@ def build_rules(packages: Sequence[RulePackage]) -> RuleSet:
         non_personal_tables=frozenset(tablas_no_personales),
         person_tables=frozenset(tablas_de_personas),
         abbreviations=abreviaturas,
+        compiled_patterns=compilados,
+        pattern_set=_conjunto(compilados),
+        removed_terms={t: q for t, q in quitados.items() if t not in duenos},
     )
+
+
+def _compilar_patrones(
+    patrones: list[tuple[str, str, str]],
+) -> tuple[tuple[str, str, str, Any], ...]:
+    """(categoría, patrón, paquete, compilado) con google-re2, que corre en tiempo
+    lineal: ningún patrón puede trabar la clasificación (ReDoS). Sin RE2, un
+    archivo con patrones es un error; nunca se usa ``re`` de Python."""
+    if not patrones:
+        return ()
+    try:
+        import re2
+    except ImportError as e:
+        paquetes = sorted({pkg for _, _, pkg in patrones})
+        raise InvalidRules(
+            f"{', '.join(paquetes)}: las expresiones regulares (patterns) necesitan "
+            "google-re2, que corre en tiempo lineal. Instálalo con pip install "
+            '"scavengr[re2]" o quita los patterns'
+        ) from e
+    opciones = re2.Options()
+    opciones.log_errors = False  # el error va en el mensaje, no en la consola
+    opciones.max_mem = 8 * 1024 * 1024
+    compilados: list[tuple[str, str, str, Any]] = []
+    for categoria, patron, paquete in patrones:
+        try:
+            compilados.append(
+                (categoria, patron, paquete, re2.compile(patron, opciones))
+            )
+        except re2.error as e:
+            detalle = (
+                e.args[0].decode() if e.args and isinstance(e.args[0], bytes) else e
+            )
+            raise InvalidRules(
+                f"{paquete}: el patrón «{patron}» de «{categoria}» no es válido para "
+                f"RE2 ({detalle}). RE2 no admite retrorreferencias ni lookarounds"
+            ) from e
+    return tuple(compilados)
+
+
+def _conjunto(compilados: tuple[tuple[str, str, str, Any], ...]) -> Any:
+    """Todos los patrones en un ``re2.Set``: una sola pasada por nombre en lugar de
+    una por patrón (con 100 patrones, ~2 µs por columna en lugar de ~540)."""
+    if not compilados:
+        return None
+    import re2
+
+    opciones = re2.Options()
+    opciones.log_errors = False
+    opciones.max_mem = 32 * 1024 * 1024
+    conjunto = re2.Set.SearchSet(opciones)
+    for _, patron, _, _ in compilados:
+        conjunto.Add(patron)
+    try:
+        conjunto.Compile()
+    except re2.error as e:  # pragma: no cover (cada patrón ya compiló solo)
+        raise InvalidRules(
+            "Los patrones juntos superan la memoria de RE2; usa menos o más simples"
+        ) from e
+    return conjunto
 
 
 @functools.cache

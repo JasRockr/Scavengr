@@ -18,7 +18,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError as PydanticValidationError
 from sqlalchemy import Engine
@@ -34,6 +34,9 @@ from scavengr.infrastructure.source import (
     scan,
 )
 from scavengr.utils.validators import is_catalog_path
+
+if TYPE_CHECKING:
+    from scavengr.rules import RuleSet
 
 logger = logging.getLogger(__name__)
 
@@ -118,6 +121,7 @@ class ExtractMetadata:
         use_cache: bool = False,
         force_refresh: bool = False,
         progress: Callable[[str], None] | None = None,
+        rules: "RuleSet | None" = None,
     ) -> None:
         """Inicializa el caso de uso de extracción.
 
@@ -136,6 +140,7 @@ class ExtractMetadata:
         self.use_cache = use_cache
         self.force_refresh = force_refresh
         self._progress = progress
+        self.rules = rules
         self.cache: MetadataCache | None = None
 
         # Inicializar cache si está habilitado
@@ -183,7 +188,7 @@ class ExtractMetadata:
             # La sensibilidad de cada columna, con las reglas incluidas (D4). La caché
             # guarda los metadatos tal como salen de la base, sin clasificar.
             self._step("Clasificando la sensibilidad…")
-            catalog = classify_catalog(catalog)
+            catalog = classify_catalog(catalog, self.rules)
 
             # El catálogo en JSON (D5), o el DBML con lo que no se pudo ver comentado
             # (N30)

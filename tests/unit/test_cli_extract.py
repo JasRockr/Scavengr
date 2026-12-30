@@ -111,6 +111,7 @@ class TestExtractCommand:
                         use_cache=False,
                         force_refresh=False,
                         progress=mock.ANY,
+                        rules=None,
                     )
                     mock_use_case.execute.assert_called_once_with(output_file)
 

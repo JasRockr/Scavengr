@@ -154,7 +154,7 @@ Revisa el archivo con la gramática completa de DBML (con [pydbml](https://pypi.
 
 Genera una fila por columna con 21 campos: `TABLA`, `NOMBRE_DATO`, `TIPO_DE_DATO`, `LONGITUD`, `DESCRIPCION`, `REGEX`, `MASCARA`, `CRITERIOS_CALIDAD`, `TABLA_MAESTRA`, `CAMPO_MAESTRO`, `TIPO_RELACION`, `ES_MAESTRA`, `ES_PK`, `ES_NULLABLE`, `EJEMPLOS_VALIDOS`, `FUENTE_CAPTURA`, `MODULO`, `SENSIBILIDAD`, `CONFIANZA`, `EXPLICACION_SENSIBILIDAD` y `OBSERVACIONES`.
 
-La sensibilidad va de `BAJO` a `CRÍTICO` (`BAJO`, `MEDIO`, `ALTO`, `CRÍTICO`) y se decide por el nombre de la columna y el de su tabla; Scavengr no lee los datos. Cada una lleva su confianza (alta, media o baja) y la explicación de por qué; una confianza baja (un nombre que no se entiende) conviene revisarla a mano.
+La sensibilidad va de `BAJO` a `CRÍTICO` (`BAJO`, `MEDIO`, `ALTO`, `CRÍTICO`) y se decide por el nombre de la columna y el de su tabla; Scavengr no lee los datos. Cada una lleva su confianza (alta, media o baja) y la explicación de por qué; una confianza baja (un nombre que no se entiende) conviene revisarla a mano. Puedes sumar reglas propias en YAML (términos de tu dominio, categorías, términos que en tu base no son sensibles) con `--rules` o `SCAVENGR_RULES`; ver [Reglas de clasificación](https://scavengr.jsonrivera.dev/docs/guide/rules/).
 
 `dictionary` y `report` leen el DBML de `extract` o su catálogo JSON (`-i esquema.json`); dan lo mismo. En el diccionario, `OBSERVACIONES` dice además en qué índices está cada columna y el comentario de su tabla, y el valor por defecto va tal como lo da el motor. Repiten los avisos del catálogo que afectan su salida, como los valores por defecto que el usuario no puede ver.
 

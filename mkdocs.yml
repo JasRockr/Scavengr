@@ -109,6 +109,7 @@ nav:
       - Comandos CLI: guide/commands.md
       - Catálogo (JSON): guide/catalog.md
       - Usar desde Python: guide/library.md
+      - Reglas de clasificación: guide/rules.md
   - Fuentes legales: legal/fuentes.md
   - API Reference:
       - Fachada (sg): api/fachada.md

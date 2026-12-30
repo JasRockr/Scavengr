@@ -68,6 +68,8 @@ postgres = ["psycopg2-binary>=2.9,<3"]
 mysql = ["mysql-connector-python>=9.1.0,<27"]
 mssql = ["pyodbc>=5.0,<6"]
 all-db = ["psycopg2-binary>=2.9,<3", "mysql-connector-python>=9.1.0,<27", "pyodbc>=5.0,<6"]
+# Expresiones regulares en las reglas propias: RE2 corre en tiempo lineal (sin ReDoS)
+re2 = ["google-re2>=1.1,<2"]
 dev = [
     "pytest>=9.0.3,<10",
     "pytest-cov>=7.0,<8",
@@ -76,6 +78,8 @@ dev = [
     # Bloquea en CI: una versión menor nueva puede sumar errores, así que se acota
     "mypy>=2.5,<2.6",
     "types-PyYAML>=6.0,<7",
+    # Las pruebas de las expresiones regulares de las reglas propias
+    "google-re2>=1.1,<2",
     # Linter y formateador; el formato cambia entre versiones menores, así que se acota
     "ruff>=0.17,<0.18",
     "pre-commit>=4.0,<5",
@@ -184,6 +188,8 @@ module = [
     "openpyxl.*",
     "pyodbc.*",
     "dotenv.*",
-    "pydbml.*"
+    "pydbml.*",
+    # google-re2 no trae tipos (extra opcional re2)
+    "re2"
 ]
 ignore_missing_imports = true
