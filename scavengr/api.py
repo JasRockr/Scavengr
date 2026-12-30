@@ -52,7 +52,7 @@ def scan(
     env_file: str | os.PathLike[str] | None = None,
     progress: Callable[[str], None] | None = None,
 ) -> Catalog:
-    """Escanea una base y devuelve su catálogo ``scavengr.catalog/v1``.
+    """Escanea una base y devuelve su catálogo ``scavengr.catalog/v2``.
 
     Args:
         source: De dónde sale la conexión:
@@ -72,7 +72,9 @@ def scan(
         progress: Se llama con el paso en curso ("Leyendo columnas…").
 
     Returns:
-        Catalog: El catálogo. Lo que no se pudo ver va en ``catalog.warnings``.
+        Catalog: El catálogo, con la sensibilidad sugerida de cada columna
+        (``Column.classification``). Lo que no se pudo ver va en
+        ``catalog.warnings``.
 
     Raises:
         ConfigError: Si falta configuración, la URL no es válida o trae
@@ -126,7 +128,9 @@ def scan(
                 ScavengrSecurityWarning,
                 stacklevel=2,
             )
-    return result.catalog
+    from scavengr.application.classification import classify_catalog
+
+    return classify_catalog(result.catalog)
 
 
 def _config_from_env(env_file: str | os.PathLike[str] | None) -> dict[str, Any]:
@@ -151,7 +155,7 @@ def load(path: str | os.PathLike[str]) -> Catalog:
     Raises:
         FileNotFoundError: Si el archivo no existe.
         InputTooLarge: Si pesa más que el límite (DBML 32 MiB, JSON 64 MiB).
-        InvalidCatalog: Si el JSON no cumple ``scavengr.catalog/v1``.
+        InvalidCatalog: Si el JSON no cumple ``scavengr.catalog/v2``.
         InvalidDBML: Si el DBML no es válido (con línea y columna).
     """
     from scavengr.application.catalog_input import load_catalog
@@ -204,7 +208,7 @@ def dictionary(
     format: str | None = None,
     config: Mapping[str, Any] | None = None,
 ) -> DictionaryResult:
-    """Escribe el diccionario de datos: una fila por columna con 19 campos.
+    """Escribe el diccionario de datos: una fila por columna con 21 campos.
 
     Args:
         source: El catálogo, o la ruta de un DBML o de un catálogo JSON.

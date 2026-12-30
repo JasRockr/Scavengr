@@ -1,7 +1,7 @@
 """scavengr.infrastructure.formatters.dbml_formatter
 ====================================================
 
-Escritura de DBML directo del catálogo ``scavengr.catalog/v1``.
+Escritura de DBML directo del catálogo ``scavengr.catalog/v2``.
 
 Vistas, tablas particionadas y particiones van como ``Table`` con una nota, y los
 comentarios de tablas y columnas como notas (M2). Lo que DBML no puede representar
@@ -213,7 +213,7 @@ class _Refs:
 
 
 class DBMLFormatter:
-    """Escribe el DBML de un catálogo ``scavengr.catalog/v1``.
+    """Escribe el DBML de un catálogo ``scavengr.catalog/v2``.
 
     Tras :meth:`format`, ``gaps`` dice lo que no se pudo escribir tal cual,
     ``visibility_warnings`` los avisos del catálogo que la cabecera lleva

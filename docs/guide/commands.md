@@ -126,7 +126,7 @@ Lee tablas, columnas, tipos, PK, FK e índices de la base configurada y escribe 
 
 | Opción | Qué hace |
 | --- | --- |
-| `-o`, `--output` | Archivo de salida: el DBML o, si termina en `.json`, el catálogo `scavengr.catalog/v1` en JSON. Sin esta opción usa `<OUTPUT_FILE_PREFIX>_extracted.dbml` |
+| `-o`, `--output` | Archivo de salida: el DBML o, si termina en `.json`, el catálogo `scavengr.catalog/v2` en JSON. Sin esta opción usa `<OUTPUT_FILE_PREFIX>_extracted.dbml` |
 | `--env-file` | Archivo `.env` que quieres usar; con él no se leen los otros `.env` (ver [Configuración](configuration.md#que-archivo-gana)) |
 | `--cache` | Guarda los metadatos en la caché del usuario y los reutiliza durante 24 horas (ver [`cache`](#cache)) |
 | `--force-refresh` | Con `--cache`, descarta lo guardado y vuelve a leer la base |
@@ -146,7 +146,7 @@ $ scavengr extract --env-file pg.env -o esquema.dbml
 Configuración cargada desde: pg.env
 Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
-DBML generado: esquema.dbml (9 tablas, 38 columnas, 4 relaciones, 3,993 bytes)
+DBML generado: esquema.dbml (9 tablas, 38 columnas, 4 relaciones, 4,861 bytes)
 ```
 
 Con `-o esquema.json` escribe el catálogo, con todo lo que se extrajo; `dictionary`, `report` y `validate` lo leen igual que el DBML (ver [Catálogo](catalog.md#usarlo-en-los-demas-comandos)):
@@ -156,7 +156,7 @@ $ scavengr extract --env-file pg.env -o esquema.json
 Configuración cargada desde: pg.env
 Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
-Catálogo generado: esquema.json (9 tablas, 38 columnas, 4 relaciones, 12,647 bytes)
+Catálogo generado: esquema.json (9 tablas, 38 columnas, 4 relaciones, 15,896 bytes)
 ```
 
 Con `--cache`, si los metadatos salen de la caché, el resumen termina en `desde la caché` y no hay conexión a la base.
@@ -168,7 +168,7 @@ $ scavengr extract --env-file lector.env -o esquema.dbml
 Configuración cargada desde: lector.env
 Base de datos: mssql en localhost:14333
 Aviso: No se ven los valores por defecto de 2 columnas (dbo.clientes.saldo, ventas.pedidos.estado): falta el permiso VIEW DEFINITION. Esos default no se extraen.
-DBML generado: esquema.dbml (6 tablas, 21 columnas, 4 relaciones, 3,395 bytes)
+DBML generado: esquema.dbml (6 tablas, 21 columnas, 4 relaciones, 4,059 bytes)
 ```
 
 También avisa si no ve ninguna tabla o si ninguna tabla tiene llave primaria visible. Estos avisos van también comentados al inicio del DBML, para que quien reciba el archivo sin ver la consola sepa que puede estar incompleto:
@@ -217,14 +217,14 @@ Table ventas.v_resumen {
 
 `validate` no pide llave primaria a una tabla cuya nota empieza por `Vista en la base`. Lo que esta versión todavía no extrae (tablas foráneas, vistas materializadas, tablas sin columnas, funciones, procedimientos y triggers) se lista al inicio del DBML, en `// Objetos de la base que esta versión no extrae:`, y se avisa con su recuento.
 
-Al final del DBML va el catálogo de la extracción, comprimido, en unas líneas de comentario. Con él, Scavengr vuelve a leer el DBML sin perder lo que DBML no puede decir: la grafía de los tipos, los nombres de las llaves, los avisos y lo que va comentado (ver [Leer un DBML](catalog.md#leer-un-dbml)). Un hash de lo anterior detecta si el DBML se editó; en ese caso Scavengr lee las tablas del DBML y lo avisa. dbdiagram y los demás programas que leen DBML lo ignoran, porque es un comentario. Lleva lo mismo que el catálogo: nunca host, puerto, usuario ni contraseña. Por eso el archivo pesa más: en el laboratorio de PostgreSQL pasa de 2,058 a 3,993 bytes. Así termina (los datos, recortados):
+Al final del DBML va el catálogo de la extracción, comprimido, en unas líneas de comentario. Con él, Scavengr vuelve a leer el DBML sin perder lo que DBML no puede decir: la grafía de los tipos, los nombres de las llaves, los avisos y lo que va comentado (ver [Leer un DBML](catalog.md#leer-un-dbml)). Un hash de lo anterior detecta si el DBML se editó; en ese caso Scavengr lee las tablas del DBML y lo avisa. dbdiagram y los demás programas que leen DBML lo ignoran, porque es un comentario. Lleva lo mismo que el catálogo: nunca host, puerto, usuario ni contraseña. Por eso el archivo pesa más: en el laboratorio de PostgreSQL pasa de 2,058 a 4,861 bytes. Así termina (los datos, recortados):
 
 ```text
-// scavengr-catalog v1 sha256=ee0d99a80d92e1ceb2db19ed74947c4166353dc452f9ef6538a8734cd8cc6e4e
-// Catálogo scavengr.catalog/v1 de este DBML, comprimido. Scavengr lo lee
+// scavengr-catalog v1 sha256=5da4f028eb5e1977603a59e9819c640a8796b696401cce8c8e2906dc7dcc1f2e
+// Catálogo scavengr.catalog/v2 de este DBML, comprimido. Scavengr lo lee
 // sin pérdida mientras el DBML no cambie; si se edita, lee las tablas del
 // DBML y lo avisa.
-// eNrtWctu6zYQ/RWDmziAr2s5cZxo28euXRRdtQgEmhrbvJciFYpSkgb59w4l62VLupJlo110aYqc
+// eNrtW81y2zYQfhUOL5FnJFWULcXWLXXamXTStJPk1E6GA4ErGQkI0CApR/X4Efognb5Bc0terAvw
 // ...
 ```
 
@@ -237,7 +237,7 @@ $ scavengr extract --env-file pg.env -o esquema.dbml
 Configuración cargada desde: pg.env
 Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
-DBML generado: esquema.dbml (9 tablas, 38 columnas, 4 relaciones, 3,993 bytes)
+DBML generado: esquema.dbml (9 tablas, 38 columnas, 4 relaciones, 4,861 bytes)
 ```
 
 SQL Server no permite abrir la sesión en solo lectura. Si el usuario puede escribir, `extract` termina con un aviso de seguridad en un recuadro, al final de la salida para que no se pierda:
@@ -246,7 +246,7 @@ SQL Server no permite abrir la sesión en solo lectura. Si el usuario puede escr
 $ scavengr extract --env-file sa.env -o esquema.dbml
 Configuración cargada desde: sa.env
 Base de datos: mssql en localhost:14333
-DBML generado: esquema.dbml (6 tablas, 21 columnas, 4 relaciones, 3,060 bytes)
+DBML generado: esquema.dbml (6 tablas, 21 columnas, 4 relaciones, 3,728 bytes)
 +==============================================================================+
 | AVISO DE SEGURIDAD                                                           |
 |                                                                              |
@@ -321,7 +321,7 @@ Las tablas se identifican por `schema.tabla`; un nombre sin esquema es de `publi
 
 Son advertencias, porque el archivo sigue siendo DBML válido: el esquema vacío y las tablas sin PK.
 
-Con `-i esquema.json` revisa el catálogo contra el contrato `scavengr.catalog/v1`: un JSON que no lo cumple es un error, con el campo que falla. Advierte las tablas sin PK, como con el DBML, y lo que el catálogo no vio; el resumen dice `Catálogo válido`. Hay un ejemplo en [Catálogo](catalog.md#usarlo-en-los-demas-comandos).
+Con `-i esquema.json` revisa el catálogo contra el contrato `scavengr.catalog/v2` (o `v1`, el de la 0.5): un JSON que no lo cumple es un error, con el campo que falla. Advierte las tablas sin PK, como con el DBML, y lo que el catálogo no vio; el resumen dice `Catálogo válido`. Hay un ejemplo en [Catálogo](catalog.md#usarlo-en-los-demas-comandos).
 
 La revisión de la gramática tarda alrededor de un segundo por cada 40 tablas de 30 columnas.
 
@@ -381,7 +381,7 @@ Salida:
 
 ```text
 $ scavengr dictionary -i esquema.dbml -o diccionario.xlsx
-Diccionario generado: diccionario.xlsx (38 entradas, EXCEL, 10,583 bytes)
+Diccionario generado: diccionario.xlsx (38 entradas, EXCEL, 11,186 bytes)
 ```
 
 Si un campo no se puede calcular para alguna columna (la máscara, los criterios de calidad o el tipo de relación), el diccionario se genera igual con ese campo vacío, pero `dictionary` lo avisa antes del resumen, un aviso por campo y error, con las columnas afectadas (hasta 10):
@@ -404,7 +404,7 @@ Error: Formato no soportado: .xls. Formatos válidos: csv (.csv), excel (.xlsx),
 ```text
 $ scavengr dictionary -i con-enum.dbml -o diccionario.xlsx
 Aviso: El DBML tiene elementos que el catálogo no representa y no van en él: 1 enum (ventas.estado_pedido).
-Diccionario generado: diccionario.xlsx (38 entradas, EXCEL, 10,627 bytes)
+Diccionario generado: diccionario.xlsx (38 entradas, EXCEL, 11,229 bytes)
 ```
 
 También repiten lo que el usuario no pudo ver al extraer (en SQL Server sin `VIEW DEFINITION`, los valores por defecto), porque el diccionario sale sin eso. El detalle está en [Catálogo](catalog.md#usarlo-en-los-demas-comandos).
@@ -416,10 +416,10 @@ Una hoja de cálculo ejecuta como fórmula el texto que empieza con `=`, y en un
 ```text
 $ scavengr dictionary -i peligro.dbml -o diccionario.xlsx
 Aviso: 2 celdas empiezan con «=» y van como texto, no como fórmula, para que Excel no las ejecute (columnas MODULO).
-Diccionario generado: diccionario.xlsx (2 entradas, EXCEL, 5,928 bytes)
+Diccionario generado: diccionario.xlsx (2 entradas, EXCEL, 6,092 bytes)
 $ scavengr dictionary -i peligro.dbml -o diccionario.csv
 Aviso: 4 celdas empiezan con =, +, -, @, tabulador o retorno: van con un apóstrofo delante para que una hoja de cálculo no las ejecute como fórmula (columnas MODULO, MASCARA, EJEMPLOS_VALIDOS).
-Diccionario generado: diccionario.csv (2 entradas, CSV, 1,088 bytes)
+Diccionario generado: diccionario.csv (2 entradas, CSV, 1,300 bytes)
 ```
 
 La máscara de un teléfono (`+XX XXX XXX XXXX`) también empieza con `+`: en el CSV va como `'+XX XXX XXX XXXX`. Sin el apóstrofo, Excel intentaría calcularla como fórmula. En el laboratorio de PostgreSQL:
@@ -427,12 +427,12 @@ La máscara de un teléfono (`+XX XXX XXX XXXX`) también empieza con `+`: en el
 ```text
 $ scavengr dictionary -i esquema.dbml -o diccionario.csv
 Aviso: 2 celdas empiezan con =, +, -, @, tabulador o retorno: van con un apóstrofo delante para que una hoja de cálculo no las ejecute como fórmula (columnas MASCARA, EJEMPLOS_VALIDOS).
-Diccionario generado: diccionario.csv (38 entradas, CSV, 16,905 bytes)
+Diccionario generado: diccionario.csv (38 entradas, CSV, 19,988 bytes)
 ```
 
 Los caracteres de control que Excel no admite (un `\x07` en el nombre de una tabla, por ejemplo) ya no hacen fallar la exportación: van escritos como `\x07`, y se avisa.
 
-Los 19 campos de cada fila:
+Los 21 campos de cada fila:
 
 | Campo | Contenido |
 | --- | --- |
@@ -446,6 +446,8 @@ Los 19 campos de cada fila:
 | `EJEMPLOS_VALIDOS` | Valores de ejemplo inventados, no leídos de la base |
 | `FUENTE_CAPTURA`, `MODULO` | Sistema de origen y módulo funcional estimado |
 | `SENSIBILIDAD` | `BAJO`, `MEDIO`, `ALTO` o `CRÍTICO` |
+| `CONFIANZA` | `alta`, `media` o `baja`: qué tan directa fue la evidencia. Baja es un nombre que no se entiende y conviene revisar |
+| `EXPLICACION_SENSIBILIDAD` | Por qué: qué término coincidió y de qué paquete de reglas, qué se interpretó (una abreviatura, un plural, palabras juntas) y qué contexto anuló una coincidencia |
 | `OBSERVACIONES` | Advertencias y recomendaciones; el comentario de la columna; el valor por defecto, tal como lo da el motor; los índices que incluyen la columna (por nombre, por una expresión que la nombra o en su `INCLUDE`), y el comentario de la tabla |
 
 Por ejemplo, `OBSERVACIONES` de dos columnas del laboratorio de PostgreSQL: `public.clientes.email`, con un índice único y el comentario de su tabla, y `ventas.pedidos.estado`, con un valor por defecto y un índice por expresión que la nombra:
@@ -485,11 +487,38 @@ Contenido:
 - **Resumen General:** tablas, columnas, relaciones, PK, FK, nulos.
 - **Calidad de Datos:** puntuación general y por dimensión (completitud, integridad referencial, consistencia de nombres y documentación).
 - **Tipos de Datos:** los tipos más usados y su distribución por categoría.
-- **Seguridad:** distribución de sensibilidad y campos críticos.
+- **Seguridad:** la distribución de la sensibilidad y de la confianza, y dos tablas: las columnas sensibles (MEDIO o más) con su nivel, su confianza y su explicación, y las que conviene revisar a mano, en BAJO con confianza baja porque su nombre no se entiende.
 - **Recomendaciones.**
 - **Estructura:** el tipo de cada tabla (tabla, vista, tabla particionada, partición), su comentario y sus índices, incluidas las restricciones UNIQUE, con sus elementos (columnas o expresiones) y sus columnas `INCLUDE`. Lo que el diccionario, una fila por columna, no muestra entero.
 
-En Excel, cada punto es una hoja. Como en `dictionary`, ninguna celda que venga de la base o del DBML se guarda como fórmula, y se avisa con las hojas afectadas. El JSON trae además el análisis de relaciones y de normalización, y la estructura va en `analisis.estructura`. No hay salida CSV:
+En Excel, cada punto es una hoja. Como en `dictionary`, ninguna celda que venga de la base o del DBML se guarda como fórmula, y se avisa con las hojas afectadas. El JSON trae además el análisis de relaciones y de normalización, y la estructura va en `analisis.estructura`. La seguridad va en `analisis.seguridad_sensibilidad`; en el laboratorio de PostgreSQL, 14 columnas sensibles (la primera, abajo) y una por revisar, la columna `t` de la vista `ventas.v_resumen`:
+
+```json
+"distribucion_confianza": {"alta": 19, "media": 18, "baja": 1},
+"columnas_sensibles": [
+  {
+    "tabla": "public.clientes",
+    "columna": "nombre",
+    "nivel": "ALTO",
+    "confianza": "alta",
+    "confianza_valor": 0.99,
+    "explicacion": "Coincide con «nombre» (Dato personal (Ley 1581 de 2012, art. 3, lit. c), paquete co-ley1581)."
+  },
+  …
+],
+"revisar": [
+  {
+    "tabla": "ventas.v_resumen",
+    "columna": "t",
+    "nivel": "BAJO",
+    "confianza": "baja",
+    "confianza_valor": 0.4,
+    "explicacion": "Ningún término de las reglas coincide con el nombre."
+  }
+]
+```
+
+No hay salida CSV:
 
 ```text
 $ scavengr report -i esquema.dbml -o informe.csv

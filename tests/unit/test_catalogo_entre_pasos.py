@@ -1,7 +1,7 @@
 """[A5][D5] El catálogo viaja entre pasos: el DBML deja de ser formato intermedio.
 
 - ``dictionary`` y ``report`` leen el catálogo (del bloque incrustado del DBML, del
-  DBML con pydbml o de un JSON ``scavengr.catalog/v1``) y no el parser propio.
+  DBML con pydbml o de un JSON ``scavengr.catalog/v2``) y no el parser propio.
 - ``extract -o x.json`` escribe el catálogo; ``dictionary``, ``report`` y
   ``validate`` aceptan ``-i x.json`` (D5, sin flags nuevos: el formato sale de la
   extensión).
@@ -28,6 +28,7 @@ from scavengr.application import (
     ValidateDBML,
 )
 from scavengr.application.catalog_input import load_catalog, output_warnings
+from scavengr.application.classification import classify_catalog
 from scavengr.catalog import CatalogWarning, parse_catalog, read_catalog_file
 from scavengr.core.catalog_entities import (
     display_default,
@@ -388,7 +389,7 @@ class TestInformeDesdeElCatalogo:
         path = tmp_path / "malo.json"
         path.write_text("{", "utf-8")
         r = GenerateReport(version="x").execute(str(path), str(tmp_path / "r.json"))
-        assert not r.success and "scavengr.catalog/v1" in r.error_message
+        assert not r.success and "scavengr.catalog/v2" in r.error_message
 
 
 # ----------------------------------------------------------------------- validate
@@ -418,7 +419,8 @@ class TestValidateCatalogo:
         path.write_text('{"schema_version": "scavengr.catalog/v1"}', "utf-8")
         r = ValidateDBML().execute(str(path))
         assert not r.is_valid
-        assert any("scavengr.catalog/v1" in e.message for e in r.get_errors())
+        # Un v1 incompleto se lee como v2 y falla por lo que le falta
+        assert any("scavengr.catalog/v2" in e.message for e in r.get_errors())
 
     def test_demasiado_grande(self, json_lab, monkeypatch):
         monkeypatch.setattr(input_limits, "MAX_CATALOG_BYTES", 64)
@@ -437,11 +439,14 @@ class TestExtractJSON:
                 str(salida)
             )
         assert r.success, r.error_message
-        assert read_catalog_file(str(salida)) == r.catalog == cat_lab
+        # extract le suma la clasificación de cada columna (D4)
+        assert read_catalog_file(str(salida)) == r.catalog == classify_catalog(cat_lab)
         assert (r.tables_count, r.columns_count, r.relationships_count) == (3, 8, 1)
         assert r.indexes_count == 1
         texto = salida.read_text("utf-8")
-        assert texto.startswith("{\n") and texto.endswith("}\n")  # legible
+        # Compacto, en una línea (34 MiB en vez de 57 con 100 000 columnas)
+        assert texto.startswith('{"schema_version":"scavengr.catalog/v2"')
+        assert texto.endswith("}\n") and texto.count("\n") == 1
         assert "\r" not in texto
 
     def test_avisa_los_no_extraidos_en_el_catalogo(self, tmp_path):
@@ -547,4 +552,6 @@ class TestCLI:
             "Catálogo generado: esquema.json (3 tablas, 8 columnas, 1 relación," in out
         )
         assert "DBML generado" not in out
-        assert read_catalog_file(str(entorno_cli / "esquema.json")) == cat_lab
+        assert read_catalog_file(str(entorno_cli / "esquema.json")) == classify_catalog(
+            cat_lab
+        )

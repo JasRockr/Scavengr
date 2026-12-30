@@ -17,6 +17,8 @@ import pytest
 from scavengr.application import ExtractMetadata
 from scavengr.config.env_config import EnvConfigManager
 
+from .conftest import escribir_dorado
+
 pytestmark = pytest.mark.lab
 
 RAIZ = Path(__file__).resolve().parents[3]
@@ -66,6 +68,5 @@ def test_dbml_del_laboratorio(lab_env_file, tmp_path, motor, usuario):
 
     dorado = DORADOS / f"{MOTOR[motor]}_{usuario}.dbml"
     if os.environ.get("SCAVENGR_REGENERAR_DORADOS") == "1":
-        dorado.parent.mkdir(parents=True, exist_ok=True)
-        dorado.write_text(dbml, encoding="utf-8", newline="\n")
+        escribir_dorado(dorado, dbml)
     assert dbml == dorado.read_text(encoding="utf-8")

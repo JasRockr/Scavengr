@@ -202,3 +202,16 @@ def dbml_check(tmp_path: Path) -> Callable[[str], dict[str, Any]]:
         return {"valid": out.startswith("VALID"), "output": out.strip()}
 
     return check
+
+
+def escribir_dorado(ruta: Path, texto: str) -> None:
+    """Escribe un archivo dorado de una vez: a un temporal y lo reemplaza.
+
+    Un dorado nunca queda a medio escribir, y en Windows funciona aunque otro proceso
+    (un indexador, el antivirus) tenga el archivo abierto o mapeado: truncarlo en el
+    sitio falla con EINVAL, reemplazarlo no.
+    """
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    temporal = ruta.with_name(ruta.name + ".tmp")
+    temporal.write_text(texto, encoding="utf-8", newline="\n")
+    os.replace(temporal, ruta)

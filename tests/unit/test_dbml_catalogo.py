@@ -1,4 +1,4 @@
-"""El DBML se escribe directo del catálogo ``scavengr.catalog/v1`` (PR 1d, D9).
+"""El DBML se escribe directo del catálogo ``scavengr.catalog/v2`` (PR 1d, D9).
 
 Vistas, tablas particionadas y particiones van como ``Table`` con una nota; los
 comentarios de tablas y columnas, como notas (M2). Lo que DBML no puede

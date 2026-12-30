@@ -1,4 +1,4 @@
-"""Leer un DBML al catálogo ``scavengr.catalog/v1`` (PR 1d2).
+"""Leer un DBML al catálogo ``scavengr.catalog/v2`` (PR 1d2).
 
 Decisiones del autor (23 y 24 dic 2026):
 
@@ -284,7 +284,7 @@ class TestBloque:
 
     def test_explica_que_es(self):
         texto = _escribir(_dificil())
-        assert "// Catálogo scavengr.catalog/v1 de este DBML" in texto
+        assert "// Catálogo scavengr.catalog/v2 de este DBML" in texto
 
     def test_lineas_cortas(self):
         lineas = _escribir(_dificil()).splitlines()
@@ -294,7 +294,7 @@ class TestBloque:
     def test_se_puede_omitir(self):
         texto = _escribir(_dificil(), embed_catalog=False)
         assert MARCA not in texto
-        assert "Catálogo scavengr.catalog/v1" not in texto
+        assert "Catálogo scavengr.catalog/v2" not in texto
 
     def test_no_cuenta_en_la_cabecera(self):
         from datetime import datetime

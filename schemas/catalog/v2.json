@@ -1,0 +1,1116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scavengr.jsonrivera.dev/schemas/catalog/v2.json",
+  "$defs": {
+    "CatalogWarning": {
+      "additionalProperties": true,
+      "description": "Algo que no se pudo ver o procesar: el catálogo puede estar incompleto.\n\nAttributes:\n    code: Código estable, para filtrar sin interpretar el mensaje.\n    message: El mismo mensaje que muestra la consola, en español.\n    objects: Los objetos afectados (``esquema.tabla`` o ``esquema.tabla.columna``).",
+      "properties": {
+        "code": {
+          "enum": [
+            "no_tables",
+            "no_primary_keys",
+            "hidden_defaults",
+            "limited_visibility",
+            "unextracted",
+            "fk_outside_catalog",
+            "hidden_statistics",
+            "from_dbml"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "objects": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Objects",
+          "type": "array"
+        }
+      },
+      "propertyNames": {
+        "not": {
+          "enum": [
+            "apikey",
+            "connectionstring",
+            "contrasena",
+            "dsn",
+            "examplevalue",
+            "host",
+            "hostname",
+            "muestra",
+            "muestras",
+            "odbcconnect",
+            "passwd",
+            "password",
+            "port",
+            "pwd",
+            "sample",
+            "samples",
+            "samplevalue",
+            "secret",
+            "token",
+            "user",
+            "username",
+            "usuario"
+          ]
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "CatalogWarning",
+      "type": "object"
+    },
+    "Column": {
+      "additionalProperties": true,
+      "description": "Una columna, en su posición dentro de la tabla.\n\nAttributes:\n    name: Nombre de la columna.\n    position: Posición en la tabla, desde 1.\n    type: El tipo tal como lo da el motor, con longitud y precisión\n        (``character varying(100)``, ``decimal(12,2)``).\n    nullable: Si acepta ``NULL``.\n    default: El valor por defecto como texto, o ``None``.\n    comment: El comentario de la columna, o ``None``.\n    classification: La sensibilidad sugerida al extraer, o ``None`` en un\n        catálogo que no la trae (de la 0.5.0 o leído de un DBML ajeno).",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "position": {
+          "minimum": 1,
+          "title": "Position",
+          "type": "integer"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        },
+        "nullable": {
+          "title": "Nullable",
+          "type": "boolean"
+        },
+        "default": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Default"
+        },
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        },
+        "classification": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ColumnClassification"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "propertyNames": {
+        "not": {
+          "enum": [
+            "apikey",
+            "connectionstring",
+            "contrasena",
+            "dsn",
+            "examplevalue",
+            "host",
+            "hostname",
+            "muestra",
+            "muestras",
+            "odbcconnect",
+            "passwd",
+            "password",
+            "port",
+            "pwd",
+            "sample",
+            "samples",
+            "samplevalue",
+            "secret",
+            "token",
+            "user",
+            "username",
+            "usuario"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "position",
+        "type",
+        "nullable"
+      ],
+      "title": "Column",
+      "type": "object"
+    },
+    "ColumnClassification": {
+      "additionalProperties": true,
+      "description": "La sensibilidad sugerida para una columna al extraerla.\n\nSale de las reglas de clasificación (``scavengr.rules``) con el nombre de la\ncolumna y el de su tabla; nunca de los datos. Es una sugerencia: no reemplaza la\nrevisión del responsable del tratamiento.\n\nAttributes:\n    level: ``CRÍTICO``, ``ALTO``, ``MEDIO`` o ``BAJO``.\n    category: Clave de la categoría en las reglas (``personal``, ``pago``…).\n    confidence: De 0 a 1; alta desde 0,8 y media desde 0,5.\n    explanation: Por qué, en una o varias frases.\n    sources: Identificadores de las citas legales (``docs/legal/fuentes.md``).\n    package: Paquete de reglas de la categoría (``co-ley1581``…).\n    term: Término que decidió, con ``_`` entre palabras, o ``None``.",
+      "properties": {
+        "level": {
+          "enum": [
+            "CRÍTICO",
+            "ALTO",
+            "MEDIO",
+            "BAJO"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "explanation": {
+          "title": "Explanation",
+          "type": "string"
+        },
+        "sources": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Sources",
+          "type": "array"
+        },
+        "package": {
+          "title": "Package",
+          "type": "string"
+        },
+        "term": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Term"
+        }
+      },
+      "propertyNames": {
+        "not": {
+          "enum": [
+            "apikey",
+            "connectionstring",
+            "contrasena",
+            "dsn",
+            "examplevalue",
+            "host",
+            "hostname",
+            "muestra",
+            "muestras",
+            "odbcconnect",
+            "passwd",
+            "password",
+            "port",
+            "pwd",
+            "sample",
+            "samples",
+            "samplevalue",
+            "secret",
+            "token",
+            "user",
+            "username",
+            "usuario"
+          ]
+        }
+      },
+      "required": [
+        "level",
+        "category",
+        "confidence",
+        "explanation",
+        "package"
+      ],
+      "title": "ColumnClassification",
+      "type": "object"
+    },
+    "ForeignKey": {
+      "additionalProperties": true,
+      "description": "Una llave foránea: columnas de origen y de destino emparejadas por posición.",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "columns": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Columns",
+          "type": "array"
+        },
+        "referred_schema": {
+          "title": "Referred Schema",
+          "type": "string"
+        },
+        "referred_table": {
+          "title": "Referred Table",
+          "type": "string"
+        },
+        "referred_columns": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Referred Columns",
+          "type": "array"
+        }
+      },
+      "propertyNames": {
+        "not": {
+          "enum": [
+            "apikey",
+            "connectionstring",
+            "contrasena",
+            "dsn",
+            "examplevalue",
+            "host",
+            "hostname",
+            "muestra",
+            "muestras",
+            "odbcconnect",
+            "passwd",
+            "password",
+            "port",
+            "pwd",
+            "sample",
+            "samples",
+            "samplevalue",
+            "secret",
+            "token",
+            "user",
+            "username",
+            "usuario"
+          ]
+        }
+      },
+      "required": [
+        "columns",
+        "referred_schema",
+        "referred_table",
+        "referred_columns"
+      ],
+      "title": "ForeignKey",
+      "type": "object"
+    },
+    "Generator": {
+      "additionalProperties": true,
+      "description": "Quién escribió el catálogo.",
+      "properties": {
+        "name": {
+          "const": "scavengr",
+          "default": "scavengr",
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "propertyNames": {
+        "not": {
+          "enum": [
+            "apikey",
+            "connectionstring",
+            "contrasena",
+            "dsn",
+            "examplevalue",
+            "host",
+            "hostname",
+            "muestra",
+            "muestras",
+            "odbcconnect",
+            "passwd",
+            "password",
+            "port",
+            "pwd",
+            "sample",
+            "samples",
+            "samplevalue",
+            "secret",
+            "token",
+            "user",
+            "username",
+            "usuario"
+          ]
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "title": "Generator",
+      "type": "object"
+    },
+    "Index": {
+      "additionalProperties": true,
+      "description": "Un índice: sus elementos en orden y las columnas ``INCLUDE`` aparte.",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "unique": {
+          "default": false,
+          "title": "Unique",
+          "type": "boolean"
+        },
+        "method": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Method"
+        },
+        "elements": {
+          "items": {
+            "$ref": "#/$defs/IndexElement"
+          },
+          "minItems": 1,
+          "title": "Elements",
+          "type": "array"
+        },
+        "include": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Include",
+          "type": "array"
+        }
+      },
+      "propertyNames": {
+        "not": {
+          "enum": [
+            "apikey",
+            "connectionstring",
+            "contrasena",
+            "dsn",
+            "examplevalue",
+            "host",
+            "hostname",
+            "muestra",
+            "muestras",
+            "odbcconnect",
+            "passwd",
+            "password",
+            "port",
+            "pwd",
+            "sample",
+            "samples",
+            "samplevalue",
+            "secret",
+            "token",
+            "user",
+            "username",
+            "usuario"
+          ]
+        }
+      },
+      "required": [
+        "elements"
+      ],
+      "title": "Index",
+      "type": "object"
+    },
+    "IndexElement": {
+      "additionalProperties": true,
+      "description": "Un elemento de un índice: una columna o una expresión, nunca las dos.",
+      "properties": {
+        "column": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Column"
+        },
+        "expression": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expression"
+        }
+      },
+      "propertyNames": {
+        "not": {
+          "enum": [
+            "apikey",
+            "connectionstring",
+            "contrasena",
+            "dsn",
+            "examplevalue",
+            "host",
+            "hostname",
+            "muestra",
+            "muestras",
+            "odbcconnect",
+            "passwd",
+            "password",
+            "port",
+            "pwd",
+            "sample",
+            "samples",
+            "samplevalue",
+            "secret",
+            "token",
+            "user",
+            "username",
+            "usuario"
+          ]
+        }
+      },
+      "title": "IndexElement",
+      "type": "object"
+    },
+    "PrimaryKey": {
+      "additionalProperties": true,
+      "description": "La llave primaria, con sus columnas en el orden de la restricción.",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "columns": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Columns",
+          "type": "array"
+        }
+      },
+      "propertyNames": {
+        "not": {
+          "enum": [
+            "apikey",
+            "connectionstring",
+            "contrasena",
+            "dsn",
+            "examplevalue",
+            "host",
+            "hostname",
+            "muestra",
+            "muestras",
+            "odbcconnect",
+            "passwd",
+            "password",
+            "port",
+            "pwd",
+            "sample",
+            "samples",
+            "samplevalue",
+            "secret",
+            "token",
+            "user",
+            "username",
+            "usuario"
+          ]
+        }
+      },
+      "required": [
+        "columns"
+      ],
+      "title": "PrimaryKey",
+      "type": "object"
+    },
+    "Source": {
+      "additionalProperties": true,
+      "description": "De dónde salió el catálogo. Sin host, puerto ni usuario: un catálogo se\ncomparte.\n\nAttributes:\n    engine: El motor, o ``None`` si el catálogo viene de un DBML que no lo dice (o\n        dice uno que Scavengr no escanea); el aviso ``from_dbml`` lo explica.\n    database: El nombre de la base, o ``None`` si viene de un DBML que no lo trae.\n    server_version: La versión del servidor, si se conoce.",
+      "properties": {
+        "engine": {
+          "anyOf": [
+            {
+              "enum": [
+                "postgresql",
+                "mysql",
+                "mssql"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Engine"
+        },
+        "database": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Database"
+        },
+        "server_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Server Version"
+        }
+      },
+      "propertyNames": {
+        "not": {
+          "enum": [
+            "apikey",
+            "connectionstring",
+            "contrasena",
+            "dsn",
+            "examplevalue",
+            "host",
+            "hostname",
+            "muestra",
+            "muestras",
+            "odbcconnect",
+            "passwd",
+            "password",
+            "port",
+            "pwd",
+            "sample",
+            "samples",
+            "samplevalue",
+            "secret",
+            "token",
+            "user",
+            "username",
+            "usuario"
+          ]
+        }
+      },
+      "required": [
+        "engine",
+        "database"
+      ],
+      "title": "Source",
+      "type": "object"
+    },
+    "Table": {
+      "additionalProperties": true,
+      "description": "Una tabla, vista o partición, identificada por ``(schema, name)``.\n\nEn JSON el esquema va en ``schema``; en Python, en ``schema_name`` (``schema`` es\nun nombre reservado de Pydantic).",
+      "properties": {
+        "schema": {
+          "title": "Schema",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "kind": {
+          "default": "table",
+          "enum": [
+            "table",
+            "partitioned_table",
+            "partition",
+            "view",
+            "foreign_table"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "partition_of": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Partition Of"
+        },
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Comment"
+        },
+        "columns": {
+          "items": {
+            "$ref": "#/$defs/Column"
+          },
+          "title": "Columns",
+          "type": "array"
+        },
+        "primary_key": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PrimaryKey"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "foreign_keys": {
+          "items": {
+            "$ref": "#/$defs/ForeignKey"
+          },
+          "title": "Foreign Keys",
+          "type": "array"
+        },
+        "unique_constraints": {
+          "items": {
+            "$ref": "#/$defs/UniqueConstraint"
+          },
+          "title": "Unique Constraints",
+          "type": "array"
+        },
+        "indexes": {
+          "items": {
+            "$ref": "#/$defs/Index"
+          },
+          "title": "Indexes",
+          "type": "array"
+        },
+        "stats": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TableStats"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "propertyNames": {
+        "not": {
+          "enum": [
+            "apikey",
+            "connectionstring",
+            "contrasena",
+            "dsn",
+            "examplevalue",
+            "host",
+            "hostname",
+            "muestra",
+            "muestras",
+            "odbcconnect",
+            "passwd",
+            "password",
+            "port",
+            "pwd",
+            "sample",
+            "samples",
+            "samplevalue",
+            "secret",
+            "token",
+            "user",
+            "username",
+            "usuario"
+          ]
+        }
+      },
+      "required": [
+        "schema",
+        "name",
+        "columns"
+      ],
+      "title": "Table",
+      "type": "object"
+    },
+    "TableStats": {
+      "additionalProperties": true,
+      "description": "Volumen de una tabla según las estadísticas del motor; nunca valores de filas.\n\nReservado en v1 antes de la 0.5.0; la fuente lo llena desde la Fase 2. Lo que el\nmotor no da va como ``null``, nunca como cero.\n\nAttributes:\n    rows: Filas. Estimado salvo que ``rows_exact`` sea True.\n    rows_exact: True si se contaron (``COUNT(*)``); False si es la estimación del\n        motor.\n    data_bytes: Espacio de los datos.\n    index_bytes: Espacio de los índices.\n    total_bytes: Espacio total que informa el motor (puede sumar más que datos e\n        índices: TOAST en PostgreSQL, por ejemplo).\n    source: De dónde salieron las cifras (``pg_class``,\n        ``information_schema.TABLES``, ``sys.dm_db_partition_stats``, ``count``…).\n    as_of: Cuándo actualizó el motor esas estadísticas, si lo dice.",
+      "properties": {
+        "rows": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rows"
+        },
+        "rows_exact": {
+          "default": false,
+          "title": "Rows Exact",
+          "type": "boolean"
+        },
+        "data_bytes": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Data Bytes"
+        },
+        "index_bytes": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Index Bytes"
+        },
+        "total_bytes": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Total Bytes"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "as_of": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "As Of"
+        }
+      },
+      "propertyNames": {
+        "not": {
+          "enum": [
+            "apikey",
+            "connectionstring",
+            "contrasena",
+            "dsn",
+            "examplevalue",
+            "host",
+            "hostname",
+            "muestra",
+            "muestras",
+            "odbcconnect",
+            "passwd",
+            "password",
+            "port",
+            "pwd",
+            "sample",
+            "samples",
+            "samplevalue",
+            "secret",
+            "token",
+            "user",
+            "username",
+            "usuario"
+          ]
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "title": "TableStats",
+      "type": "object"
+    },
+    "Unextracted": {
+      "additionalProperties": true,
+      "description": "Un objeto que la base tiene y esta versión no extrae.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "partitioned_table",
+            "foreign_table",
+            "empty_table",
+            "view",
+            "materialized_view",
+            "comment",
+            "function",
+            "procedure",
+            "trigger",
+            "other"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "propertyNames": {
+        "not": {
+          "enum": [
+            "apikey",
+            "connectionstring",
+            "contrasena",
+            "dsn",
+            "examplevalue",
+            "host",
+            "hostname",
+            "muestra",
+            "muestras",
+            "odbcconnect",
+            "passwd",
+            "password",
+            "port",
+            "pwd",
+            "sample",
+            "samples",
+            "samplevalue",
+            "secret",
+            "token",
+            "user",
+            "username",
+            "usuario"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "name"
+      ],
+      "title": "Unextracted",
+      "type": "object"
+    },
+    "UniqueConstraint": {
+      "additionalProperties": true,
+      "description": "Una restricción UNIQUE, con sus columnas en orden.",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "columns": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Columns",
+          "type": "array"
+        }
+      },
+      "propertyNames": {
+        "not": {
+          "enum": [
+            "apikey",
+            "connectionstring",
+            "contrasena",
+            "dsn",
+            "examplevalue",
+            "host",
+            "hostname",
+            "muestra",
+            "muestras",
+            "odbcconnect",
+            "passwd",
+            "password",
+            "port",
+            "pwd",
+            "sample",
+            "samples",
+            "samplevalue",
+            "secret",
+            "token",
+            "user",
+            "username",
+            "usuario"
+          ]
+        }
+      },
+      "required": [
+        "columns"
+      ],
+      "title": "UniqueConstraint",
+      "type": "object"
+    }
+  },
+  "additionalProperties": true,
+  "description": "Metadatos de una base de datos extraídos por Scavengr.",
+  "properties": {
+    "schema_version": {
+      "const": "scavengr.catalog/v2",
+      "default": "scavengr.catalog/v2",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "generator": {
+      "$ref": "#/$defs/Generator"
+    },
+    "source": {
+      "$ref": "#/$defs/Source"
+    },
+    "extracted_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Extracted At"
+    },
+    "tables": {
+      "items": {
+        "$ref": "#/$defs/Table"
+      },
+      "title": "Tables",
+      "type": "array"
+    },
+    "unextracted": {
+      "items": {
+        "$ref": "#/$defs/Unextracted"
+      },
+      "title": "Unextracted",
+      "type": "array"
+    },
+    "warnings": {
+      "items": {
+        "$ref": "#/$defs/CatalogWarning"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "propertyNames": {
+    "not": {
+      "enum": [
+        "apikey",
+        "connectionstring",
+        "contrasena",
+        "dsn",
+        "examplevalue",
+        "host",
+        "hostname",
+        "muestra",
+        "muestras",
+        "odbcconnect",
+        "passwd",
+        "password",
+        "port",
+        "pwd",
+        "sample",
+        "samples",
+        "samplevalue",
+        "secret",
+        "token",
+        "user",
+        "username",
+        "usuario"
+      ]
+    }
+  },
+  "required": [
+    "generator",
+    "source",
+    "extracted_at",
+    "tables"
+  ],
+  "title": "scavengr.catalog/v2",
+  "type": "object"
+}

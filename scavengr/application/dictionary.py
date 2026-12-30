@@ -1,7 +1,7 @@
 """Caso de uso para generación de diccionarios de datos.
 
 Este módulo implementa la lógica de aplicación para generar diccionarios de datos
-desde el catálogo (de un DBML o de un JSON ``scavengr.catalog/v1``), usando los
+desde el catálogo (de un DBML o de un JSON ``scavengr.catalog/v2``), usando los
 servicios de dominio para inferencia de regex, máscaras y criterios de calidad.
 
 Examples:
@@ -61,6 +61,9 @@ class DictionaryResult:
             una hoja de cálculo no las ejecute (N34).
         sensitivity_counts (Dict[str, int]): Cuántas columnas quedaron en cada nivel de
             sensibilidad (``CRÍTICO``, ``ALTO``, ``MEDIO``, ``BAJO``).
+        confidence_counts (Dict[str, int]): Cuántas quedaron con cada confianza
+            (``alta``, ``media``, ``baja``); las de confianza baja conviene revisarlas
+            a mano.
     """
 
     success: bool
@@ -71,6 +74,7 @@ class DictionaryResult:
     error_message: str | None = None
     warnings: list[str] = field(default_factory=list)
     sensitivity_counts: dict[str, int] = field(default_factory=dict)
+    confidence_counts: dict[str, int] = field(default_factory=dict)
 
 
 class GenerateDictionary:
@@ -217,6 +221,10 @@ class GenerateDictionary:
                 nivel: sum(1 for e in entries if e.get("SENSIBILIDAD") == nivel)
                 for nivel in ("CRÍTICO", "ALTO", "MEDIO", "BAJO")
             },
+            confidence_counts={
+                etiqueta: sum(1 for e in entries if e.get("CONFIANZA") == etiqueta)
+                for etiqueta in ("alta", "media", "baja")
+            },
         )
 
         logger.info(
@@ -300,6 +308,10 @@ class GenerateDictionary:
         criteria = self._generate_quality_criteria(column, relationship, regex)
         rel_type = self._get_relationship_type(column, relationship, table.name)
 
+        clasificacion = self.sensitivity_service.classify(
+            column.name, table.name, column.type
+        )
+
         # Construir entrada con la estructura requerida
         entry = {
             "TABLA": table.name,
@@ -332,9 +344,9 @@ class GenerateDictionary:
                 else (self.config.get("source_system") or "Sistema Origen")
             ),
             "MODULO": self.module_service.classify_module(table.name),
-            "SENSIBILIDAD": self.sensitivity_service.classify(
-                column.name, table.name, column.type
-            ).level,
+            "SENSIBILIDAD": clasificacion.level,
+            "CONFIANZA": clasificacion.confidence_label,
+            "EXPLICACION_SENSIBILIDAD": clasificacion.explanation,
             "OBSERVACIONES": self._observations(table, column, relationship),
         }
 

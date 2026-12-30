@@ -52,8 +52,8 @@ logger = logging.getLogger(__name__)
 #    tipos de columna completos en MySQL y SQL Server.
 # 6: objetos que la base tiene y no se extraen ("unextracted"), para avisarlos.
 # 7: avisos con código y objetos ("visibility_issues") y la fecha de extracción
-#    ("extracted_at"), para armar el catálogo scavengr.catalog/v1 desde la caché.
-# 8: el catálogo scavengr.catalog/v1 entero ({"catalog": {...}}), de la fuente con
+#    ("extracted_at"), para armar el catálogo scavengr.catalog/v2 desde la caché.
+# 8: el catálogo scavengr.catalog/v2 entero ({"catalog": {...}}), de la fuente con
 #    SQLAlchemy Inspector, en lugar de las filas de los escáneres.
 CACHE_FORMAT_VERSION = 8
 

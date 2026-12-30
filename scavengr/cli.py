@@ -1366,6 +1366,7 @@ class ScavengrCLI:
         self.console.warnings(result.warnings)
 
         counts = result.sensitivity_counts
+        confianza = result.confidence_counts
         self.console.summary(
             f"Diccionario generado: {result.output_path} "
             f"({_plural(result.entries_count, 'entrada', 'entradas')}, "
@@ -1379,6 +1380,11 @@ class ScavengrCLI:
                 ("Sensibilidad alta", str(counts.get("ALTO", 0))),
                 ("Sensibilidad media", str(counts.get("MEDIO", 0))),
                 ("Sensibilidad baja", str(counts.get("BAJO", 0))),
+                (
+                    "Confianza",
+                    f"alta {confianza.get('alta', 0)} · media "
+                    f"{confianza.get('media', 0)} · baja {confianza.get('baja', 0)}",
+                ),
             ],
         )
         return True
@@ -1631,7 +1637,7 @@ PARA MÁS INFORMACIÓN:
         epilog="""
 EJEMPLOS:
   scavengr extract -o mi-bd.dbml                  # Salida en archivo especificado
-  scavengr extract -o mi-bd.json                  # El catálogo scavengr.catalog/v1
+  scavengr extract -o mi-bd.json                  # El catálogo scavengr.catalog/v2
   scavengr extract                                # Usa <prefijo>_extracted.dbml
   scavengr --verbose extract -o schema.dbml       # Con información de debugging
   scavengr extract --env-file .env.production     # Usar archivo .env alternativo
@@ -1659,7 +1665,7 @@ SISTEMA DE CACHÉ:
 
 SALIDA:
   - Archivo DBML con tablas, columnas, relaciones e índices; con -o x.json, el
-    catálogo scavengr.catalog/v1 en JSON, sin nada fuera
+    catálogo scavengr.catalog/v2 en JSON, sin nada fuera
   - Resumen con el conteo de tablas, columnas y relaciones, y si salió de la caché
   - Con --verbose, el detalle de cada paso
         """,
@@ -1704,7 +1710,7 @@ SALIDA:
         help="Validar un archivo DBML o un catálogo JSON",
         description=(
             "Revisa estructura y relaciones de un archivo DBML, o un catálogo JSON "
-            "contra scavengr.catalog/v1"
+            "contra scavengr.catalog/v2"
         ),
         epilog="""
 EJEMPLOS:
@@ -1720,7 +1726,7 @@ VALIDACIONES REALIZADAS:
     hacia sí misma
   Coincide con el parser oficial (@dbml/core) en el corpus de pruebas.
   Advertencias: tablas sin PK, camelCase y tipos con espacios en PostgreSQL.
-  Un catálogo JSON se valida contra scavengr.catalog/v1; advierte las tablas
+  Un catálogo JSON se valida contra scavengr.catalog/v2; advierte las tablas
   sin PK y lo que el catálogo no vio.
 
 SALIDA:
@@ -1741,7 +1747,7 @@ SALIDA:
         Commands.DICTIONARY,
         help="Generar diccionario de datos desde DBML o el catálogo JSON",
         description=(
-            "Genera el diccionario de datos: una fila por columna con 19 campos"
+            "Genera el diccionario de datos: una fila por columna con 21 campos"
         ),
         epilog="""
 EJEMPLOS:

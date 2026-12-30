@@ -175,7 +175,7 @@ def validate_write_permissions(filepath: str) -> Path:
 
 
 CATALOG_EXTENSION = ".json"
-"""La extensión del catálogo ``scavengr.catalog/v1`` en ``-i`` y ``-o`` (D5)."""
+"""La extensión del catálogo ``scavengr.catalog/v2`` en ``-i`` y ``-o`` (D5)."""
 
 
 def is_catalog_path(path: str) -> bool:

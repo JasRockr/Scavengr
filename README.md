@@ -119,7 +119,7 @@ $ scavengr extract -o esquema.dbml
 Configuración cargada desde: C:\proyectos\mi-bd\.env
 Base de datos: postgresql en localhost:5433
 Sesión de solo lectura: Scavengr no puede modificar la base.
-DBML generado: esquema.dbml (9 tablas, 38 columnas, 4 relaciones, 3,989 bytes)
+DBML generado: esquema.dbml (9 tablas, 38 columnas, 4 relaciones, 4,861 bytes)
 
 $ scavengr validate -i esquema.dbml
 Aviso: Tabla 'public.eventos' no tiene primary key definida
@@ -142,7 +142,7 @@ Lee tablas, columnas, tipos, PK, FK e índices, y escribe un archivo DBML que se
 | `--cache` | Guarda los metadatos en la caché del usuario y los reutiliza durante 24 horas |
 | `--force-refresh` | Con `--cache`, descarta lo guardado y vuelve a leer la base |
 
-Con `-o esquema.json`, `extract` escribe el catálogo: los mismos metadatos en JSON con un contrato versionado (`scavengr.catalog/v1`), para que los lea otro programa, sin nada fuera. Desde Python, `sg.scan` lo devuelve (ver [Desde Python](#desde-python)). El DBML lo lleva incrustado al final, en un comentario, así que `sg.load` vuelve de un DBML al catálogo sin pérdida; un DBML de otra herramienta también se lee, con avisos de lo que no trae. Ver [Catálogo](https://scavengr.jsonrivera.dev/docs/guide/catalog/).
+Con `-o esquema.json`, `extract` escribe el catálogo: los mismos metadatos en JSON con un contrato versionado (`scavengr.catalog/v2`, con la sensibilidad sugerida de cada columna), para que los lea otro programa, sin nada fuera. Desde Python, `sg.scan` lo devuelve (ver [Desde Python](#desde-python)). El DBML lo lleva incrustado al final, en un comentario, así que `sg.load` vuelve de un DBML al catálogo sin pérdida; un DBML de otra herramienta también se lee, con avisos de lo que no trae. Ver [Catálogo](https://scavengr.jsonrivera.dev/docs/guide/catalog/).
 
 La caché vive en la carpeta de caché del usuario (`%LOCALAPPDATA%\Scavengr\Cache` en Windows, `~/.cache/scavengr` en Linux, `~/Library/Caches/Scavengr` en macOS; `SCAVENGR_CACHE_DIR` la cambia). Guarda en JSON solo la estructura de la base, nunca valores de las filas ni contraseñas, con una entrada por tipo, host, puerto, base y usuario. Lo vencido se borra solo; `scavengr cache info` muestra qué hay y `scavengr cache clear` lo borra.
 
@@ -152,9 +152,9 @@ Revisa el archivo con la gramática completa de DBML (con [pydbml](https://pypi.
 
 ### `dictionary`
 
-Genera una fila por columna con 19 campos: `TABLA`, `NOMBRE_DATO`, `TIPO_DE_DATO`, `LONGITUD`, `DESCRIPCION`, `REGEX`, `MASCARA`, `CRITERIOS_CALIDAD`, `TABLA_MAESTRA`, `CAMPO_MAESTRO`, `TIPO_RELACION`, `ES_MAESTRA`, `ES_PK`, `ES_NULLABLE`, `EJEMPLOS_VALIDOS`, `FUENTE_CAPTURA`, `MODULO`, `SENSIBILIDAD` y `OBSERVACIONES`.
+Genera una fila por columna con 21 campos: `TABLA`, `NOMBRE_DATO`, `TIPO_DE_DATO`, `LONGITUD`, `DESCRIPCION`, `REGEX`, `MASCARA`, `CRITERIOS_CALIDAD`, `TABLA_MAESTRA`, `CAMPO_MAESTRO`, `TIPO_RELACION`, `ES_MAESTRA`, `ES_PK`, `ES_NULLABLE`, `EJEMPLOS_VALIDOS`, `FUENTE_CAPTURA`, `MODULO`, `SENSIBILIDAD`, `CONFIANZA`, `EXPLICACION_SENSIBILIDAD` y `OBSERVACIONES`.
 
-La sensibilidad va de `BAJO` a `CRÍTICO` (`BAJO`, `MEDIO`, `ALTO`, `CRÍTICO`) y se decide por el nombre de la columna y el de su tabla; Scavengr no lee los datos.
+La sensibilidad va de `BAJO` a `CRÍTICO` (`BAJO`, `MEDIO`, `ALTO`, `CRÍTICO`) y se decide por el nombre de la columna y el de su tabla; Scavengr no lee los datos. Cada una lleva su confianza (alta, media o baja) y la explicación de por qué; una confianza baja (un nombre que no se entiende) conviene revisarla a mano.
 
 `dictionary` y `report` leen el DBML de `extract` o su catálogo JSON (`-i esquema.json`); dan lo mismo. En el diccionario, `OBSERVACIONES` dice además en qué índices está cada columna y el comentario de su tabla, y el valor por defecto va tal como lo da el motor. Repiten los avisos del catálogo que afectan su salida, como los valores por defecto que el usuario no puede ver.
 

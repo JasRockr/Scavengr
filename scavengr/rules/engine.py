@@ -244,10 +244,16 @@ class Classifier:
 
     @staticmethod
     def _describir(c: _Coincidencia, palabras: list[Palabra]) -> str:
-        frase = (
-            f"Coincide con «{c.termino}» ({c.categoria.label}, paquete "
-            f"{c.categoria.package})"
-        )
+        if c.categoria.level == "BAJO":
+            frase = (
+                f"Coincide con «{c.termino}», que el paquete {c.categoria.package} "
+                "marca como no sensible"
+            )
+        else:
+            frase = (
+                f"Coincide con «{c.termino}» ({c.categoria.label}, paquete "
+                f"{c.categoria.package})"
+            )
         cambios = []
         for p in palabras[c.inicio : c.fin]:
             if p.cambio == "abreviatura":

@@ -32,7 +32,7 @@ def load_catalog(path: str) -> Catalog:
     Raises:
         FileNotFoundError: Si el archivo no existe.
         InputTooLarge: Si pesa más que el límite.
-        InvalidCatalog: Si el JSON no cumple ``scavengr.catalog/v1``.
+        InvalidCatalog: Si el JSON no cumple ``scavengr.catalog/v2``.
         InvalidDBML: Si el DBML no es válido (con línea y columna).
     """
     if is_catalog_path(path):

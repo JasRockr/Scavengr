@@ -2,7 +2,7 @@
 
 - La demo de ``examples/demo.py`` (10 líneas de código) escanea el PostgreSQL del
   laboratorio con ``lector`` y deja un DBML válido para ``@dbml/core`` y un JSON que
-  valida contra ``scavengr.catalog/v1``.
+  valida contra ``scavengr.catalog/v2``.
 - La contraseña del laboratorio (``Lect0r!;x=1``) no aparece en la salida, en los
   archivos ni en los logs, tampoco si se pasa en una URL.
 """
@@ -29,7 +29,7 @@ pytestmark = pytest.mark.lab
 
 RAIZ = Path(__file__).resolve().parents[3]
 DEMO = RAIZ / "examples" / "demo.py"
-ESQUEMA = RAIZ / "schemas" / "catalog" / "v1.json"
+ESQUEMA = RAIZ / "schemas" / "catalog" / "v2.json"
 MOTORES = {"postgres": "postgresql", "mariadb": "mysql", "mssql": "mssql"}
 
 

@@ -529,6 +529,49 @@ class GenerateReport:
             ws[f"C{row}"] = f"{datos.get('porcentaje', 0)}%"
             row += 1
 
+        row += 1
+        ws[f"A{row}"] = "Confianza"
+        ws[f"B{row}"] = "Cantidad"
+        for col in ["A", "B"]:
+            ws[f"{col}{row}"].font = Font(bold=True)
+        row += 1
+        for etiqueta, cantidad in seguridad_datos.get(
+            "distribucion_confianza", {}
+        ).items():
+            ws[f"A{row}"] = etiqueta
+            ws[f"B{row}"] = cantidad
+            row += 1
+
+        for titulo, clave in (
+            ("COLUMNAS SENSIBLES (MEDIO O MÁS)", "columnas_sensibles"),
+            ("POR REVISAR: NOMBRES QUE NO SE ENTIENDEN (CONFIANZA BAJA)", "revisar"),
+        ):
+            row += 1
+            ws[f"A{row}"] = titulo
+            ws[f"A{row}"].font = Font(bold=True)
+            row += 1
+            cabecera = ["Tabla", "Columna", "Nivel", "Confianza", "Explicación"]
+            for n, texto in enumerate(cabecera, 1):
+                ws.cell(row=row, column=n, value=texto).font = Font(bold=True)
+            row += 1
+            filas = seguridad_datos.get(clave, [])
+            for detalle in filas:
+                valores = [
+                    detalle.get("tabla"),
+                    detalle.get("columna"),
+                    detalle.get("nivel"),
+                    f"{detalle.get('confianza')} "
+                    f"({detalle.get('confianza_valor', 0):.2f})",
+                    detalle.get("explicacion"),
+                ]
+                for n, valor in enumerate(valores, 1):
+                    ws.cell(row=row, column=n, value=valor)
+                row += 1
+            if not filas:
+                ws.cell(row=row, column=1, value="-")
+                row += 1
+        ws.column_dimensions["E"].width = 80
+
     def _write_structure_sheet(
         self,
         ws: Any,

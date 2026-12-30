@@ -2,7 +2,7 @@
 
 El DBML que escribe Scavengr termina con un bloque de comentarios: una marca con el
 hash SHA-256 de todo lo anterior, una explicación y el catálogo
-``scavengr.catalog/v1`` en JSON comprimido (zlib) y en base64. Así el DBML vuelve al
+``scavengr.catalog/v2`` en JSON comprimido (zlib) y en base64. Así el DBML vuelve al
 catálogo sin perder nada de lo que DBML no puede decir (la grafía de los tipos, los
 nombres de las restricciones, los avisos), y sin pasar por pydbml.
 

@@ -1,6 +1,6 @@
 # Source (SQLAlchemy)
 
-La fuente con la que `extract` lee la base desde la 0.5: arma el catálogo `scavengr.catalog/v1` con SQLAlchemy Inspector y el texto propio de cada motor.
+La fuente con la que `extract` lee la base desde la 0.5: arma el catálogo `scavengr.catalog/v2` con SQLAlchemy Inspector y el texto propio de cada motor.
 
 ::: scavengr.infrastructure.source.engine
     options:

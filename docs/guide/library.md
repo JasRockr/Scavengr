@@ -36,8 +36,8 @@ Contra el PostgreSQL del laboratorio, con el usuario de solo lectura:
 ```text
 $ python examples/demo.py pg.env
 postgresql scv: 9 tablas
-esquema.dbml: dbml, 3968 bytes
-esquema.json: json, 12647 bytes
+esquema.dbml: dbml, 4840 bytes
+esquema.json: json, 15896 bytes
 ```
 
 El DBML pesa un poco menos que el de `scavengr extract`, que llama al bloque `Project` con el sistema de origen del `.env`: aquí lleva el nombre de la base. `project_name=` lo cambia.
@@ -58,6 +58,8 @@ print(informe.tables_analyzed, informe.quality_score)
 38 excel {'CRÍTICO': 3, 'ALTO': 11, 'MEDIO': 0, 'BAJO': 24}
 9 46.22
 ```
+
+`diccionario.confidence_counts` dice cuántas columnas quedaron con cada confianza (en el laboratorio, `{'alta': 19, 'media': 18, 'baja': 1}`). El catálogo de `sg.scan` ya trae la sensibilidad de cada columna en `columna.classification` (ver [Catálogo](catalog.md#forma)).
 
 ## De dónde sale la conexión
 

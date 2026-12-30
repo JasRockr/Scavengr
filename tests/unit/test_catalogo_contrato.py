@@ -1,9 +1,14 @@
-"""El catálogo ``scavengr.catalog/v1``: modelo, contrato y lo que produce ``extract``.
+"""El catálogo ``scavengr.catalog/v2``: modelo, contrato y lo que produce ``extract``.
 
 Decisiones del autor (21 dic 2026, revisión D11 del plan de la Fase 1): claves en
 inglés, tablas anidadas con sus columnas, PK, FK, índices y restricciones UNIQUE,
 ``null`` explícito, códigos estables en ``unextracted`` y ``warnings`` (con el mensaje
-en español y los objetos afectados), y v1 solo admite campos opcionales nuevos.
+en español y los objetos afectados).
+
+30 dic 2026 (PR 2c2): v1 era cerrado (``additionalProperties: false``), así que un
+campo opcional nuevo hacía que la 0.5.0 rechazara el catálogo. v2 es extensible:
+acepta y conserva las claves que no conoce, salvo las de conexión, credenciales y
+valores de las filas, que rechaza en cualquier nivel. Scavengr sigue leyendo v1.
 """
 
 import json
@@ -12,9 +17,15 @@ from pathlib import Path
 
 import pytest
 
+from scavengr.application.classification import classify_catalog
+
 RAIZ = Path(__file__).resolve().parents[2]
-ESQUEMA = RAIZ / "schemas" / "catalog" / "v1.json"
+ESQUEMA = RAIZ / "schemas" / "catalog" / "v2.json"
+ESQUEMA_V1 = RAIZ / "schemas" / "catalog" / "v1.json"
 DORADOS = sorted((RAIZ / "tests" / "fixtures" / "catalog").glob("*.json"))
+
+# Huella del esquema de v1 publicado con la 0.5.0
+V1_SHA256 = "082b6882b4501238dbc446ac1c53a5267832f5b5b173a7667dccd808a0e39906"
 
 CONFIG = {
     "type": "postgresql",
@@ -34,7 +45,7 @@ def _catalogo():
 
 def _minimo(**cambios):
     datos = {
-        "schema_version": "scavengr.catalog/v1",
+        "schema_version": "scavengr.catalog/v2",
         "generator": {"name": "scavengr", "version": "0.5.0"},
         "source": {"engine": "postgresql", "database": "scv", "server_version": None},
         "extracted_at": "2026-12-21T19:41:47Z",
@@ -53,6 +64,7 @@ def _minimo(**cambios):
                         "nullable": False,
                         "default": None,
                         "comment": None,
+                        "classification": None,
                     }
                 ],
                 "primary_key": {"name": None, "columns": ["id"]},
@@ -79,11 +91,27 @@ class TestContrato:
     def test_el_esquema_tiene_id_y_version(self):
         esquema = _catalogo().json_schema()
         assert (
-            esquema["$id"] == "https://scavengr.jsonrivera.dev/schemas/catalog/v1.json"
+            esquema["$id"] == "https://scavengr.jsonrivera.dev/schemas/catalog/v2.json"
         )
         assert esquema["properties"]["schema_version"]["const"] == (
-            "scavengr.catalog/v1"
+            "scavengr.catalog/v2"
         )
+
+    def test_v2_es_extensible_y_cierra_las_claves_prohibidas(self):
+        columna = _catalogo().json_schema()["$defs"]["Column"]
+        assert columna["additionalProperties"] is True
+        prohibidas = columna["propertyNames"]["not"]["enum"]
+        assert {"host", "password", "sample"} <= set(prohibidas)
+
+    def test_el_esquema_de_v1_sigue_publicado_tal_cual(self):
+        """El contrato que lee la 0.5.0 no cambia: v2 va en otro archivo."""
+        import hashlib
+
+        v1 = json.loads(ESQUEMA_V1.read_text(encoding="utf-8"))
+        assert v1["$id"].endswith("/schemas/catalog/v1.json")
+        assert v1["$defs"]["Column"]["additionalProperties"] is False
+        huella = hashlib.sha256(ESQUEMA_V1.read_bytes()).hexdigest()
+        assert huella == V1_SHA256
 
     def test_el_sitio_publica_el_esquema(self):
         workflow = (RAIZ / ".github/workflows/docs.yml").read_text(encoding="utf-8")
@@ -120,17 +148,43 @@ class TestModelo:
     @pytest.mark.parametrize(
         "cambio",
         [
-            {"schema_version": "scavengr.catalog/v2"},
-            {"extra": 1},
+            {"schema_version": "scavengr.catalog/v3"},
             {"source": {"engine": "postgresql", "database": "scv", "host": "db"}},
+            {"source": {"engine": "postgresql", "database": "scv", "Port": 5432}},
+            {"futuro": {"conexion": {"DB-Password": "x"}}},
+            {"futuro": [{"client_secret": "x"}]},
+            {"futuro": {"sample": [1, 2]}},
             {"source": {"engine": "oracle", "database": "scv", "server_version": None}},
             {"extracted_at": "2026-12-21T19:41:47"},
         ],
-        ids=["version", "campo-extra", "host", "motor", "fecha-sin-zona"],
+        ids=[
+            "version-desconocida",
+            "host",
+            "puerto",
+            "contrasena-anidada",
+            "secreto-en-lista",
+            "valores-de-filas",
+            "motor",
+            "fecha-sin-zona",
+        ],
     )
-    def test_rechaza_lo_que_no_es_v1(self, cambio):
+    def test_rechaza_lo_que_no_es_v2(self, cambio):
         with pytest.raises(_catalogo().InvalidCatalog):
             _catalogo().parse_catalog(json.dumps(_minimo(**cambio)))
+
+    def test_lee_v1_como_v2(self):
+        datos = _minimo(schema_version="scavengr.catalog/v1")
+        for columna in datos["tables"][0]["columns"]:
+            del columna["classification"]
+        catalogo = _catalogo().parse_catalog(json.dumps(datos))
+        assert catalogo.schema_version == "scavengr.catalog/v2"
+        assert json.loads(catalogo.to_json()) == _minimo()
+
+    def test_conserva_las_claves_que_no_conoce(self):
+        datos = _minimo(futuro={"version": 3})
+        datos["tables"][0]["columns"][0]["nueva"] = [1, "dos"]
+        catalogo = _catalogo().parse_catalog(json.dumps(datos))
+        assert json.loads(catalogo.to_json()) == datos
 
     def test_invalid_catalog_es_un_error_de_scavengr(self):
         from scavengr.utils import InvalidCatalog, ScavengrError
@@ -327,7 +381,7 @@ class TestEstadisticasReservadas:
             "bytes-negativos",
             "sin-origen",
             "fecha-sin-zona",
-            "extra",
+            "valores-de-filas",
         ],
     )
     def test_rechaza_stats_invalidas(self, cambio):
@@ -587,7 +641,8 @@ class TestExtractConElCatalogo:
         with fuente(catalogo):
             result = ExtractMetadata(dict(CONFIG)).execute(str(tmp_path / "e.dbml"))
         assert result.success, result.error_message
-        assert result.catalog is catalogo
+        # El de la fuente, con la clasificación de cada columna (D4)
+        assert result.catalog == classify_catalog(catalogo)
         assert result.warnings == [
             "La base tiene objetos que esta versión no extrae: 1 trigger. Van "
             "listados al inicio del DBML."

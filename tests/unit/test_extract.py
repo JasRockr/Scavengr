@@ -7,6 +7,7 @@ real se prueba contra el laboratorio.
 
 import pytest
 
+from scavengr.application.classification import classify_catalog
 from scavengr.application.extract import ExtractionResult, ExtractMetadata
 from scavengr.utils.exceptions import (
     ConnectionFailed,
@@ -286,7 +287,8 @@ class TestCatalogoYSeguridad:
         cat = catalogo(USERS)
         result, _, _ = _extraer(tmp_path, cat)
 
-        assert result.catalog is cat
+        # El de la fuente, con la clasificación de cada columna (D4)
+        assert result.catalog == classify_catalog(cat)
 
     def test_avisos_de_seguridad_y_solo_lectura(self, tmp_path):
         aviso = "El usuario de la conexión puede escribir en la base."

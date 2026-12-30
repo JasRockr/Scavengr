@@ -1,5 +1,5 @@
 {
-  "schema_version": "scavengr.catalog/v1",
+  "schema_version": "scavengr.catalog/v2",
   "generator": {
     "name": "scavengr",
     "version": "0.0.0"
@@ -24,7 +24,16 @@
           "type": "int",
           "nullable": false,
           "default": null,
-          "comment": null
+          "comment": null,
+          "classification": {
+            "level": "BAJO",
+            "category": "ninguna",
+            "confidence": 0.95,
+            "explanation": "Coincide con «id», que el paquete base marca como no sensible.",
+            "sources": [],
+            "package": "base",
+            "term": "id"
+          }
         },
         {
           "name": "nombre",
@@ -32,7 +41,21 @@
           "type": "varchar(100)",
           "nullable": false,
           "default": null,
-          "comment": null
+          "comment": null,
+          "classification": {
+            "level": "ALTO",
+            "category": "personal",
+            "confidence": 0.99,
+            "explanation": "Coincide con «nombre» (Dato personal (Ley 1581 de 2012, art. 3, lit. c), paquete co-ley1581).",
+            "sources": [
+              "ley1581-art3c",
+              "ley1581-art4c",
+              "ley1581-art4b",
+              "rgpd-art4p1"
+            ],
+            "package": "co-ley1581",
+            "term": "nombre"
+          }
         },
         {
           "name": "email",
@@ -40,7 +63,21 @@
           "type": "varchar(255)",
           "nullable": false,
           "default": null,
-          "comment": null
+          "comment": null,
+          "classification": {
+            "level": "ALTO",
+            "category": "personal",
+            "confidence": 0.99,
+            "explanation": "Coincide con «email» (Dato personal (Ley 1581 de 2012, art. 3, lit. c), paquete co-ley1581).",
+            "sources": [
+              "ley1581-art3c",
+              "ley1581-art4c",
+              "ley1581-art4b",
+              "rgpd-art4p1"
+            ],
+            "package": "co-ley1581",
+            "term": "email"
+          }
         },
         {
           "name": "NumeroDocumento",
@@ -48,7 +85,21 @@
           "type": "varchar(20)",
           "nullable": true,
           "default": null,
-          "comment": null
+          "comment": null,
+          "classification": {
+            "level": "ALTO",
+            "category": "personal",
+            "confidence": 0.99,
+            "explanation": "Coincide con «numero documento» (Dato personal (Ley 1581 de 2012, art. 3, lit. c), paquete co-ley1581).",
+            "sources": [
+              "ley1581-art3c",
+              "ley1581-art4c",
+              "ley1581-art4b",
+              "rgpd-art4p1"
+            ],
+            "package": "co-ley1581",
+            "term": "numero_documento"
+          }
         },
         {
           "name": "FechaNacimiento",
@@ -56,7 +107,21 @@
           "type": "date",
           "nullable": true,
           "default": null,
-          "comment": null
+          "comment": null,
+          "classification": {
+            "level": "ALTO",
+            "category": "personal",
+            "confidence": 0.99,
+            "explanation": "Coincide con «fecha nacimiento» (Dato personal (Ley 1581 de 2012, art. 3, lit. c), paquete co-ley1581).",
+            "sources": [
+              "ley1581-art3c",
+              "ley1581-art4c",
+              "ley1581-art4b",
+              "rgpd-art4p1"
+            ],
+            "package": "co-ley1581",
+            "term": "fecha_nacimiento"
+          }
         },
         {
           "name": "saldo",
@@ -64,7 +129,22 @@
           "type": "decimal(12,2)",
           "nullable": true,
           "default": null,
-          "comment": null
+          "comment": null,
+          "classification": {
+            "level": "ALTO",
+            "category": "financiero",
+            "confidence": 0.99,
+            "explanation": "Coincide con «saldo» (Dato personal financiero (Ley 1581 de 2012, art. 3, lit. c), paquete co-ley1581).",
+            "sources": [
+              "ley1581-art3c",
+              "ley1581-art4c",
+              "ley1581-art4b",
+              "ley1266-art3g",
+              "rgpd-art4p1"
+            ],
+            "package": "co-ley1581",
+            "term": "saldo"
+          }
         }
       ],
       "primary_key": {
@@ -111,7 +191,16 @@
           "type": "int",
           "nullable": false,
           "default": null,
-          "comment": null
+          "comment": null,
+          "classification": {
+            "level": "BAJO",
+            "category": "ninguna",
+            "confidence": 0.7,
+            "explanation": "Ningún término de las reglas coincide con el nombre.",
+            "sources": [],
+            "package": "base",
+            "term": null
+          }
         },
         {
           "name": "salario",
@@ -119,7 +208,22 @@
           "type": "decimal(12,2)",
           "nullable": true,
           "default": null,
-          "comment": null
+          "comment": null,
+          "classification": {
+            "level": "ALTO",
+            "category": "financiero",
+            "confidence": 0.99,
+            "explanation": "Coincide con «salario» (Dato personal financiero (Ley 1581 de 2012, art. 3, lit. c), paquete co-ley1581).",
+            "sources": [
+              "ley1581-art3c",
+              "ley1581-art4c",
+              "ley1581-art4b",
+              "ley1266-art3g",
+              "rgpd-art4p1"
+            ],
+            "package": "co-ley1581",
+            "term": "salario"
+          }
         },
         {
           "name": "Religion",
@@ -127,7 +231,22 @@
           "type": "varchar(30)",
           "nullable": true,
           "default": null,
-          "comment": null
+          "comment": null,
+          "classification": {
+            "level": "CRÍTICO",
+            "category": "sensible",
+            "confidence": 0.99,
+            "explanation": "Coincide con «religion» (Dato sensible (Ley 1581 de 2012, art. 5), paquete co-ley1581).",
+            "sources": [
+              "ley1581-art5",
+              "ley1581-art6",
+              "ley1581-art4b",
+              "rgpd-art9",
+              "lopdgdd-art9"
+            ],
+            "package": "co-ley1581",
+            "term": "religion"
+          }
         }
       ],
       "primary_key": {
@@ -154,7 +273,16 @@
           "type": "int",
           "nullable": false,
           "default": null,
-          "comment": null
+          "comment": null,
+          "classification": {
+            "level": "BAJO",
+            "category": "ninguna",
+            "confidence": 0.95,
+            "explanation": "Coincide con «id», que el paquete base marca como no sensible.",
+            "sources": [],
+            "package": "base",
+            "term": "id"
+          }
         },
         {
           "name": "CorreoElectronico",
@@ -162,7 +290,21 @@
           "type": "varchar(120)",
           "nullable": true,
           "default": null,
-          "comment": null
+          "comment": null,
+          "classification": {
+            "level": "ALTO",
+            "category": "personal",
+            "confidence": 0.99,
+            "explanation": "Coincide con «correo electronico» (Dato personal (Ley 1581 de 2012, art. 3, lit. c), paquete co-ley1581).",
+            "sources": [
+              "ley1581-art3c",
+              "ley1581-art4c",
+              "ley1581-art4b",
+              "rgpd-art4p1"
+            ],
+            "package": "co-ley1581",
+            "term": "correo_electronico"
+          }
         },
         {
           "name": "cliente_codigo",
@@ -170,7 +312,16 @@
           "type": "int",
           "nullable": true,
           "default": null,
-          "comment": null
+          "comment": null,
+          "classification": {
+            "level": "BAJO",
+            "category": "ninguna",
+            "confidence": 0.7,
+            "explanation": "Ningún término de las reglas coincide con el nombre.",
+            "sources": [],
+            "package": "base",
+            "term": null
+          }
         }
       ],
       "primary_key": {
@@ -209,7 +360,16 @@
           "type": "bigint",
           "nullable": false,
           "default": null,
-          "comment": null
+          "comment": null,
+          "classification": {
+            "level": "BAJO",
+            "category": "ninguna",
+            "confidence": 0.77,
+            "explanation": "Coincide con «id», que el paquete base marca como no sensible.",
+            "sources": [],
+            "package": "base",
+            "term": "id"
+          }
         },
         {
           "name": "linea",
@@ -217,7 +377,16 @@
           "type": "int",
           "nullable": false,
           "default": null,
-          "comment": null
+          "comment": null,
+          "classification": {
+            "level": "BAJO",
+            "category": "ninguna",
+            "confidence": 0.7,
+            "explanation": "Ningún término de las reglas coincide con el nombre.",
+            "sources": [],
+            "package": "base",
+            "term": null
+          }
         },
         {
           "name": "producto",
@@ -225,7 +394,16 @@
           "type": "varchar(50)",
           "nullable": true,
           "default": null,
-          "comment": null
+          "comment": null,
+          "classification": {
+            "level": "BAJO",
+            "category": "ninguna",
+            "confidence": 0.7,
+            "explanation": "Ningún término de las reglas coincide con el nombre.",
+            "sources": [],
+            "package": "base",
+            "term": null
+          }
         }
       ],
       "primary_key": {
@@ -265,7 +443,16 @@
           "type": "bigint",
           "nullable": true,
           "default": null,
-          "comment": null
+          "comment": null,
+          "classification": {
+            "level": "BAJO",
+            "category": "ninguna",
+            "confidence": 0.77,
+            "explanation": "Coincide con «id», que el paquete base marca como no sensible.",
+            "sources": [],
+            "package": "base",
+            "term": "id"
+          }
         },
         {
           "name": "linea",
@@ -273,7 +460,16 @@
           "type": "int",
           "nullable": true,
           "default": null,
-          "comment": null
+          "comment": null,
+          "classification": {
+            "level": "BAJO",
+            "category": "ninguna",
+            "confidence": 0.7,
+            "explanation": "Ningún término de las reglas coincide con el nombre.",
+            "sources": [],
+            "package": "base",
+            "term": null
+          }
         },
         {
           "name": "nota",
@@ -281,7 +477,16 @@
           "type": "nvarchar(max)",
           "nullable": true,
           "default": null,
-          "comment": null
+          "comment": null,
+          "classification": {
+            "level": "BAJO",
+            "category": "ninguna",
+            "confidence": 0.7,
+            "explanation": "Ningún término de las reglas coincide con el nombre.",
+            "sources": [],
+            "package": "base",
+            "term": null
+          }
         }
       ],
       "primary_key": null,
@@ -317,7 +522,16 @@
           "type": "bigint",
           "nullable": false,
           "default": null,
-          "comment": null
+          "comment": null,
+          "classification": {
+            "level": "BAJO",
+            "category": "ninguna",
+            "confidence": 0.95,
+            "explanation": "Coincide con «id», que el paquete base marca como no sensible.",
+            "sources": [],
+            "package": "base",
+            "term": "id"
+          }
         },
         {
           "name": "cliente_id",
@@ -325,7 +539,16 @@
           "type": "int",
           "nullable": false,
           "default": null,
-          "comment": null
+          "comment": null,
+          "classification": {
+            "level": "BAJO",
+            "category": "ninguna",
+            "confidence": 0.77,
+            "explanation": "Coincide con «id», que el paquete base marca como no sensible.",
+            "sources": [],
+            "package": "base",
+            "term": "id"
+          }
         },
         {
           "name": "estado",
@@ -333,7 +556,16 @@
           "type": "varchar(20)",
           "nullable": true,
           "default": null,
-          "comment": null
+          "comment": null,
+          "classification": {
+            "level": "BAJO",
+            "category": "ninguna",
+            "confidence": 0.7,
+            "explanation": "Ningún término de las reglas coincide con el nombre.",
+            "sources": [],
+            "package": "base",
+            "term": null
+          }
         }
       ],
       "primary_key": {

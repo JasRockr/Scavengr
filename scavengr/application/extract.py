@@ -2,7 +2,7 @@
 
 Este módulo implementa la lógica de aplicación para extraer metadatos de bases de
 datos y escribirlos en DBML o, con una salida ``.json``, como el catálogo
-``scavengr.catalog/v1``, orquestando los componentes de infraestructura necesarios.
+``scavengr.catalog/v2``, orquestando los componentes de infraestructura necesarios.
 
 Examples:
     >>> from scavengr.application.extract import ExtractMetadata  # doctest: +SKIP
@@ -23,6 +23,7 @@ from typing import Any
 from pydantic import ValidationError as PydanticValidationError
 from sqlalchemy import Engine
 
+from scavengr.application.classification import classify_catalog
 from scavengr.application.export import ExportResult, export_catalog
 from scavengr.catalog import UNEXTRACTED_KINDS, Catalog
 from scavengr.core import catalog_warnings
@@ -63,7 +64,7 @@ class ExtractionResult:
             solo lectura; False si el motor no lo permite o falló; None si no hubo
             conexión (metadatos de la caché).
         catalog (Optional[Catalog]): Los metadatos en el contrato
-            ``scavengr.catalog/v1``, con los mismos avisos (con código y objetos).
+            ``scavengr.catalog/v2``, con los mismos avisos (con código y objetos).
             None si la extracción falló.
     """
 
@@ -87,7 +88,7 @@ class ExtractMetadata:
 
     Orquesta el proceso completo de:
     1. Conexión a la base de datos, en solo lectura si el motor lo permite
-    2. Lectura del catálogo ``scavengr.catalog/v1`` con SQLAlchemy Inspector (o de
+    2. Lectura del catálogo ``scavengr.catalog/v2`` con SQLAlchemy Inspector (o de
        la caché, si se pidió)
     3. Escritura del DBML a partir del catálogo, o del catálogo en JSON si la salida
        termina en ``.json``
@@ -178,6 +179,11 @@ class ExtractMetadata:
                         self.db_config,
                         {"catalog": catalog.model_dump(mode="json", by_alias=True)},
                     )
+
+            # La sensibilidad de cada columna, con las reglas incluidas (D4). La caché
+            # guarda los metadatos tal como salen de la base, sin clasificar.
+            self._step("Clasificando la sensibilidad…")
+            catalog = classify_catalog(catalog)
 
             # El catálogo en JSON (D5), o el DBML con lo que no se pudo ver comentado
             # (N30)

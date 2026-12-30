@@ -360,6 +360,15 @@ def _reemplazar(texto: str, nombre: str, contenido: str) -> str:
     return patron.sub(lambda m: f"{m.group(1)}\n{contenido}\n{m.group(3)}", texto)
 
 
+def _escribir(ruta: Path, texto: str) -> None:
+    """Escribe de una vez: a un temporal y lo reemplaza. Un archivo nunca queda a
+    medio escribir, y en Windows funciona aunque otro proceso (un indexador, el
+    antivirus) lo tenga abierto o mapeado: truncarlo en el sitio falla con EINVAL."""
+    temporal = ruta.with_name(ruta.name + ".tmp")
+    temporal.write_text(texto, encoding="utf-8", newline="\n")
+    os.replace(temporal, ruta)
+
+
 def main(argv: list[str] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -409,20 +418,14 @@ def main(argv: list[str] = None) -> int:
 
     capturas = raiz / "assets" / "capturas"
     capturas.mkdir(parents=True, exist_ok=True)
-    (capturas / "extract.svg").write_text(extract_svg, encoding="utf-8", newline="\n")
-    (capturas / "seguridad.svg").write_text(
-        seguridad_svg, encoding="utf-8", newline="\n"
-    )
-    (capturas / "bienvenida.svg").write_text(
-        bienvenida_svg, encoding="utf-8", newline="\n"
-    )
+    _escribir(capturas / "extract.svg", extract_svg)
+    _escribir(capturas / "seguridad.svg", seguridad_svg)
+    _escribir(capturas / "bienvenida.svg", bienvenida_svg)
     if opciones.instalador:
         instalador_svg, _ = _svg(
             ORDEN_INSTALADOR, _instalador(), "instalador", ANCHO_README
         )
-        (capturas / "instalador.svg").write_text(
-            instalador_svg, encoding="utf-8", newline="\n"
-        )
+        _escribir(capturas / "instalador.svg", instalador_svg)
 
     indice = raiz / "index.html"
     texto = indice.read_text(encoding="utf-8")
@@ -443,7 +446,7 @@ def main(argv: list[str] = None) -> int:
         _img("assets/capturas/seguridad.svg", seguridad_svg, seguridad_txt, "captura"),
     )
     texto = _reemplazar(texto, "diccionario", _filas_diccionario(entradas))
-    indice.write_text(texto, encoding="utf-8", newline="\n")
+    _escribir(indice, texto)
     print(f"Capturas escritas en {capturas} y {indice}")
     return 0
 

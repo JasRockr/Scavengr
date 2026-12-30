@@ -1,5 +1,5 @@
 """La fuente con SQLAlchemy Inspector: de la configuración al catálogo
-``scavengr.catalog/v1``.
+``scavengr.catalog/v2``.
 
 >>> from scavengr.infrastructure.source import create_engine_from_config, scan
 >>> engine = create_engine_from_config(config)  # doctest: +SKIP

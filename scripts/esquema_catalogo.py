@@ -1,8 +1,9 @@
-"""Escribe el JSON Schema publicado de ``scavengr.catalog/v1``.
+"""Escribe el JSON Schema publicado de ``scavengr.catalog/v2``.
 
-``schemas/catalog/v1.json`` se publica en el sitio y una prueba exige que sea igual al
-que genera el modelo. Si cambias el modelo, corre este script y revisa el diff: v1 solo
-admite campos opcionales o códigos nuevos; cualquier otro cambio exige v2.
+``schemas/catalog/v2.json`` se publica en el sitio y una prueba exige que sea igual al
+que genera el modelo. Si cambias el modelo, corre este script y revisa el diff: v2 solo
+admite campos opcionales o códigos nuevos; cualquier otro cambio exige v3. ``v1.json``
+se conserva tal cual: es el contrato que lee la 0.5.
 
 Uso::
 
@@ -14,7 +15,7 @@ from pathlib import Path
 
 from scavengr.catalog import json_schema
 
-DESTINO = Path(__file__).resolve().parents[1] / "schemas" / "catalog" / "v1.json"
+DESTINO = Path(__file__).resolve().parents[1] / "schemas" / "catalog" / "v2.json"
 
 
 def main() -> None:
