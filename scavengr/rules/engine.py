@@ -32,6 +32,7 @@ __all__ = ["ALTA", "MEDIA", "Classification", "Classifier", "confidence_label"]
 ALTA = 0.8
 MEDIA = 0.5
 _ORDEN_NIVEL = {"BAJO": 0, "MEDIO": 1, "ALTO": 2, "CRÍTICO": 3}
+_MAX_NOMBRE = 512  # caracteres del nombre que ven las expresiones regulares
 _SUGERENCIA = (
     "Sugerencia basada en el nombre de la columna y de su tabla; no reemplaza la "
     "revisión del responsable del tratamiento."
@@ -103,6 +104,9 @@ class _Coincidencia:
     fin: int
     termino: str
     categoria: ResolvedCategory
+    # Si es una expresión regular (patterns), y el paquete que la trajo
+    expresion: bool = False
+    paquete: str = ""
 
     @property
     def largo(self) -> int:
@@ -146,10 +150,14 @@ class Classifier:
             data_type: Tipo de dato; reservado, todavía no cambia el resultado.
         """
         del data_type  # reservado (ver docstring)
-        palabras, notas = self._normalizador.normalizar(partir(column), table)
+        partes = partir(column)
+        palabras, notas = self._normalizador.normalizar(partes, table)
         textos = [p.texto for p in palabras]
-        coincidencias = self._buscar(textos)
+        coincidencias = self._sin_solapes(
+            [*self._buscar(textos), *self._expresiones(partes, len(palabras))]
+        )
         defecto = self._reglas.categories[self._reglas.default_category]
+        notas = [*notas, *self._quitados(textos)]
 
         if not coincidencias:
             return self._resultado(
@@ -202,18 +210,62 @@ class Classifier:
 
         confianza = self._confianza(mejor, palabras, table, len(otras))
         return self._resultado(
-            mejor.categoria, mejor.termino.replace(" ", "_"), confianza, frases
+            mejor.categoria,
+            mejor.termino if mejor.expresion else mejor.termino.replace(" ", "_"),
+            confianza,
+            frases,
         )
 
     # ----------------------------------------------------------------- pasos
 
     def _buscar(self, textos: list[str]) -> list[_Coincidencia]:
-        encontradas = [
-            _Coincidencia(i, i + len(palabras), " ".join(palabras), categoria)
+        return [
+            _Coincidencia(
+                i,
+                i + len(palabras),
+                " ".join(palabras),
+                categoria,
+                paquete=categoria.term_packages.get(" ".join(palabras), ""),
+            )
             for i, primera in enumerate(textos)
             for palabras, categoria in self._por_primera.get(primera, ())
             if tuple(textos[i : i + len(palabras)]) == palabras
         ]
+
+    def _quitados(self, textos: list[str]) -> list[str]:
+        """Dice qué términos del nombre quitó un paquete (nada en silencio)."""
+        if not self._reglas.removed_terms:
+            return []
+        frase = " ".join(textos)
+        return [
+            f"«{termino}» no cuenta: el paquete {paquete} lo quitó de «{categoria}»"
+            for termino, (categoria, paquete) in self._reglas.removed_terms.items()
+            if f" {termino} " in f" {frase} "
+        ]
+
+    def _expresiones(self, partes: list[str], largo: int) -> list[_Coincidencia]:
+        """Las expresiones regulares de las reglas (RE2, tiempo lineal) sobre el
+        nombre partido en palabras y unido con ``_``. Cubren el nombre entero."""
+        if not self._reglas.compiled_patterns:
+            return []
+        nombre = "_".join(partes)[:_MAX_NOMBRE]
+        indices = self._reglas.pattern_set.Match(nombre) or []
+        categorias = self._reglas.categories
+        patrones = self._reglas.compiled_patterns
+        return [
+            _Coincidencia(
+                0,
+                max(largo, 1),
+                patrones[i][1],
+                categorias[patrones[i][0]],
+                True,
+                patrones[i][2],
+            )
+            for i in sorted(indices)
+        ]
+
+    @staticmethod
+    def _sin_solapes(encontradas: list[_Coincidencia]) -> list[_Coincidencia]:
         # Si dos se solapan, manda la más larga; a igual largo, quedan las dos.
         return [
             c
@@ -244,15 +296,23 @@ class Classifier:
 
     @staticmethod
     def _describir(c: _Coincidencia, palabras: list[Palabra]) -> str:
+        if c.expresion:
+            que = f"la expresión «{c.termino}»"
+            return (
+                f"Coincide con {que}, que el paquete {c.paquete} marca como no sensible"
+                if c.categoria.level == "BAJO"
+                else f"Coincide con {que} ({c.categoria.label}, paquete {c.paquete})"
+            )
+        # El paquete que trajo el término, que puede no ser el de la categoría
+        paquete = c.paquete or c.categoria.package
         if c.categoria.level == "BAJO":
             frase = (
-                f"Coincide con «{c.termino}», que el paquete {c.categoria.package} "
-                "marca como no sensible"
+                f"Coincide con «{c.termino}», que el paquete {paquete} marca como no "
+                "sensible"
             )
         else:
             frase = (
-                f"Coincide con «{c.termino}» ({c.categoria.label}, paquete "
-                f"{c.categoria.package})"
+                f"Coincide con «{c.termino}» ({c.categoria.label}, paquete {paquete})"
             )
         cambios = []
         for p in palabras[c.inicio : c.fin]:

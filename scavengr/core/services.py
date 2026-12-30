@@ -1858,9 +1858,13 @@ class StatisticsAnalyzerService:
         80.0
     """
 
-    def __init__(self) -> None:
-        """Inicializa el servicio de análisis estadístico."""
-        self.sensitivity_service = SensitivityAnalyzerService()
+    def __init__(self, rules: "RuleSet | None" = None) -> None:
+        """Inicializa el servicio de análisis estadístico.
+
+        Args:
+            rules: Las reglas de clasificación; por defecto, las incluidas.
+        """
+        self.sensitivity_service = SensitivityAnalyzerService(rules)
 
     def analyze_schema(self, schema: DatabaseSchema) -> dict[str, Any]:
         """Genera análisis estadístico completo del schema.

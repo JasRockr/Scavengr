@@ -21,7 +21,7 @@ import os
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from scavengr.application.catalog_input import read_schema
 from scavengr.catalog import Catalog
@@ -39,6 +39,9 @@ from scavengr.core.services import (
 )
 from scavengr.infrastructure.exporters import OutputWriter
 from scavengr.utils.exceptions import ProcessingError, ScavengrError
+
+if TYPE_CHECKING:
+    from scavengr.rules import RuleSet
 
 logger = logging.getLogger(__name__)
 
@@ -101,11 +104,14 @@ class GenerateDictionary:
         ...     print(f"Generado: {result.entries_count} entradas")
     """
 
-    def __init__(self, config: dict[str, Any] | None = None):
+    def __init__(
+        self, config: dict[str, Any] | None = None, rules: "RuleSet | None" = None
+    ):
         """Inicializa el caso de uso.
 
         Args:
             config (Optional[Dict[str, Any]]): Configuración opcional.
+            rules: Las reglas de clasificación; por defecto, las incluidas.
         """
         self._input_warnings: list[str] = []
         self._output_warnings: list[str] = []
@@ -124,7 +130,7 @@ class GenerateDictionary:
         self._current_column = ""
         self.example_service = ExampleGeneratorService()
         self.module_service = ModuleClassifierService(default_module)
-        self.sensitivity_service = SensitivityAnalyzerService()
+        self.sensitivity_service = SensitivityAnalyzerService(rules)
         self.observation_service = ObservationGeneratorService()
         self.description_service = DescriptionGeneratorService()
 
