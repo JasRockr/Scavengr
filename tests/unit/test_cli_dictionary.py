@@ -109,7 +109,7 @@ class TestDictionaryCommand:
                     # Verificar resultado
                     assert result is True
                     MockGenerateDictionary.assert_called_once_with(
-                        config=mock_generation_config
+                        config=mock_generation_config, rules=None
                     )
                     mock_use_case.execute.assert_called_once_with(
                         input_path=str(input_file),
