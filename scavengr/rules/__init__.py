@@ -28,7 +28,7 @@ import functools
 import logging
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from importlib import resources
 from typing import Annotated, Any, Literal
 
@@ -97,7 +97,31 @@ def _validar_terminos(terminos: list[str]) -> list[str]:
     return terminos
 
 
+def _validar_palabras(palabras: list[str]) -> list[str]:
+    for palabra in palabras:
+        if not _PALABRA.fullmatch(palabra):
+            raise ValueError(
+                f"«{palabra}» no es una palabra válida: minúsculas y dígitos, sin "
+                "tildes ni espacios"
+            )
+    if len(set(palabras)) != len(palabras):
+        raise ValueError("hay palabras repetidas")
+    return palabras
+
+
+def _validar_abreviaturas(abreviaturas: dict[str, str]) -> dict[str, str]:
+    for corta, larga in abreviaturas.items():
+        if not _PALABRA.fullmatch(corta):
+            raise ValueError(f"«{corta}» no es una abreviatura válida: una palabra")
+        _validar_terminos([larga])
+        if corta in larga.split():
+            raise ValueError(f"«{corta}» no puede expandirse en sí misma")
+    return abreviaturas
+
+
 Terminos = Annotated[list[str], AfterValidator(_validar_terminos)]
+Palabras = Annotated[list[str], AfterValidator(_validar_palabras)]
+Abreviaturas = Annotated[dict[str, str], AfterValidator(_validar_abreviaturas)]
 
 
 class _Modelo(BaseModel):
@@ -133,6 +157,7 @@ class Category(_Modelo):
 
     level: Level
     priority: Annotated[int, Field(ge=0, le=1000)] = 0
+    about_person: bool = True
     label: Texto
     regulation: Texto
     retention: Texto
@@ -160,20 +185,10 @@ class RulePackage(_Modelo):
     sources: dict[Id, Source] = {}
     categories: dict[Id, Category] = {}
     extends: dict[Id, CategoryExtension] = {}
-    non_personal_context: list[str] = []
-
-    @field_validator("non_personal_context")
-    @classmethod
-    def _contexto(cls, palabras: list[str]) -> list[str]:
-        for palabra in palabras:
-            if not _PALABRA.fullmatch(palabra):
-                raise ValueError(
-                    f"«{palabra}» no es una palabra válida: minúsculas y dígitos, sin "
-                    "tildes ni espacios"
-                )
-        if len(set(palabras)) != len(palabras):
-            raise ValueError("hay palabras repetidas")
-        return palabras
+    non_personal_context: Palabras = []
+    non_personal_tables: Palabras = []
+    person_tables: Palabras = []
+    abbreviations: Abreviaturas = {}
 
 
 @dataclass(frozen=True)
@@ -190,6 +205,7 @@ class ResolvedCategory:
     sources: tuple[str, ...]
     terms: tuple[str, ...]
     package: str
+    about_person: bool = True
 
 
 @dataclass(frozen=True)
@@ -205,6 +221,9 @@ class RuleSet:
     non_personal_context: frozenset[str]
     documents: dict[str, Document]
     sources: dict[str, Source]
+    non_personal_tables: frozenset[str] = frozenset()
+    person_tables: frozenset[str] = frozenset()
+    abbreviations: dict[str, str] = field(default_factory=dict)
 
 
 # --------------------------------------------------------------------- lectura
@@ -331,6 +350,9 @@ def build_rules(packages: Sequence[RulePackage]) -> RuleSet:
     documentos: dict[str, Document] = {}
     fuentes: dict[str, Source] = {}
     contexto: list[str] = []
+    tablas_no_personales: list[str] = []
+    tablas_de_personas: list[str] = []
+    abreviaturas: dict[str, str] = {}
     por_defecto: tuple[str, str] | None = None
 
     for paquete in packages:
@@ -373,6 +395,12 @@ def build_rules(packages: Sequence[RulePackage]) -> RuleSet:
                 )
             por_defecto = (nombre, paquete.default_category)
         contexto.extend(paquete.non_personal_context)
+        tablas_no_personales.extend(paquete.non_personal_tables)
+        tablas_de_personas.extend(paquete.person_tables)
+        for corta, larga in paquete.abbreviations.items():
+            if corta in abreviaturas:
+                raise InvalidRules(f"{nombre}: la abreviatura «{corta}» ya existe")
+            abreviaturas[corta] = larga
 
     if por_defecto is None:
         raise InvalidRules("Ningún paquete fija default_category")
@@ -381,9 +409,21 @@ def build_rules(packages: Sequence[RulePackage]) -> RuleSet:
             f"{por_defecto[0]}: default_category «{por_defecto[1]}» no es una categoría"
         )
 
+    ambas = set(tablas_no_personales) & set(tablas_de_personas)
+    if ambas:
+        raise InvalidRules(
+            f"{sorted(ambas)} está en non_personal_tables y en person_tables"
+        )
     duenos: dict[str, str] = {}
     for clave, datos in categorias.items():
         for termino in datos["terms"]:
+            muertas = set(termino.split()) & set(abreviaturas)
+            if muertas:
+                raise InvalidRules(
+                    f"El término «{termino}» de «{clave}» usa la abreviatura "
+                    f"«{sorted(muertas)[0]}», que siempre se expande: nunca "
+                    "coincidiría; escríbelo con la palabra completa"
+                )
             if termino in duenos:
                 raise InvalidRules(
                     f"El término «{termino}» está en «{duenos[termino]}» y en "
@@ -416,6 +456,7 @@ def build_rules(packages: Sequence[RulePackage]) -> RuleSet:
                 sources=tuple(d["sources"]),
                 terms=tuple(d["terms"]),
                 package=d["package"],
+                about_person=d["about_person"],
             )
             for clave, d in categorias.items()
         },
@@ -423,6 +464,9 @@ def build_rules(packages: Sequence[RulePackage]) -> RuleSet:
         non_personal_context=frozenset(contexto),
         documents=documentos,
         sources=fuentes,
+        non_personal_tables=frozenset(tablas_no_personales),
+        person_tables=frozenset(tablas_de_personas),
+        abbreviations=abreviaturas,
     )
 
 

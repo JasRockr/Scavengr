@@ -130,7 +130,30 @@ CRÍTICO | Ley 1581 de 2012, art. 5 (datos sensibles) y art. 6 (su tratamiento e
 CRÍTICO | Ley 1581 de 2012, art. 5 (datos sensibles) y art. 6 (su tratamiento está prohibido salvo excepciones, como la autorización explícita del titular)
 ```
 
-Si una columna coincide con dos categorías del mismo nivel, gana la de mayor `priority`; a igual prioridad, la que se cargó primero. Un archivo de reglas se lee como entrada ajena: hasta 1 MiB, con `yaml.safe_load`, sin alias, anclas, fusiones ni claves repetidas, y un error (`InvalidRules`) que dice el archivo, la línea y la columna. Las reglas propias desde la CLI y el `.env`, con su formato documentado, llegan en la 0.6.0.
+`classify()` da la clasificación con su confianza (de 0 a 1: alta desde 0,8, media desde 0,5) y la explicación de cada paso; con el nombre de la tabla aplica además su contexto:
+
+```python
+from scavengr.core.services import SensitivityAnalyzerService
+
+svc = SensitivityAnalyzerService()
+for columna, tabla in [("nro_doc", "clientes"), ("nombre", "productos"), ("c1", "t")]:
+    c = svc.classify(columna, tabla)
+    print(f"{tabla}.{columna}: {c.level}, confianza {c.confidence} ({c.confidence_label})")
+    print(f"  {c.explanation}")
+```
+
+```text
+clientes.nro_doc: ALTO, confianza 0.9 (alta)
+  Coincide con «numero documento» (Dato personal (Ley 1581 de 2012, art. 3, lit. c), paquete co-ley1581); «nro» se leyó como abreviatura de «numero»; «doc» se leyó como abreviatura de «documento».
+productos.nombre: BAJO, confianza 0.75 (media)
+  Coincide con «nombre», pero la tabla «productos» no describe personas («producto»).
+t.c1: BAJO, confianza 0.4 (baja)
+  Ningún término de las reglas coincide con el nombre.
+```
+
+La confianza resume qué tan directa fue la evidencia, no es una probabilidad: sube con la parte del nombre que explica el término y con una tabla de personas, y baja con cada abreviatura, plural o palabra partida que hubo que interpretar. Un nombre opaco (`c1`) queda en BAJO con confianza baja: puede esconder cualquier cosa. `analyze_sensitivity()` devuelve lo mismo como diccionario, con `confianza`, `confianza_etiqueta` y `explicacion`.
+
+Si una columna coincide con dos categorías del mismo nivel, gana la de mayor `priority`; a igual prioridad, la que se cargó primero. Si dos términos se solapan, manda el más largo; por eso la categoría por defecto también tiene términos, los usos no sensibles de palabras sensibles (`palabra clave`, `huella carbono`). `base` trae además las abreviaturas (`abbreviations`), las tablas que no describen personas (`non_personal_tables`, que anulan las categorías con `about_person`) y las que sí (`person_tables`, que ganan si la tabla tiene de las dos). Un archivo de reglas se lee como entrada ajena: hasta 1 MiB, con `yaml.safe_load`, sin alias, anclas, fusiones ni claves repetidas, y un error (`InvalidRules`) que dice el archivo, la línea y la columna. Las reglas propias desde la CLI y el `.env`, con su formato documentado, llegan en la 0.6.0.
 
 ## Nombres de versiones anteriores
 

@@ -24,7 +24,6 @@ Author: Json Rivera
 """
 
 import re
-import unicodedata
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -32,6 +31,7 @@ from scavengr.core.entities import Column, DatabaseSchema
 
 if TYPE_CHECKING:
     from scavengr.rules import RuleSet
+    from scavengr.rules.engine import Classification
 
 
 @dataclass
@@ -918,12 +918,6 @@ class ModuleClassifierService:
 # docs/legal/fuentes.md. La Ley 1581 no define dato público, semiprivado ni privado:
 # esa clasificación es de la Ley 1266 de 2008, y el Decreto 1377 define el dato
 # público.
-_SUGERENCIA = (
-    "Sugerencia basada en el nombre de la columna; no reemplaza la revisión del "
-    "responsable del tratamiento."
-)
-
-
 def _documentos_legales(reglas: "RuleSet") -> dict[str, dict[str, str | None]]:
     return {
         clave: {
@@ -957,30 +951,15 @@ else:
         }
 
 
-def _tokens(column_name: str) -> list[str]:
-    """``NumeroDocumento`` -> [numero, documento]; ``dirección_IP`` -> [direccion,
-    ip]."""
-    sin_tildes = "".join(
-        c
-        for c in unicodedata.normalize("NFKD", column_name)
-        if not unicodedata.combining(c)
-    )
-    tokens: list[str] = []
-    for parte in re.split(r"[^A-Za-z0-9]+", sin_tildes):
-        tokens.extend(
-            t.lower()
-            for t in re.findall(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|\d+", parte)
-        )
-    return tokens
-
-
 class SensitivityAnalyzerService:
-    """Sugiere el nivel de sensibilidad de una columna a partir de su nombre.
+    """Sugiere el nivel de sensibilidad de una columna por su nombre y su tabla.
 
-    Niveles: CRÍTICO, ALTO, MEDIO y BAJO. Las categorías citan la Ley 1581 de 2012
-    (Colombia), la Ley 1266 de 2008, el Decreto 1377 de 2013, el RGPD, la LOPDGDD
-    (España) y PCI DSS, según el tipo de dato. Es una sugerencia por el nombre: no lee
-    los datos ni reemplaza la revisión del responsable del tratamiento.
+    Niveles: CRÍTICO, ALTO, MEDIO y BAJO, con una confianza de 0 a 1 y la explicación
+    de cada paso. Las categorías citan la Ley 1581 de 2012 (Colombia), la Ley 1266 de
+    2008, el Decreto 1377 de 2013, el RGPD, la LOPDGDD (España) y PCI DSS, según el
+    tipo de dato, desde los paquetes de reglas (``scavengr.rules``). Es una
+    sugerencia: no lee los datos ni reemplaza la revisión del responsable del
+    tratamiento.
 
     Examples:
         >>> service = SensitivityAnalyzerService()
@@ -996,38 +975,52 @@ class SensitivityAnalyzerService:
             rules: Reglas de ``scavengr.rules`` (``build_rules``); por defecto, las de
                 los paquetes incluidos (``default_rules()``).
         """
-        if rules is None:
-            from scavengr.rules import default_rules
+        from scavengr.rules import default_rules
+        from scavengr.rules.engine import Classifier
 
-            rules = default_rules()
-        self._reglas = rules
-        # (palabras del término, categoría), en el orden de carga
-        self._terminos = [
-            (tuple(termino.split()), categoria.name)
-            for categoria in self._reglas.categories.values()
-            for termino in categoria.terms
-        ]
+        self._clasificador = Classifier(rules if rules is not None else default_rules())
+
+    def classify(
+        self,
+        column_name: str,
+        table_name: str | None = None,
+        data_type: str | None = None,
+    ) -> "Classification":
+        """Sugiere la sensibilidad de una columna, con confianza y explicación.
+
+        Args:
+            column_name: Nombre de la columna.
+            table_name: Nombre de la tabla (con o sin esquema). Sin él no se aplica
+                el contexto de la tabla (``nombre`` en ``productos``).
+            data_type: Tipo de dato; reservado, todavía no cambia el resultado.
+
+        Examples:
+            >>> svc = SensitivityAnalyzerService()
+            >>> c = svc.classify("nro_documento", "clientes")
+            >>> c.level, c.confidence_label
+            ('ALTO', 'alta')
+            >>> svc.classify("nombre", "productos").level
+            'BAJO'
+        """
+        return self._clasificador.classify(column_name, table_name, data_type)
 
     def analyze_sensitivity(
-        self, column_name: str, data_type: str = ""
+        self, column_name: str, data_type: str = "", table_name: str | None = None
     ) -> dict[str, str]:
-        """Sugiere el nivel de sensibilidad de una columna por su nombre.
-
-        Separa el nombre en palabras (snake_case, camelCase, PascalCase, sin tildes) y
-        busca términos de una o varias palabras. Si dos coinciden y uno contiene al
-        otro, manda el más largo (``direccion_ip`` es una IP, no una dirección). Si una
-        palabra indica que la columna no es de una persona (``genero_producto``,
-        ``ips_count``), la coincidencia se descarta y las observaciones lo explican.
+        """Lo mismo que :meth:`classify`, como diccionario.
 
         Args:
             column_name (str): Nombre de la columna.
-            data_type (str): Tipo de dato (no se usa todavía).
+            data_type (str): Tipo de dato (reservado).
+            table_name (str | None): Nombre de la tabla, si se conoce.
 
         Returns:
             Dict[str, str]: ``nivel``, ``categoria``, ``normativa``, ``retencion``,
-            ``observaciones``, ``termino`` (el término que coincidió, o vacío) y
-            ``fuentes`` (identificadores de ``FUENTES_LEGALES`` separados por espacios;
-            el detalle de cada uno, con su cita literal, en docs/legal/fuentes.md).
+            ``observaciones``, ``termino`` (el término que decidió, o vacío),
+            ``fuentes`` (identificadores de ``FUENTES_LEGALES`` separados por
+            espacios; el detalle, con su cita literal, en docs/legal/fuentes.md),
+            ``confianza`` (``"0.95"``), ``confianza_etiqueta`` (alta, media o baja)
+            y ``explicacion``.
 
         Examples:
             >>> SensitivityAnalyzerService().analyze_sensitivity(
@@ -1039,66 +1032,7 @@ class SensitivityAnalyzerService:
             ... )["nivel"]
             'BAJO'
         """
-        tokens = _tokens(column_name)
-        coincidencias = []
-        for palabras, categoria in self._terminos:
-            n = len(palabras)
-            for inicio in range(len(tokens) - n + 1):
-                if tuple(tokens[inicio : inicio + n]) == palabras:
-                    coincidencias.append((inicio, inicio + n, palabras, categoria))
-
-        # El término más largo manda sobre los que contiene
-        coincidencias = [
-            c
-            for c in coincidencias
-            if not any(
-                o[0] <= c[0] and c[1] <= o[1] and (o[1] - o[0]) > (c[1] - c[0])
-                for o in coincidencias
-            )
-        ]
-
-        defecto = self._reglas.default_category
-        if not coincidencias:
-            return self._resultado(defecto, "")
-
-        # Manda el nivel más alto; a igual nivel, la mayor prioridad; a igual
-        # prioridad, la categoría cargada primero (max se queda con la primera).
-        categorias = self._reglas.categories
-        mejor = max(
-            coincidencias,
-            key=lambda c: (
-                _ORDEN_NIVEL[categorias[c[3]].level],
-                categorias[c[3]].priority,
-            ),
-        )
-        termino = " ".join(mejor[2])
-
-        contexto = [t for t in tokens if t in self._reglas.non_personal_context]
-        if contexto:
-            resultado = self._resultado(defecto, "")
-            resultado["observaciones"] = (
-                f"Coincide con «{termino}», pero «{contexto[0]}» indica que la "
-                "columna no "
-                f"describe a una persona. {resultado['observaciones']}"
-            )
-            return resultado
-
-        return self._resultado(mejor[3], termino.replace(" ", "_"))
-
-    def _resultado(self, categoria: str, termino: str) -> dict[str, str]:
-        c = self._reglas.categories[categoria]
-        return {
-            "nivel": c.level,
-            "categoria": c.label,
-            "normativa": c.regulation,
-            "retencion": c.retention,
-            "observaciones": f"{c.observations} {_SUGERENCIA}",
-            "termino": termino,
-            "fuentes": " ".join(c.sources),
-        }
-
-
-_ORDEN_NIVEL = {"BAJO": 0, "MEDIO": 1, "ALTO": 2, "CRÍTICO": 3}
+        return self.classify(column_name, table_name, data_type or None).as_dict()
 
 
 class ObservationGeneratorService:
@@ -2230,7 +2164,9 @@ class StatisticsAnalyzerService:
 
         for table in tables:
             for column in table.columns:
-                result = self.sensitivity_service.analyze_sensitivity(column.name)
+                result = self.sensitivity_service.analyze_sensitivity(
+                    column.name, column.type, table.name
+                )
                 nivel = result.get("nivel", "BAJO")
 
                 sensitivity_distribution[nivel] = (
@@ -2399,7 +2335,9 @@ class StatisticsAnalyzerService:
         critical_count = 0
         for table in tables:
             for column in table.columns:
-                result = self.sensitivity_service.analyze_sensitivity(column.name)
+                result = self.sensitivity_service.analyze_sensitivity(
+                    column.name, column.type, table.name
+                )
                 if result.get("nivel") == "CRÍTICO":
                     critical_count += 1
 

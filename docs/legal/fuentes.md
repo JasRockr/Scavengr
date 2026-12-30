@@ -1,9 +1,9 @@
 # Fuentes legales
 
-Scavengr sugiere la sensibilidad de cada columna a partir de su nombre y le pone una categoría legal (en el diccionario, el campo `SENSIBILIDAD`; en la librería, `SensitivityAnalyzerService.analyze_sensitivity`). Esta página dice de dónde sale cada cita, con el texto literal consultado, la URL y la huella SHA-256 del documento descargado. Así puedes comprobar qué se leyó y cuándo.
+Scavengr sugiere la sensibilidad de cada columna a partir de su nombre y el de su tabla, y le pone una categoría legal (en el diccionario, el campo `SENSIBILIDAD`; en la librería, `SensitivityAnalyzerService.analyze_sensitivity`). Esta página dice de dónde sale cada cita, con el texto literal consultado, la URL y la huella SHA-256 del documento descargado. Así puedes comprobar qué se leyó y cuándo.
 
 !!! warning "Es una sugerencia, no un dictamen"
-    La clasificación se basa en el nombre de la columna: Scavengr no lee los datos. No reemplaza la revisión del responsable del tratamiento ni la de un abogado o del oficial de protección de datos.
+    La clasificación se basa en el nombre de la columna y el de su tabla: Scavengr no lee los datos. No reemplaza la revisión del responsable del tratamiento ni la de un abogado o del oficial de protección de datos.
 
 Regla del proyecto: no se cita nada que no se haya leído en el texto oficial. Si algo no se puede verificar, se dice aquí y en la propia etiqueta.
 

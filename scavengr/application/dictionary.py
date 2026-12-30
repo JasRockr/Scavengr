@@ -332,9 +332,9 @@ class GenerateDictionary:
                 else (self.config.get("source_system") or "Sistema Origen")
             ),
             "MODULO": self.module_service.classify_module(table.name),
-            "SENSIBILIDAD": self.sensitivity_service.analyze_sensitivity(
-                column.name
-            ).get("nivel", "BAJO"),
+            "SENSIBILIDAD": self.sensitivity_service.classify(
+                column.name, table.name, column.type
+            ).level,
             "OBSERVACIONES": self._observations(table, column, relationship),
         }
 
