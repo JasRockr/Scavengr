@@ -1873,6 +1873,8 @@ class StatisticsAnalyzerService:
         """
         tables = schema.tables
         relationships = schema.relationships
+        # Una sola clasificación por columna, para la seguridad y las recomendaciones
+        self._clasificaciones = self._clasificar(tables)
 
         return {
             "resumen_general": self._generate_general_summary(tables, relationships),
@@ -2161,22 +2163,32 @@ class StatisticsAnalyzerService:
 
         critical_fields = []
         high_sensitivity_fields = []
+        confidence_distribution = {"alta": 0, "media": 0, "baja": 0}
+        sensitive_columns: list[dict[str, Any]] = []
+        to_review: list[dict[str, Any]] = []
 
-        for table in tables:
-            for column in table.columns:
-                result = self.sensitivity_service.analyze_sensitivity(
-                    column.name, column.type, table.name
-                )
-                nivel = result.get("nivel", "BAJO")
+        for table, column, clasificacion in self._clasificaciones_de(tables):
+            nivel = clasificacion.level
+            sensitivity_distribution[nivel] = sensitivity_distribution.get(nivel, 0) + 1
+            confidence_distribution[clasificacion.confidence_label] += 1
+            detalle = {
+                "tabla": table.name,
+                "columna": column.name,
+                "nivel": nivel,
+                "confianza": clasificacion.confidence_label,
+                "confianza_valor": clasificacion.confidence,
+                "explicacion": clasificacion.explanation,
+            }
+            if nivel != "BAJO":
+                sensitive_columns.append(detalle)
+            elif clasificacion.confidence_label == "baja":
+                # Un nombre que no se entiende puede esconder cualquier cosa
+                to_review.append(detalle)
 
-                sensitivity_distribution[nivel] = (
-                    sensitivity_distribution.get(nivel, 0) + 1
-                )
-
-                if nivel == "CRÍTICO":
-                    critical_fields.append(f"{table.name}.{column.name}")
-                elif nivel == "ALTO":
-                    high_sensitivity_fields.append(f"{table.name}.{column.name}")
+            if nivel == "CRÍTICO":
+                critical_fields.append(f"{table.name}.{column.name}")
+            elif nivel == "ALTO":
+                high_sensitivity_fields.append(f"{table.name}.{column.name}")
 
         total_columns = sum(len(t.columns) for t in tables)
 
@@ -2198,12 +2210,40 @@ class StatisticsAnalyzerService:
                 "cantidad": len(high_sensitivity_fields),
                 "ejemplos": high_sensitivity_fields[:10],
             },
+            "distribucion_confianza": confidence_distribution,
+            # Cada columna en MEDIO o más, con su confianza y su explicación
+            "columnas_sensibles": sensitive_columns,
+            # Columnas en BAJO con confianza baja: revisarlas a mano
+            "revisar": to_review,
             "score_seguridad": (
                 round((sensitivity_distribution["BAJO"] / total_columns * 100), 2)
                 if total_columns
                 else 0
             ),
         }
+
+    def _clasificar(self, tables: list[Any]) -> list[tuple[Any, Any, "Classification"]]:
+        return [
+            (
+                table,
+                column,
+                self.sensitivity_service.classify(column.name, table.name, column.type),
+            )
+            for table in tables
+            for column in table.columns
+        ]
+
+    def _clasificaciones_de(
+        self, tables: list[Any]
+    ) -> list[tuple[Any, Any, "Classification"]]:
+        """Las clasificaciones de ``analyze`` si son de estas tablas; si no (un
+        análisis suelto), las calcula."""
+        guardadas = getattr(self, "_clasificaciones", None)
+        if guardadas is not None and [id(t) for t in tables] == list(
+            dict.fromkeys(id(t) for t, _, _ in guardadas)
+        ):
+            return list(guardadas)
+        return self._clasificar(tables)
 
     def _analyze_normalization(self, tables: list[Any]) -> dict[str, Any]:
         """Analiza el nivel de normalización de la base de datos.
@@ -2332,14 +2372,9 @@ class StatisticsAnalyzerService:
             )
 
         # Recomendación: Datos sensibles
-        critical_count = 0
-        for table in tables:
-            for column in table.columns:
-                result = self.sensitivity_service.analyze_sensitivity(
-                    column.name, column.type, table.name
-                )
-                if result.get("nivel") == "CRÍTICO":
-                    critical_count += 1
+        critical_count = sum(
+            1 for _, _, c in self._clasificaciones_de(tables) if c.level == "CRÍTICO"
+        )
 
         if critical_count > 0:
             recommendations.append(

@@ -190,6 +190,8 @@ class OutputWriter:
                 "FUENTE_CAPTURA": 15,
                 "MODULO": 20,
                 "SENSIBILIDAD": 12,
+                "CONFIANZA": 11,
+                "EXPLICACION_SENSIBILIDAD": 50,
                 "OBSERVACIONES": 40,
             }
 
@@ -202,7 +204,12 @@ class OutputWriter:
                     ws.column_dimensions[col_letter].width = 15
 
             # Configurar wrap text para columnas largas
-            wrap_columns = ["DESCRIPCION", "CRITERIOS_CALIDAD", "OBSERVACIONES"]
+            wrap_columns = [
+                "DESCRIPCION",
+                "CRITERIOS_CALIDAD",
+                "EXPLICACION_SENSIBILIDAD",
+                "OBSERVACIONES",
+            ]
 
             for header in wrap_columns:
                 if header in headers:
