@@ -1,4 +1,4 @@
-"""El catálogo ``scavengr.catalog/v1`` que produce ``extract`` contra el laboratorio.
+"""El catálogo ``scavengr.catalog/v2`` que produce ``extract`` contra el laboratorio.
 
 Los catálogos dorados de ``tests/fixtures/catalog/`` son la salida real de cada motor
 con cada usuario. Si una extracción cambia, esta prueba lo muestra: se revisa y, si el
@@ -15,13 +15,13 @@ import pytest
 from scavengr.application import ExtractMetadata
 from scavengr.config.env_config import EnvConfigManager
 
-from .conftest import LAB
+from .conftest import LAB, escribir_dorado
 
 pytestmark = pytest.mark.lab
 
 RAIZ = Path(__file__).resolve().parents[3]
 DORADOS = RAIZ / "tests" / "fixtures" / "catalog"
-ESQUEMA = RAIZ / "schemas" / "catalog" / "v1.json"
+ESQUEMA = RAIZ / "schemas" / "catalog" / "v2.json"
 MOTOR = {"postgres": "postgresql", "mariadb": "mysql", "mssql": "mssql"}
 CASOS = [(m, u) for m in ("postgres", "mariadb", "mssql") for u in ("lector", "admin")]
 # SQL Server nombra las restricciones sin nombre explícito con un sufijo aleatorio
@@ -102,10 +102,8 @@ def test_catalogo_del_laboratorio(lab_env_file, tmp_path, motor, usuario):
 
     dorado = DORADOS / f"{MOTOR[motor]}_{usuario}.json"
     if os.environ.get("SCAVENGR_REGENERAR_DORADOS") == "1":
-        dorado.parent.mkdir(parents=True, exist_ok=True)
-        dorado.write_text(
+        escribir_dorado(
+            dorado,
             json.dumps(_estable(datos, motor), indent=2, ensure_ascii=False) + "\n",
-            encoding="utf-8",
-            newline="\n",
         )
     assert _estable(datos, motor) == json.loads(dorado.read_text(encoding="utf-8"))

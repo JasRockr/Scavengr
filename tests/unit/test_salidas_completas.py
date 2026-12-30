@@ -6,7 +6,7 @@ los mostraba, y el valor por defecto salía limpiado como en el DBML (``((0))`` 
 ``(0)``). Decisión del autor: mostrarlos antes de la 0.5.0, y el default con el texto
 del motor.
 
-- Diccionario (una fila por columna, los mismos 19 campos): ``OBSERVACIONES`` dice en
+- Diccionario (una fila por columna, los mismos 21 campos): ``OBSERVACIONES`` dice en
   qué índices está la columna (por nombre de columna, por una expresión que la nombra o
   en el ``INCLUDE``) y el comentario de su tabla.
 - Informe: la sección ``estructura`` (JSON) y la hoja "Estructura" (Excel) con el tipo,
@@ -112,9 +112,9 @@ class TestDiccionario:
         saldo = _filas(cat, tmp_path)[("public.clientes", "saldo")]["OBSERVACIONES"]
         assert "🔧 Default: ((0))" in saldo
 
-    def test_sigue_con_19_campos(self, cat, tmp_path):
+    def test_sigue_con_21_campos(self, cat, tmp_path):
         fila = _filas(cat, tmp_path)[("public.clientes", "id")]
-        assert len(fila) == 19
+        assert len(fila) == 21
 
 
 class TestInforme:

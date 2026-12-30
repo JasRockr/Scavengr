@@ -27,6 +27,7 @@ from sqlalchemy import Engine
 from sqlalchemy.engine import URL
 
 import scavengr as sg
+from scavengr.application.classification import classify_catalog
 from scavengr.infrastructure.source import ScanResult
 from scavengr.utils import exceptions as E
 from tests.unit.fuente_falsa import catalogo, col, fk, tabla
@@ -164,7 +165,7 @@ class TestNombresViejos:
 class TestScan:
     def test_con_la_configuracion(self, fuente, cat):
         config = {"type": "postgresql", "host": "h", "name": "scv", "user": "u"}
-        assert sg.scan(config) == cat
+        assert sg.scan(config) == classify_catalog(cat)
         fuente["crear"].assert_called_once_with(config)
         fuente["scan"].assert_called_once()
         fuente["engine"].dispose.assert_called_once()  # el Engine propio se libera
@@ -231,7 +232,7 @@ class TestScan:
         engine = mock.MagicMock(spec=Engine, name="engine_propio")
         engine.dialect = mock.MagicMock(name="dialecto")
         engine.dialect.name = "mssql"
-        assert sg.scan(engine) == cat
+        assert sg.scan(engine) == classify_catalog(cat)
         fuente["crear"].assert_not_called()
         engine.dispose.assert_not_called()  # es de quien llama
 

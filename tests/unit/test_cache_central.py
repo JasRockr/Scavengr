@@ -263,7 +263,7 @@ def test_extract_con_cache_usa_la_carpeta_central(cache_dir, tmp_path, monkeypat
 
 
 class TestCatalogoEnLaCache:
-    """Formato 8: la caché guarda el catálogo scavengr.catalog/v1 entero."""
+    """Formato 8: la caché guarda el catálogo scavengr.catalog/v2 entero."""
 
     def test_la_segunda_vez_no_se_conecta(self, cache_dir, tmp_path):
         primero, _ = _extraer_con_cache(
@@ -285,7 +285,7 @@ class TestCatalogoEnLaCache:
         datos = json.loads(archivo.read_text(encoding="utf-8"))
 
         assert datos["format_version"] == 8
-        assert datos["metadata"]["catalog"]["schema_version"] == "scavengr.catalog/v1"
+        assert datos["metadata"]["catalog"]["schema_version"] == "scavengr.catalog/v2"
         assert datos["metadata"]["catalog"]["tables"][0]["name"] == "t"
         assert "secreto" not in archivo.read_text(encoding="utf-8")
 
