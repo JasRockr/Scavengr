@@ -69,6 +69,15 @@ DB_PASSWORD=cambia-esta-contraseña
 # OUTPUT_FILE_PREFIX=diccionario_datos
 
 # ---------------------------------------------------------------------------
+# Reglas de clasificación (opcional)
+# ---------------------------------------------------------------------------
+
+# Reglas propias en YAML (scavengr.rules/v1) que se suman a las incluidas en extract,
+# dictionary y report. Varios archivos, separados por comas; --rules las reemplaza.
+# Detalle: https://scavengr.jsonrivera.dev/docs/guide/rules/
+# SCAVENGR_RULES=reglas/mi-empresa.yaml
+
+# ---------------------------------------------------------------------------
 # Estas NO van en un .env
 # ---------------------------------------------------------------------------
 # Las lee la consola del proceso, no la configuración de la conexión: escritas aquí no

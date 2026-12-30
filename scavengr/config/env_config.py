@@ -249,6 +249,22 @@ class EnvConfigManager:
             if variable in self._values
         ]
 
+    def get_rule_paths(self) -> list[str]:
+        """Los archivos de reglas propias de ``SCAVENGR_RULES``, separados por comas,
+        con las variables de entorno y ``~`` expandidas.
+
+        Raises:
+            ConfigError: Si una ruta usa una variable que no está definida.
+        """
+        from scavengr.utils.validators import expand_path
+
+        valor = self._get("SCAVENGR_RULES", "") or ""
+        return [
+            expand_path(ruta.strip(), "SCAVENGR_RULES")
+            for ruta in str(valor).split(",")
+            if ruta.strip()
+        ]
+
     def get_generation_config(self) -> dict[str, Any]:
         """Obtener configuración para generación de diccionarios: el nombre del
         sistema de origen y el prefijo de los archivos de salida."""
