@@ -28,7 +28,7 @@ Son salidas reales de la CLI, que `scripts/capturas_pagina.py` regenera contra e
 
 Scavengr está en alfa. En octubre de 2026 hice una [auditoría técnica](https://github.com/JasRockr/Scavengr/blob/main/docs/auditoria-tecnica/README.md) con un laboratorio de bases reales y encontré fallos que daban resultados incorrectos sin avisar. La versión actual, la 0.5.0, los corrige, cada uno con una prueba contra bases reales, y convierte a Scavengr en una librería: los metadatos en un contrato versionado (`scavengr.catalog/v1`), leídos con SQLAlchemy y usables desde Python con `import scavengr as sg`. Ahora está en curso la Fase 2 (0.6.0): reglas de clasificación configurables, confianza y explicación de cada clasificación, y muestreo opcional de valores. El detalle está en el [CHANGELOG](https://github.com/JasRockr/Scavengr/blob/main/CHANGELOG.md). Sigue abierto:
 
-- **Clasificación de sensibilidad:** se basa solo en el nombre de la columna y en un vocabulario fijo que trae Scavengr (paquetes de reglas en YAML): un nombre que no está en el catálogo queda en BAJO. Las reglas configurables y el muestreo opcional de valores llegan en la 0.6.0, con la Fase 2 (C5). Las citas legales de cada categoría y sus fuentes están en [Fuentes legales](https://scavengr.jsonrivera.dev/docs/legal/fuentes/).
+- **Clasificación de sensibilidad:** se decide por los nombres, sin leer los datos, con un vocabulario fijo que trae Scavengr (paquetes de reglas en YAML): un nombre que el vocabulario no reconoce queda en BAJO. Las reglas configurables y el muestreo opcional de valores llegan en la 0.6.0, con la Fase 2 (C5). Las citas legales de cada categoría y sus fuentes están en [Fuentes legales](https://scavengr.jsonrivera.dev/docs/legal/fuentes/).
 
 ## Instalación
 
@@ -154,7 +154,7 @@ Revisa el archivo con la gramática completa de DBML (con [pydbml](https://pypi.
 
 Genera una fila por columna con 19 campos: `TABLA`, `NOMBRE_DATO`, `TIPO_DE_DATO`, `LONGITUD`, `DESCRIPCION`, `REGEX`, `MASCARA`, `CRITERIOS_CALIDAD`, `TABLA_MAESTRA`, `CAMPO_MAESTRO`, `TIPO_RELACION`, `ES_MAESTRA`, `ES_PK`, `ES_NULLABLE`, `EJEMPLOS_VALIDOS`, `FUENTE_CAPTURA`, `MODULO`, `SENSIBILIDAD` y `OBSERVACIONES`.
 
-La sensibilidad va de `BAJO` a `CRÍTICO` (`BAJO`, `MEDIO`, `ALTO`, `CRÍTICO`) y se decide por el nombre de la columna; Scavengr no lee los datos.
+La sensibilidad va de `BAJO` a `CRÍTICO` (`BAJO`, `MEDIO`, `ALTO`, `CRÍTICO`) y se decide por el nombre de la columna y el de su tabla; Scavengr no lee los datos.
 
 `dictionary` y `report` leen el DBML de `extract` o su catálogo JSON (`-i esquema.json`); dan lo mismo. En el diccionario, `OBSERVACIONES` dice además en qué índices está cada columna y el comentario de su tabla, y el valor por defecto va tal como lo da el motor. Repiten los avisos del catálogo que afectan su salida, como los valores por defecto que el usuario no puede ver.
 
