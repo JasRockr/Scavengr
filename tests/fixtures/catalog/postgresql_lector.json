@@ -32,7 +32,8 @@
             "explanation": "Coincide con «id», que el paquete base marca como no sensible.",
             "sources": [],
             "package": "base",
-            "term": "id"
+            "term": "id",
+            "evidence": null
           }
         },
         {
@@ -54,7 +55,8 @@
               "rgpd-art4p1"
             ],
             "package": "co-ley1581",
-            "term": "nombre"
+            "term": "nombre",
+            "evidence": null
           }
         },
         {
@@ -76,7 +78,8 @@
               "rgpd-art4p1"
             ],
             "package": "co-ley1581",
-            "term": "apellido"
+            "term": "apellido",
+            "evidence": null
           }
         },
         {
@@ -98,7 +101,8 @@
               "rgpd-art4p1"
             ],
             "package": "co-ley1581",
-            "term": "email"
+            "term": "email",
+            "evidence": null
           }
         },
         {
@@ -120,7 +124,8 @@
               "rgpd-art4p1"
             ],
             "package": "co-ley1581",
-            "term": "telefono"
+            "term": "telefono",
+            "evidence": null
           }
         },
         {
@@ -142,7 +147,8 @@
               "rgpd-art4p1"
             ],
             "package": "co-ley1581",
-            "term": "numero_documento"
+            "term": "numero_documento",
+            "evidence": null
           }
         },
         {
@@ -164,7 +170,8 @@
               "rgpd-art4p1"
             ],
             "package": "co-ley1581",
-            "term": "fecha_nacimiento"
+            "term": "fecha_nacimiento",
+            "evidence": null
           }
         },
         {
@@ -186,7 +193,8 @@
               "pci-3-5-1"
             ],
             "package": "pci",
-            "term": "tarjeta_credito"
+            "term": "tarjeta_credito",
+            "evidence": null
           }
         },
         {
@@ -208,7 +216,8 @@
               "rgpd-art4p1"
             ],
             "package": "co-ley1581",
-            "term": "direccion"
+            "term": "direccion",
+            "evidence": null
           }
         },
         {
@@ -225,7 +234,8 @@
             "explanation": "Ningún término de las reglas coincide con el nombre.",
             "sources": [],
             "package": "base",
-            "term": null
+            "term": null,
+            "evidence": null
           }
         },
         {
@@ -248,7 +258,8 @@
               "rgpd-art4p1"
             ],
             "package": "co-ley1581",
-            "term": "saldo"
+            "term": "saldo",
+            "evidence": null
           }
         }
       ],
@@ -304,7 +315,8 @@
             "explanation": "Coincide con «id», que el paquete base marca como no sensible.",
             "sources": [],
             "package": "base",
-            "term": "id"
+            "term": "id",
+            "evidence": null
           }
         },
         {
@@ -321,7 +333,8 @@
             "explanation": "Ningún término de las reglas coincide con el nombre.",
             "sources": [],
             "package": "base",
-            "term": null
+            "term": null,
+            "evidence": null
           }
         },
         {
@@ -338,7 +351,8 @@
             "explanation": "Ningún término de las reglas coincide con el nombre.",
             "sources": [],
             "package": "base",
-            "term": null
+            "term": null,
+            "evidence": null
           }
         }
       ],
@@ -369,7 +383,8 @@
             "explanation": "Coincide con «id», que el paquete base marca como no sensible.",
             "sources": [],
             "package": "base",
-            "term": "id"
+            "term": "id",
+            "evidence": null
           }
         },
         {
@@ -386,7 +401,8 @@
             "explanation": "Ningún término de las reglas coincide con el nombre.",
             "sources": [],
             "package": "base",
-            "term": null
+            "term": null,
+            "evidence": null
           }
         },
         {
@@ -403,7 +419,8 @@
             "explanation": "Ningún término de las reglas coincide con el nombre.",
             "sources": [],
             "package": "base",
-            "term": null
+            "term": null,
+            "evidence": null
           }
         }
       ],
@@ -434,7 +451,8 @@
             "explanation": "Ningún término de las reglas coincide con el nombre.",
             "sources": [],
             "package": "base",
-            "term": null
+            "term": null,
+            "evidence": null
           }
         },
         {
@@ -457,7 +475,8 @@
               "rgpd-art4p1"
             ],
             "package": "co-ley1581",
-            "term": "salario"
+            "term": "salario",
+            "evidence": null
           }
         },
         {
@@ -480,7 +499,8 @@
               "lopdgdd-art9"
             ],
             "package": "co-ley1581",
-            "term": "religion"
+            "term": "religion",
+            "evidence": null
           }
         },
         {
@@ -503,7 +523,8 @@
               "lopdgdd-art9"
             ],
             "package": "co-ley1581",
-            "term": "eps"
+            "term": "eps",
+            "evidence": null
           }
         }
       ],
@@ -539,7 +560,8 @@
             "explanation": "Coincide con «id», que el paquete base marca como no sensible.",
             "sources": [],
             "package": "base",
-            "term": "id"
+            "term": "id",
+            "evidence": null
           }
         },
         {
@@ -561,7 +583,8 @@
               "rgpd-art4p1"
             ],
             "package": "co-ley1581",
-            "term": "numero_documento"
+            "term": "numero_documento",
+            "evidence": null
           }
         },
         {
@@ -583,7 +606,8 @@
               "rgpd-art4p1"
             ],
             "package": "co-ley1581",
-            "term": "correo_electronico"
+            "term": "correo_electronico",
+            "evidence": null
           }
         },
         {
@@ -600,7 +624,8 @@
             "explanation": "Ningún término de las reglas coincide con el nombre.",
             "sources": [],
             "package": "base",
-            "term": null
+            "term": null,
+            "evidence": null
           }
         }
       ],
@@ -648,7 +673,8 @@
             "explanation": "Coincide con «id», que el paquete base marca como no sensible.",
             "sources": [],
             "package": "base",
-            "term": "id"
+            "term": "id",
+            "evidence": null
           }
         },
         {
@@ -665,7 +691,8 @@
             "explanation": "Ningún término de las reglas coincide con el nombre.",
             "sources": [],
             "package": "base",
-            "term": null
+            "term": null,
+            "evidence": null
           }
         },
         {
@@ -682,7 +709,8 @@
             "explanation": "Ningún término de las reglas coincide con el nombre.",
             "sources": [],
             "package": "base",
-            "term": null
+            "term": null,
+            "evidence": null
           }
         },
         {
@@ -699,7 +727,8 @@
             "explanation": "Ningún término de las reglas coincide con el nombre.",
             "sources": [],
             "package": "base",
-            "term": null
+            "term": null,
+            "evidence": null
           }
         }
       ],
@@ -748,7 +777,8 @@
             "explanation": "Coincide con «id», que el paquete base marca como no sensible.",
             "sources": [],
             "package": "base",
-            "term": "id"
+            "term": "id",
+            "evidence": null
           }
         },
         {
@@ -765,7 +795,8 @@
             "explanation": "Ningún término de las reglas coincide con el nombre.",
             "sources": [],
             "package": "base",
-            "term": null
+            "term": null,
+            "evidence": null
           }
         },
         {
@@ -782,7 +813,8 @@
             "explanation": "Ningún término de las reglas coincide con el nombre.",
             "sources": [],
             "package": "base",
-            "term": null
+            "term": null,
+            "evidence": null
           }
         }
       ],
@@ -827,7 +859,8 @@
             "explanation": "Coincide con «id», que el paquete base marca como no sensible.",
             "sources": [],
             "package": "base",
-            "term": "id"
+            "term": "id",
+            "evidence": null
           }
         },
         {
@@ -844,7 +877,8 @@
             "explanation": "Coincide con «id», que el paquete base marca como no sensible.",
             "sources": [],
             "package": "base",
-            "term": "id"
+            "term": "id",
+            "evidence": null
           }
         },
         {
@@ -861,7 +895,8 @@
             "explanation": "Ningún término de las reglas coincide con el nombre.",
             "sources": [],
             "package": "base",
-            "term": null
+            "term": null,
+            "evidence": null
           }
         },
         {
@@ -878,7 +913,8 @@
             "explanation": "Ningún término de las reglas coincide con el nombre.",
             "sources": [],
             "package": "base",
-            "term": null
+            "term": null,
+            "evidence": null
           }
         }
       ],
@@ -939,7 +975,8 @@
             "explanation": "Coincide con «id», que el paquete base marca como no sensible.",
             "sources": [],
             "package": "base",
-            "term": "id"
+            "term": "id",
+            "evidence": null
           }
         },
         {
@@ -956,7 +993,8 @@
             "explanation": "Ningún término de las reglas coincide con el nombre.",
             "sources": [],
             "package": "base",
-            "term": null
+            "term": null,
+            "evidence": null
           }
         }
       ],

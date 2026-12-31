@@ -115,6 +115,7 @@ nav:
       - Fachada (sg): api/fachada.md
       - Catálogo: api/catalog.md
       - Reglas de clasificación: api/rules.md
+      - Muestreo de valores: api/sampling.md
       - Config:
           - EnvConfigManager: api/config/env_config.md
       - Core:

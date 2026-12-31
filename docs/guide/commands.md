@@ -131,6 +131,9 @@ Lee tablas, columnas, tipos, PK, FK e índices de la base configurada y escribe 
 | `--cache` | Guarda los metadatos en la caché del usuario y los reutiliza durante 24 horas (ver [`cache`](#cache)) |
 | `--force-refresh` | Con `--cache`, descarta lo guardado y vuelve a leer la base |
 | `--rules ARCHIVO` | Reglas de clasificación propias para la clasificación del catálogo; se puede repetir y reemplaza a `SCAVENGR_RULES` (ver [Reglas de clasificación](rules.md)) |
+| `--sample` | Muestrea valores para afinar la sensibilidad: lee hasta 1000 filas por tabla con `SELECT` y guarda solo conteos de patrones, nunca valores (ver [Muestreo de valores](#muestreo-de-valores)). Apagado por defecto |
+| `--sample-rows N` | Con `--sample`, filas por tabla: de 1 a 10 000 (por defecto, 1000 o `SCAVENGR_SAMPLE_ROWS`) |
+| `--sample-timeout SEGUNDOS` | Con `--sample`, tiempo límite de cada consulta: de 0.1 a 60 (por defecto, 5 o `SCAVENGR_SAMPLE_TIMEOUT`) |
 
 ```bash
 scavengr extract -o esquema.dbml
@@ -268,6 +271,57 @@ El mismo recuadro aparece si un servidor PostgreSQL o MySQL no acepta el modo de
 | `Error: No se pudo conectar a PostgreSQL: …` | El servidor no responde en ese host y puerto, o rechazó el usuario. El resto del mensaje es el del driver |
 
 La caché guarda en JSON solo la estructura de la base (tablas, columnas, restricciones e índices), nunca valores de las filas ni contraseñas. Hay una entrada por tipo de base, host, puerto, base y usuario, así que el administrador y un usuario de solo lectura no comparten caché. Cada entrada vence a las 24 horas, y las vencidas se borran solas al guardar otra. Dónde vive y cómo vaciarla está en [`cache`](#cache).
+
+### Muestreo de valores
+
+Sin `--sample`, Scavengr no lee ninguna fila: la sensibilidad sale de los nombres. Con `--sample` lee hasta 1000 filas de cada tabla y cuenta cuántos valores de cada columna tienen la forma de un dato sensible. Lo que ve puede subir el nivel de una columna aunque su nombre no diga nada, y sube o baja la confianza.
+
+| Patrón | Qué comprueba | Efecto |
+| --- | --- | --- |
+| `luhn` | 13 a 19 dígitos que pasan el algoritmo de Luhn, como un número de tarjeta | Si lo pasa al menos el 80 % de los valores no nulos (y al menos 5), la columna sube a dato de tarjeta de pago (CRÍTICO). Si el nombre dice tarjeta y casi nada lo pasa, baja la confianza |
+| `nit` | NIT colombiano con su dígito de verificación (`900123456-8`) | Igual: sube a dato personal |
+| `email` | `usuario@dominio.tld` | Igual: sube a dato personal, salvo en una tabla que no describe personas |
+| `cedula` | 6 a 10 dígitos, la forma de una cédula | Solo confirma un nombre que ya sugiere un dato personal: muchos números tienen esa forma |
+| `phone` | 7 a 15 dígitos con `+`, espacios, guiones o paréntesis | Igual que `cedula` |
+
+La evidencia nunca baja el nivel: eso lo decide solo el nombre.
+
+Con datos sintéticos en el PostgreSQL del laboratorio (una tabla con números de tarjeta en una columna llamada `c1`, y otra sin permiso `SELECT` para el usuario de solo lectura):
+
+```text
+$ scavengr extract --env-file pg.env -o esquema.json --sample
+Configuración cargada desde: pg.env
+Base de datos: postgresql en localhost:5433
+Muestreo: hasta 1000 filas por tabla, 5 s por consulta. Necesita permiso SELECT sobre las tablas y guarda solo conteos de patrones, nunca valores.
+Sesión de solo lectura: Scavengr no puede modificar la base.
+Aviso: No se pudo muestrear 1 tabla (sin permiso SELECT: muestreo_prueba.secreta). Sus columnas se clasificaron solo por el nombre; el muestreo necesita permiso SELECT sobre las tablas.
+Catálogo generado: esquema.json (11 tablas, 43 columnas, 4 relaciones, 22,199 bytes)
+```
+
+La columna `c1` queda así en el catálogo: solo conteos, ningún valor.
+
+```json
+{
+  "level": "CRÍTICO",
+  "category": "pago",
+  "confidence": 0.9,
+  "explanation": "Muestreo: 6 de 6 valores no nulos pasan Luhn (forma de número de tarjeta). Ningún término de las reglas coincide con el nombre.",
+  "sources": ["pci-req3", "pci-3-3-1-2", "pci-3-4-1", "pci-3-5-1"],
+  "package": "pci",
+  "term": null,
+  "evidence": {"sampled_rows": 6, "non_null": 6, "pattern_matches": {"luhn": 6}}
+}
+```
+
+Lo que el muestreo cuida:
+
+- **Ningún valor sale de la memoria.** Cada valor se cuenta y se descarta: no va a los logs (ni con `--verbose`), a la caché, al catálogo, al DBML, al diccionario ni al informe. Si una consulta falla, el mensaje del motor tampoco se copia, porque podría traer un valor: solo se dice por qué (sin permiso `SELECT`, tiempo agotado u otro error).
+- **Límites.** Como mucho 10 000 filas por tabla y 60 s por consulta (`--sample-rows`, `--sample-timeout`). Cada valor se recorta a 256 caracteres en la propia consulta. Las columnas binarias, de fecha, booleanas, JSON y XML no se leen.
+- **Consultas.** Las arma SQLAlchemy con los nombres citados, sin SQL armado a mano, y van en la misma sesión de solo lectura que la extracción (PostgreSQL y MySQL/MariaDB). El tiempo límite es el del motor: `statement_timeout` en PostgreSQL, `max_statement_time` en MariaDB, `MAX_EXECUTION_TIME` en MySQL y el tiempo de espera de la consulta en SQL Server.
+- **Permisos.** El muestreo necesita `SELECT` sobre las tablas, más que la extracción. Una tabla que el usuario no puede leer se avisa (`sample_incomplete` en el catálogo) y sus columnas se clasifican por el nombre.
+- **Caché.** Con `--cache`, los metadatos pueden salir de la caché, pero el muestreo siempre se conecta: la caché nunca guarda nada de las filas.
+
+Muestrear es leer datos personales, y eso también es un tratamiento: úsalo solo con la autorización del responsable de la base.
 
 ## `cache`
 

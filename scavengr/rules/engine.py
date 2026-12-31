@@ -22,7 +22,8 @@ interpretar. Alta desde 0,8; media desde 0,5.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from typing import Any
 
 from scavengr.rules import ResolvedCategory, RuleSet
 from scavengr.rules.tokens import MAX_CACHE, Normalizador, Palabra, partir
@@ -33,6 +34,27 @@ ALTA = 0.8
 MEDIA = 0.5
 _ORDEN_NIVEL = {"BAJO": 0, "MEDIO": 1, "ALTO": 2, "CRÍTICO": 3}
 _MAX_NOMBRE = 512  # caracteres del nombre que ven las expresiones regulares
+
+# Muestreo: validador fuerte -> categoría a la que puede subir la columna; los de
+# apoyo solo confirman un nombre que ya los sugiere (sin dígito de verificación,
+# muchos números tienen su forma)
+_FUERTES = {"luhn": "pago", "nit": "personal", "email": "personal"}
+_APOYO = ("cedula", "phone")
+_UMBRAL = 0.8
+_MIN_NO_NULOS = 5
+_DESCRIPCION = {
+    "luhn": "pasan Luhn (forma de número de tarjeta)",
+    "nit": "son NIT con dígito de verificación válido",
+    "email": "tienen forma de correo",
+    "cedula": "tienen forma de cédula",
+    "phone": "tienen forma de teléfono",
+}
+
+
+def _unir(explicacion: str, frases: list[str]) -> str:
+    return " ".join([explicacion, *(f"{f}." for f in frases)])
+
+
 _SUGERENCIA = (
     "Sugerencia basada en el nombre de la columna y de su tabla; no reemplaza la "
     "revisión del responsable del tratamiento."
@@ -64,6 +86,8 @@ class Classification:
         package: Paquete de reglas de la categoría.
         confidence: De 0 a 1, con dos decimales.
         explanation: Por qué, en una o varias frases.
+        evidence: Los conteos del muestreo que se usaron (``ColumnSample``), o
+            ``None`` si no hubo muestreo.
     """
 
     level: str
@@ -77,6 +101,7 @@ class Classification:
     package: str
     confidence: float
     explanation: str
+    evidence: Any = None
 
     @property
     def confidence_label(self) -> str:
@@ -140,7 +165,11 @@ class Classifier:
         )
 
     def classify(
-        self, column: str, table: str | None = None, data_type: str | None = None
+        self,
+        column: str,
+        table: str | None = None,
+        data_type: str | None = None,
+        sample: Any = None,
     ) -> Classification:
         """Sugiere la sensibilidad de una columna.
 
@@ -148,8 +177,16 @@ class Classifier:
             column: Nombre de la columna.
             table: Nombre de la tabla (con o sin esquema), si se conoce.
             data_type: Tipo de dato; reservado, todavía no cambia el resultado.
+            sample: Los conteos del muestreo de la columna (``ColumnSample``: filas,
+                no nulos y coincidencias por validador), si se pidió.
         """
         del data_type  # reservado (ver docstring)
+        resultado = self._por_nombre(column, table)
+        if sample is None:
+            return resultado
+        return self._con_muestra(resultado, sample, table)
+
+    def _por_nombre(self, column: str, table: str | None) -> Classification:
         partes = partir(column)
         palabras, notas = self._normalizador.normalizar(partes, table)
         textos = [p.texto for p in palabras]
@@ -215,6 +252,69 @@ class Classifier:
             confianza,
             frases,
         )
+
+    def _con_muestra(
+        self, c: Classification, muestra: Any, tabla: str | None
+    ) -> Classification:
+        """Aplica la evidencia del muestreo: sube el nivel con un validador fuerte
+        (≥ 80 % de los no nulos, y al menos 5), sube la confianza si confirma el
+        nombre y la baja si el nombre dice tarjeta y casi nada pasa Luhn. Nunca baja
+        el nivel."""
+        no_nulos = muestra.non_null
+        frases: list[str] = []
+        if no_nulos == 0:
+            frases.append(f"Muestreo: {muestra.rows} filas, ningún valor no nulo")
+            return replace(
+                c, explanation=_unir(c.explanation, frases), evidence=muestra
+            )
+        proporcion = {k: v / no_nulos for k, v in muestra.matches.items()}
+        suficiente = no_nulos >= _MIN_NO_NULOS
+        tabla_no_personal, _ = self._tabla(tabla)
+        for validador, clave in _FUERTES.items():
+            if not suficiente or proporcion.get(validador, 0) < _UMBRAL:
+                continue
+            categoria = self._reglas.categories.get(clave)
+            if categoria is None:
+                continue
+            vio = (
+                f"Muestreo: {muestra.matches[validador]} de {no_nulos} valores no "
+                f"nulos {_DESCRIPCION[validador]}"
+            )
+            if categoria.about_person and tabla_no_personal:
+                frases.append(f"{vio}, pero la tabla «{tabla}» no describe personas")
+                continue
+            if _ORDEN_NIVEL[categoria.level] > _ORDEN_NIVEL[c.level]:
+                return replace(
+                    self._resultado(
+                        categoria, "", 0.9, [vio, c.explanation.rstrip(".")]
+                    ),
+                    evidence=muestra,
+                )
+            if categoria.name == c.category:
+                c = replace(c, confidence=round(min(c.confidence + 0.1, 0.99), 2))
+                frases.append(f"{vio}: confirma el nombre")
+        for validador in _APOYO:
+            if suficiente and c.category == "personal":
+                if proporcion.get(validador, 0) >= _UMBRAL:
+                    c = replace(c, confidence=round(min(c.confidence + 0.05, 0.99), 2))
+                    frases.append(
+                        f"Muestreo: {muestra.matches[validador]} de {no_nulos} valores "
+                        f"no nulos {_DESCRIPCION[validador]}"
+                    )
+        if suficiente and c.category == "pago" and proporcion.get("luhn", 0) < 0.2:
+            pasan = muestra.matches.get("luhn", 0)
+            cuantos = "ninguno" if pasan == 0 else f"solo {pasan}"
+            c = replace(c, confidence=round(max(c.confidence - 0.3, 0.05), 2))
+            frases.append(
+                f"Muestreo: {cuantos} de los {no_nulos} valores no nulos pasa Luhn, "
+                "aunque el nombre sugiere una tarjeta"
+            )
+        if not frases:
+            frases.append(
+                f"Muestreo: ningún patrón conocido en {no_nulos} valores no nulos de "
+                f"{muestra.rows} filas"
+            )
+        return replace(c, explanation=_unir(c.explanation, frases), evidence=muestra)
 
     # ----------------------------------------------------------------- pasos
 

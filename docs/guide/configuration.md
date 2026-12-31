@@ -77,6 +77,8 @@ En cmd, escribe `set "VARIABLE=valor"` con comillas cuando el valor lleva `&`, `
 | `SOURCE_SYSTEM_NAME` | No | Nombre del sistema: el `Project` del DBML y el sistema origen del diccionario (`Sistema de Base de Datos`) |
 | `OUTPUT_FILE_PREFIX` | No | Prefijo del archivo que genera `extract` sin `-o`: `<prefijo>_extracted.dbml` (`diccionario_datos`) |
 | `SCAVENGR_RULES` | No | Reglas de clasificación propias para `extract`, `dictionary` y `report`, separadas por comas; `--rules` las reemplaza (ver [Reglas de clasificación](rules.md)) |
+| `SCAVENGR_SAMPLE_ROWS` | No | Con `extract --sample`, filas por tabla: de 1 a 10 000 (`1000`); `--sample-rows` la reemplaza |
+| `SCAVENGR_SAMPLE_TIMEOUT` | No | Con `extract --sample`, tiempo límite de cada consulta en segundos: de 0.1 a 60 (`5`); `--sample-timeout` la reemplaza |
 
 `SOURCE_SYSTEM_VERSION` y `SOURCE_ENVIRONMENT` ya no son opciones: ninguna salida las usó nunca. Si siguen en tu configuración, `extract` y `dictionary` avisan que no tienen efecto; puedes quitarlas.
 

@@ -985,6 +985,7 @@ class SensitivityAnalyzerService:
         column_name: str,
         table_name: str | None = None,
         data_type: str | None = None,
+        sample: Any = None,
     ) -> "Classification":
         """Sugiere la sensibilidad de una columna, con confianza y explicación.
 
@@ -993,6 +994,8 @@ class SensitivityAnalyzerService:
             table_name: Nombre de la tabla (con o sin esquema). Sin él no se aplica
                 el contexto de la tabla (``nombre`` en ``productos``).
             data_type: Tipo de dato; reservado, todavía no cambia el resultado.
+            sample: Los conteos del muestreo de la columna (``ColumnSample`` de
+                ``scavengr.sampling``), si se pidió.
 
         Examples:
             >>> svc = SensitivityAnalyzerService()
@@ -1002,7 +1005,7 @@ class SensitivityAnalyzerService:
             >>> svc.classify("nombre", "productos").level
             'BAJO'
         """
-        return self._clasificador.classify(column_name, table_name, data_type)
+        return self._clasificador.classify(column_name, table_name, data_type, sample)
 
     def analyze_sensitivity(
         self, column_name: str, data_type: str = "", table_name: str | None = None
@@ -2231,7 +2234,12 @@ class StatisticsAnalyzerService:
             (
                 table,
                 column,
-                self.sensitivity_service.classify(column.name, table.name, column.type),
+                self.sensitivity_service.classify(
+                    column.name,
+                    table.name,
+                    column.type,
+                    getattr(column, "sample", None),
+                ),
             )
             for table in tables
             for column in table.columns

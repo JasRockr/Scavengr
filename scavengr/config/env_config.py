@@ -265,6 +265,30 @@ class EnvConfigManager:
             if ruta.strip()
         ]
 
+    def get_sample_limits(self) -> tuple[int | None, float | None]:
+        """Las filas y el tiempo límite del muestreo de ``SCAVENGR_SAMPLE_ROWS`` y
+        ``SCAVENGR_SAMPLE_TIMEOUT``, o ``None`` si no están definidos.
+
+        Raises:
+            ConfigError: Si no son números.
+        """
+        limites: list[Any] = []
+        for nombre, tipo in (
+            ("SCAVENGR_SAMPLE_ROWS", int),
+            ("SCAVENGR_SAMPLE_TIMEOUT", float),
+        ):
+            valor = self._get(nombre, None)
+            if valor in (None, ""):
+                limites.append(None)
+                continue
+            try:
+                limites.append(tipo(str(valor).strip()))
+            except ValueError as e:
+                raise ConfigError(
+                    f"{nombre} tiene que ser un número; tiene «{valor}»"
+                ) from e
+        return limites[0], limites[1]
+
     def get_generation_config(self) -> dict[str, Any]:
         """Obtener configuración para generación de diccionarios: el nombre del
         sistema de origen y el prefijo de los archivos de salida."""

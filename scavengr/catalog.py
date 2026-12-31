@@ -68,6 +68,7 @@ __all__ = [
     "CatalogWarning",
     "Column",
     "ColumnClassification",
+    "SampleEvidence",
     "ForeignKey",
     "Generator",
     "Index",
@@ -127,6 +128,8 @@ WarningCode = Literal[
     "hidden_statistics",
     # Leído de un DBML: qué no trae (motor, base, fecha) o qué no se pudo representar
     "from_dbml",
+    # Con --sample: tablas que no se pudieron muestrear (permiso SELECT, tiempo)
+    "sample_incomplete",
 ]
 
 
@@ -209,6 +212,7 @@ class ColumnClassification(_Model):
         sources: Identificadores de las citas legales (``docs/legal/fuentes.md``).
         package: Paquete de reglas de la categoría (``co-ley1581``…).
         term: Término que decidió, con ``_`` entre palabras, o ``None``.
+        evidence: Los conteos del muestreo, si se pidió (``SampleEvidence``).
     """
 
     level: Literal["CRÍTICO", "ALTO", "MEDIO", "BAJO"]
@@ -218,6 +222,23 @@ class ColumnClassification(_Model):
     sources: list[str] = []
     package: str
     term: str | None = None
+    evidence: SampleEvidence | None = None
+
+
+class SampleEvidence(_Model):
+    """Lo que vio el muestreo (``extract --sample``) en una columna: conteos, nunca
+    los valores.
+
+    Attributes:
+        sampled_rows: Filas leídas (como mucho, las pedidas).
+        non_null: Cuántas tenían un valor no vacío.
+        pattern_matches: Cuántos valores pasan cada validador (``luhn``, ``nit``,
+            ``email``, ``cedula``, ``phone``); solo los que pasó alguno.
+    """
+
+    sampled_rows: int = Field(ge=0)
+    non_null: int = Field(ge=0)
+    pattern_matches: dict[str, int] = {}
 
 
 class Column(_Model):

@@ -1201,8 +1201,15 @@ class ScavengrCLI:
 
         try:
             rules = self._load_rules(args, env_manager)
+            sample = _sample_options(args, env_manager)
         except Exception as e:
             return self._fail(str(e))
+        if sample is not None:
+            self.console.info(
+                f"Muestreo: hasta {sample.rows} filas por tabla, {sample.timeout:g} s "
+                "por consulta. Necesita permiso SELECT sobre las tablas y guarda solo "
+                "conteos de patrones, nunca valores."
+            )
 
         try:
             from scavengr.application import ExtractionResult, ExtractMetadata
@@ -1215,6 +1222,7 @@ class ScavengrCLI:
                     force_refresh=force_refresh,
                     progress=step,
                     rules=rules,
+                    sample=sample,
                 )
                 result: ExtractionResult = use_case.execute(output_file)
         except Exception as e:
@@ -1732,6 +1740,27 @@ SALIDA:
         ),
     )
     _add_rules_argument(extract_parser)
+    extract_parser.add_argument(
+        "--sample",
+        action="store_true",
+        help=(
+            "Muestrea los valores para afinar la sensibilidad: lee hasta 1000 filas "
+            "por tabla (necesita permiso SELECT) y guarda solo conteos de patrones, "
+            "nunca valores. Apagado por defecto"
+        ),
+    )
+    extract_parser.add_argument(
+        "--sample-rows",
+        type=int,
+        metavar="N",
+        help="Con --sample, filas por tabla (1 a 10000; por defecto 1000)",
+    )
+    extract_parser.add_argument(
+        "--sample-timeout",
+        type=float,
+        metavar="SEGUNDOS",
+        help="Con --sample, tiempo límite de cada consulta (0.1 a 60; por defecto 5)",
+    )
 
     # Comando validate
     validate_parser: argparse.ArgumentParser = subparsers.add_parser(
@@ -2000,6 +2029,30 @@ def _add_rules_argument(parser: argparse.ArgumentParser) -> None:
             "Reglas de clasificación propias (YAML scavengr.rules/v1), que se suman a "
             "las incluidas; se puede repetir. Reemplaza a SCAVENGR_RULES del .env"
         ),
+    )
+
+
+def _sample_options(args: argparse.Namespace, env_manager: Any) -> Any:
+    """Las opciones del muestreo (``--sample``), o ``None`` si no se pidió. Los
+    flags mandan sobre SCAVENGR_SAMPLE_ROWS y SCAVENGR_SAMPLE_TIMEOUT.
+
+    Raises:
+        ConfigError: Si un límite está fuera de rango o se pasa sin --sample.
+    """
+    rows = getattr(args, "sample_rows", None)
+    timeout = getattr(args, "sample_timeout", None)
+    if not getattr(args, "sample", False):
+        if rows is not None or timeout is not None:
+            raise ConfigError("--sample-rows y --sample-timeout van con --sample")
+        return None
+    from scavengr.sampling import SampleOptions
+
+    env_rows, env_timeout = env_manager.get_sample_limits()
+    rows = rows if rows is not None else env_rows
+    timeout = timeout if timeout is not None else env_timeout
+    return SampleOptions(
+        rows=rows if rows is not None else 1000,
+        timeout=timeout if timeout is not None else 5.0,
     )
 
 

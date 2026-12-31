@@ -315,7 +315,7 @@ class GenerateDictionary:
         rel_type = self._get_relationship_type(column, relationship, table.name)
 
         clasificacion = self.sensitivity_service.classify(
-            column.name, table.name, column.type
+            column.name, table.name, column.type, column.sample
         )
 
         # Construir entrada con la estructura requerida
