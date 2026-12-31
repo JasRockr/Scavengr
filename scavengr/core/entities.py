@@ -36,6 +36,7 @@ class Column:
         ref_table: Tabla referenciada si es clave foránea.
         ref_column: Columna referenciada si es clave foránea.
         attributes: Atributos adicionales de la columna.
+        sample: Los conteos del muestreo (``SampleCounts``), si se muestreó.
     """
 
     name: str
@@ -47,6 +48,18 @@ class Column:
     ref_table: str | None = None
     ref_column: str | None = None
     attributes: list[str] = field(default_factory=list)
+    # Los conteos del muestreo, si el catálogo los trae (extract --sample)
+    sample: SampleCounts | None = None
+
+
+@dataclass(frozen=True)
+class SampleCounts:
+    """Lo que el muestreo vio en una columna: filas leídas, valores no nulos y
+    cuántos pasan cada validador. Nunca los valores."""
+
+    rows: int
+    non_null: int
+    matches: dict[str, int] = field(default_factory=dict)
 
 
 # La primera línea de la nota de una vista en el DBML (DBML no tiene vistas)

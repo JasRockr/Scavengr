@@ -16,6 +16,7 @@ from __future__ import annotations
 import re
 
 from scavengr.catalog import Catalog
+from scavengr.catalog import Column as CatalogColumn
 from scavengr.catalog import Table as CatalogTable
 from scavengr.core.entities import (
     VIEW_NOTE,
@@ -23,6 +24,7 @@ from scavengr.core.entities import (
     DatabaseSchema,
     Index,
     Relationship,
+    SampleCounts,
     Table,
 )
 
@@ -151,6 +153,7 @@ def to_database_schema(catalog: Catalog) -> DatabaseSchema:
                         is_nullable=column.nullable,
                         default=column.default,
                         note=column.comment,
+                        sample=_muestra(column),
                     )
                     for column in source.columns
                 ],
@@ -177,4 +180,18 @@ def to_database_schema(catalog: Catalog) -> DatabaseSchema:
         tables=tables,
         relationships=relationships,
         indexes=[index for table in tables for index in table.indexes],
+    )
+
+
+def _muestra(column: CatalogColumn) -> SampleCounts | None:
+    """Los conteos del muestreo que trae el catálogo, para que el diccionario y el
+    informe los apliquen igual que extract."""
+    clasificacion = column.classification
+    if clasificacion is None or clasificacion.evidence is None:
+        return None
+    evidencia = clasificacion.evidence
+    return SampleCounts(
+        rows=evidencia.sampled_rows,
+        non_null=evidencia.non_null,
+        matches=dict(evidencia.pattern_matches),
     )

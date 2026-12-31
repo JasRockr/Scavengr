@@ -37,6 +37,7 @@ from scavengr.utils.validators import is_catalog_path
 
 if TYPE_CHECKING:
     from scavengr.rules import RuleSet
+    from scavengr.sampling import SampleOptions
 
 logger = logging.getLogger(__name__)
 
@@ -122,6 +123,7 @@ class ExtractMetadata:
         force_refresh: bool = False,
         progress: Callable[[str], None] | None = None,
         rules: "RuleSet | None" = None,
+        sample: "SampleOptions | None" = None,
     ) -> None:
         """Inicializa el caso de uso de extracción.
 
@@ -141,6 +143,7 @@ class ExtractMetadata:
         self.force_refresh = force_refresh
         self._progress = progress
         self.rules = rules
+        self.sample = sample
         self.cache: MetadataCache | None = None
 
         # Inicializar cache si está habilitado
@@ -185,10 +188,32 @@ class ExtractMetadata:
                         {"catalog": catalog.model_dump(mode="json", by_alias=True)},
                     )
 
+            # Muestreo opcional (D6): solo conteos de patrones, nunca los valores.
+            # Con el catálogo de la caché también se conecta: la caché no lleva nada
+            # de las filas.
+            samples = None
+            if self.sample is not None:
+                from scavengr.sampling import sample_catalog
+
+                if self.engine is None:
+                    self._step(
+                        f"Conectando a {self.db_config.get('type')} en "
+                        f"{self.db_config.get('host')} para el muestreo…"
+                    )
+                    self.engine = create_engine_from_config(self.db_config)
+                muestreo = sample_catalog(
+                    self.engine, catalog, self.sample, progress=self._step
+                )
+                samples = muestreo.samples
+                if muestreo.warnings:
+                    catalog = catalog.model_copy(
+                        update={"warnings": [*catalog.warnings, *muestreo.warnings]}
+                    )
+
             # La sensibilidad de cada columna, con las reglas incluidas (D4). La caché
             # guarda los metadatos tal como salen de la base, sin clasificar.
             self._step("Clasificando la sensibilidad…")
-            catalog = classify_catalog(catalog, self.rules)
+            catalog = classify_catalog(catalog, self.rules, samples)
 
             # El catálogo en JSON (D5), o el DBML con lo que no se pudo ver comentado
             # (N30)

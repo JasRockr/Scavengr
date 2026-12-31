@@ -39,6 +39,7 @@ if TYPE_CHECKING:
     from scavengr.application.report import ReportResult
     from scavengr.catalog import Catalog
     from scavengr.rules import RuleSet
+    from scavengr.sampling import SampleOptions
 
     # Reglas de clasificación: un RuleSet, un archivo o varios
     Rules = RuleSet | str | os.PathLike[str] | Iterable[str | os.PathLike[str]]
@@ -56,6 +57,7 @@ def scan(
     env_file: str | os.PathLike[str] | None = None,
     progress: Callable[[str], None] | None = None,
     rules: Rules | None = None,
+    sample: bool | SampleOptions = False,
 ) -> Catalog:
     """Escanea una base y devuelve su catálogo ``scavengr.catalog/v2``.
 
@@ -78,6 +80,11 @@ def scan(
         rules: Las reglas de clasificación: un archivo de reglas propio (o varios),
             que se suman a las incluidas, o un ``RuleSet``. Por defecto, las
             incluidas.
+        sample: Muestreo opcional de valores (apagado por defecto): ``True`` lee
+            hasta 1000 filas por tabla con un tiempo límite de 5 s, y
+            ``SampleOptions(rows=..., timeout=...)`` cambia los límites. Necesita
+            permiso ``SELECT`` sobre las tablas; guarda solo conteos de patrones en
+            ``classification.evidence``, nunca los valores.
 
     Returns:
         Catalog: El catálogo, con la sensibilidad sugerida de cada columna
@@ -118,8 +125,14 @@ def scan(
         else:
             config = dict(source)
         engine = source_module.create_engine_from_config(config)
+    muestreo = None
     try:
         result = source_module.scan(engine, progress=progress)
+        if sample:
+            from scavengr.sampling import SampleOptions, sample_catalog
+
+            opciones = sample if isinstance(sample, SampleOptions) else SampleOptions()
+            muestreo = sample_catalog(engine, result.catalog, opciones, progress)
     finally:
         if owned:
             engine.dispose()
@@ -138,7 +151,14 @@ def scan(
             )
     from scavengr.application.classification import classify_catalog
 
-    return classify_catalog(result.catalog, _rules(rules))
+    catalogo = result.catalog
+    if muestreo is not None and muestreo.warnings:
+        catalogo = catalogo.model_copy(
+            update={"warnings": [*catalogo.warnings, *muestreo.warnings]}
+        )
+    return classify_catalog(
+        catalogo, _rules(rules), muestreo.samples if muestreo else None
+    )
 
 
 def _config_from_env(env_file: str | os.PathLike[str] | None) -> dict[str, Any]:

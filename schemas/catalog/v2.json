@@ -15,7 +15,8 @@
             "unextracted",
             "fk_outside_catalog",
             "hidden_statistics",
-            "from_dbml"
+            "from_dbml",
+            "sample_incomplete"
           ],
           "title": "Code",
           "type": "string"
@@ -163,7 +164,7 @@
     },
     "ColumnClassification": {
       "additionalProperties": true,
-      "description": "La sensibilidad sugerida para una columna al extraerla.\n\nSale de las reglas de clasificación (``scavengr.rules``) con el nombre de la\ncolumna y el de su tabla; nunca de los datos. Es una sugerencia: no reemplaza la\nrevisión del responsable del tratamiento.\n\nAttributes:\n    level: ``CRÍTICO``, ``ALTO``, ``MEDIO`` o ``BAJO``.\n    category: Clave de la categoría en las reglas (``personal``, ``pago``…).\n    confidence: De 0 a 1; alta desde 0,8 y media desde 0,5.\n    explanation: Por qué, en una o varias frases.\n    sources: Identificadores de las citas legales (``docs/legal/fuentes.md``).\n    package: Paquete de reglas de la categoría (``co-ley1581``…).\n    term: Término que decidió, con ``_`` entre palabras, o ``None``.",
+      "description": "La sensibilidad sugerida para una columna al extraerla.\n\nSale de las reglas de clasificación (``scavengr.rules``) con el nombre de la\ncolumna y el de su tabla; nunca de los datos. Es una sugerencia: no reemplaza la\nrevisión del responsable del tratamiento.\n\nAttributes:\n    level: ``CRÍTICO``, ``ALTO``, ``MEDIO`` o ``BAJO``.\n    category: Clave de la categoría en las reglas (``personal``, ``pago``…).\n    confidence: De 0 a 1; alta desde 0,8 y media desde 0,5.\n    explanation: Por qué, en una o varias frases.\n    sources: Identificadores de las citas legales (``docs/legal/fuentes.md``).\n    package: Paquete de reglas de la categoría (``co-ley1581``…).\n    term: Término que decidió, con ``_`` entre palabras, o ``None``.\n    evidence: Los conteos del muestreo, si se pidió (``SampleEvidence``).",
       "properties": {
         "level": {
           "enum": [
@@ -212,6 +213,17 @@
           ],
           "default": null,
           "title": "Term"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SampleEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "propertyNames": {
@@ -579,6 +591,64 @@
         "columns"
       ],
       "title": "PrimaryKey",
+      "type": "object"
+    },
+    "SampleEvidence": {
+      "additionalProperties": true,
+      "description": "Lo que vio el muestreo (``extract --sample``) en una columna: conteos, nunca\nlos valores.\n\nAttributes:\n    sampled_rows: Filas leídas (como mucho, las pedidas).\n    non_null: Cuántas tenían un valor no vacío.\n    pattern_matches: Cuántos valores pasan cada validador (``luhn``, ``nit``,\n        ``email``, ``cedula``, ``phone``); solo los que pasó alguno.",
+      "properties": {
+        "sampled_rows": {
+          "minimum": 0,
+          "title": "Sampled Rows",
+          "type": "integer"
+        },
+        "non_null": {
+          "minimum": 0,
+          "title": "Non Null",
+          "type": "integer"
+        },
+        "pattern_matches": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "default": {},
+          "title": "Pattern Matches",
+          "type": "object"
+        }
+      },
+      "propertyNames": {
+        "not": {
+          "enum": [
+            "apikey",
+            "connectionstring",
+            "contrasena",
+            "dsn",
+            "examplevalue",
+            "host",
+            "hostname",
+            "muestra",
+            "muestras",
+            "odbcconnect",
+            "passwd",
+            "password",
+            "port",
+            "pwd",
+            "sample",
+            "samples",
+            "samplevalue",
+            "secret",
+            "token",
+            "user",
+            "username",
+            "usuario"
+          ]
+        }
+      },
+      "required": [
+        "sampled_rows",
+        "non_null"
+      ],
+      "title": "SampleEvidence",
       "type": "object"
     },
     "Source": {

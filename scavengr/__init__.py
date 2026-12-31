@@ -77,6 +77,7 @@ if TYPE_CHECKING:
     from scavengr.application.export import ExportResult
     from scavengr.application.report import ReportResult
     from scavengr.catalog import Catalog, CatalogWarning
+    from scavengr.sampling import SampleOptions
 
 __all__ = [
     "__version__",
@@ -89,6 +90,7 @@ __all__ = [
     # Tipos de lo que devuelven
     "Catalog",
     "CatalogWarning",
+    "SampleOptions",
     "ExportResult",
     "DictionaryResult",
     "ReportResult",
@@ -116,6 +118,7 @@ _LAZY = {
     "ExportResult": "scavengr.application.export",
     "DictionaryResult": "scavengr.application.dictionary",
     "ReportResult": "scavengr.application.report",
+    "SampleOptions": "scavengr.sampling",
 }
 
 # Los nombres de primer nivel de la 0.0.5: siguen con aviso en 0.5.x y se quitan en la
